@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795877870898,
+  "lastUpdate": 1795877872592,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -47715,6 +47715,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 6394012,
             "range": "± 295777",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f7d864076f72b553ace50d26763cad4d8b6c4346",
+          "message": "Merge pull request #574 from tellus-rs/perf/cap-retained-mailbox-buffers\n\nperf: cap the retained buffers of a mailbox",
+          "timestamp": "2026-11-28T15:49:49+01:00",
+          "tree_id": "cff16e80275d847614e97f43c2d1f292d8b5ea70",
+          "url": "https://github.com/tellus-rs/tellus/commit/f7d864076f72b553ace50d26763cad4d8b6c4346"
+        },
+        "date": 1795877872100,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 26231524,
+            "range": "± 1091648",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 27137388,
+            "range": "± 1062013",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 4874978,
+            "range": "± 181732",
             "unit": "ns/iter"
           }
         ]
