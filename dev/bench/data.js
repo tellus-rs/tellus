@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795877872592,
+  "lastUpdate": 1795885176711,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -28139,6 +28139,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 27434934,
             "range": "± 497074",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7f32bfe74351b44d14afd922ade975ab0ea6cf8b",
+          "message": "Merge pull request #575 from tellus-rs/fix/schema-encode-fails-only-in-codec\n\nfix(cluster)!: let Schema::encode fail only where the codec fails",
+          "timestamp": "2026-11-28T17:52:20+01:00",
+          "tree_id": "76c8141be00b94a16b14eba4962c40cb00cb629b",
+          "url": "https://github.com/tellus-rs/tellus/commit/7f32bfe74351b44d14afd922ade975ab0ea6cf8b"
+        },
+        "date": 1795885175253,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 5867785,
+            "range": "± 434628",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 6523555,
+            "range": "± 388262",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 521783,
+            "range": "± 1872",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 374520,
+            "range": "± 8622",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 2606835,
+            "range": "± 36684",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2057803,
+            "range": "± 8416",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 11764263,
+            "range": "± 250910",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 13065964,
+            "range": "± 188033",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 11818341,
+            "range": "± 219620",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 13037118,
+            "range": "± 271648",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 11734380,
+            "range": "± 164514",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 14144182,
+            "range": "± 280318",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 18004536,
+            "range": "± 394215",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 11680853,
+            "range": "± 211703",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 14010281,
+            "range": "± 250166",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 17827338,
+            "range": "± 418558",
             "unit": "ns/iter"
           }
         ]
