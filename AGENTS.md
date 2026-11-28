@@ -304,6 +304,9 @@ Rust style:
 - No blank line between a block and the closing `Ok(...)` which follows it.
 - While tellus is 0.x, no `#[non_exhaustive]` or other compatibility machinery: a new variant is a
   breaking change for the next minor release, and exhaustive matches make downstream code decide.
+- A feature adds whole items, never a variant to a public enum: Cargo unifies features across a
+  build, so a gated variant breaks an exhaustive match compiled without the feature. The one
+  exception is `AskError`, whose `cluster` variants stay gated, so it is `#[non_exhaustive]`.
 
 Item order within a file:
 

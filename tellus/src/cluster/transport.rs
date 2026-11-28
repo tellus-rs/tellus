@@ -6,6 +6,8 @@
 
 mod quic;
 
+#[cfg(feature = "cluster-dev")]
+pub use crate::cluster::transport::quic::DevTransportError;
 pub use crate::cluster::transport::quic::{
     QuicConfig, QuicConnection, QuicFrameReceiver, QuicFrameSender, QuicTransport,
     QuicTransportError,
