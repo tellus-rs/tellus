@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795885179977,
+  "lastUpdate": 1795894280931,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -28259,6 +28259,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 17827338,
             "range": "± 418558",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "49fac6ff1ce25202441772d04f6eb590fa57d153",
+          "message": "Merge pull request #576 from tellus-rs/fix/feature-gated-variants\n\nfix!: make AskError non-exhaustive, split off DevTransportError",
+          "timestamp": "2026-11-28T20:23:48+01:00",
+          "tree_id": "bf1c4c2428e89d2b2d709d7db79ba0ff8bc34b3a",
+          "url": "https://github.com/tellus-rs/tellus/commit/49fac6ff1ce25202441772d04f6eb590fa57d153"
+        },
+        "date": 1795894278781,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 7407284,
+            "range": "± 726115",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 7493540,
+            "range": "± 964589",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 503790,
+            "range": "± 14045",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 504147,
+            "range": "± 24699",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 3717255,
+            "range": "± 48275",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2629120,
+            "range": "± 17777",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 14727486,
+            "range": "± 380999",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 15449520,
+            "range": "± 410762",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 14584792,
+            "range": "± 399489",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 15180875,
+            "range": "± 448717",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 14117116,
+            "range": "± 408473",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 15636736,
+            "range": "± 422262",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 20259206,
+            "range": "± 477649",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 14054974,
+            "range": "± 283538",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 15421145,
+            "range": "± 436259",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 20415814,
+            "range": "± 463470",
             "unit": "ns/iter"
           }
         ]
