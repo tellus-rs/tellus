@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795894283046,
+  "lastUpdate": 1795894284971,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -48135,6 +48135,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 3401237,
             "range": "± 156876",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "49fac6ff1ce25202441772d04f6eb590fa57d153",
+          "message": "Merge pull request #576 from tellus-rs/fix/feature-gated-variants\n\nfix!: make AskError non-exhaustive, split off DevTransportError",
+          "timestamp": "2026-11-28T20:23:48+01:00",
+          "tree_id": "bf1c4c2428e89d2b2d709d7db79ba0ff8bc34b3a",
+          "url": "https://github.com/tellus-rs/tellus/commit/49fac6ff1ce25202441772d04f6eb590fa57d153"
+        },
+        "date": 1795894284380,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 22334600,
+            "range": "± 1446799",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 21787825,
+            "range": "± 897307",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 4995974,
+            "range": "± 270560",
             "unit": "ns/iter"
           }
         ]
