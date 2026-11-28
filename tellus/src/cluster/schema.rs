@@ -49,11 +49,13 @@ where
     /// Encode a value for the given peer, answering the payload and the schema version of its
     /// shape. The default encodes the current shape as [VERSION](Schema::VERSION); an override
     /// encodes an older shape for a peer whose [application version](Peer::app_version) predates
-    /// the current one, typically through a view borrowing the fields of the old shape.
+    /// the current one, typically through a view borrowing the fields of the old shape. An
+    /// override maps a value the older shape has no place for onto that shape as the application
+    /// decides: to an old variant or a default, or by omitting the data the older shape cannot
+    /// represent.
     ///
     /// # Errors
-    /// Implementations fail if the value cannot be encoded in the codec's format, or in the shape
-    /// the peer decodes.
+    /// Implementations fail if the codec fails to encode the value.
     fn encode(&self, codec: Codec, peer: &Peer) -> Result<(SchemaVersion, Vec<u8>), CodecError> {
         let _ = peer;
         let payload = codec.encode(self)?;
