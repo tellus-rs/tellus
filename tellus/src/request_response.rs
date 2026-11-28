@@ -198,8 +198,10 @@ impl<R> ReplyTo<R> {
     }
 }
 
-/// The possible failures of [ActorRef::ask].
+/// The possible failures of [ActorRef::ask]. Which variants exist depends on the enabled features,
+/// so a match needs a wildcard arm.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum AskError {
     /// The request was not sent: the actor's bounded mailbox was full. For a remote actor, the
     /// outbound queue toward its node was full.

@@ -253,11 +253,27 @@ impl QuicTransport {
     /// configuration, if that configuration cannot back QUIC, or if [QuicTransport::new] fails.
     #[cfg(feature = "cluster-dev")]
     #[cfg_attr(docsrs, doc(cfg(feature = "cluster-dev")))]
-    pub fn dev(bind_addr: SocketAddr) -> Result<Self, QuicTransportError> {
+    pub fn dev(bind_addr: SocketAddr) -> Result<Self, DevTransportError> {
         let certified_key = rcgen::generate_simple_self_signed(vec![
             DEV_SERVER_NAME.to_string(),
             bind_addr.ip().to_string(),
         ])?;
+        Ok(Self::with_dev_certificate(bind_addr, certified_key)?)
+    }
+
+    /// The actually bound local address, e.g. for advertising a port chosen by the OS.
+    ///
+    /// # Errors
+    /// Fails if the bound socket cannot report its address.
+    pub fn local_addr(&self) -> io::Result<SocketAddr> {
+        self.endpoint.local_addr()
+    }
+
+    #[cfg(feature = "cluster-dev")]
+    fn with_dev_certificate(
+        bind_addr: SocketAddr,
+        certified_key: rcgen::CertifiedKey<rcgen::KeyPair>,
+    ) -> Result<Self, QuicTransportError> {
         let cert = certified_key.cert.der().clone();
         let key = PrivateKeyDer::Pkcs8(certified_key.signing_key.serialize_der().into());
         let server_config = ServerConfig::with_single_cert(vec![cert], key)?;
@@ -279,14 +295,6 @@ impl QuicTransport {
             TransportConfig::default(),
             Self::DEFAULT_IDLE_TIMEOUT,
         )
-    }
-
-    /// The actually bound local address, e.g. for advertising a port chosen by the OS.
-    ///
-    /// # Errors
-    /// Fails if the bound socket cannot report its address.
-    pub fn local_addr(&self) -> io::Result<SocketAddr> {
-        self.endpoint.local_addr()
     }
 }
 
@@ -450,12 +458,20 @@ pub enum QuicTransportError {
         /// Why QUIC cannot encode it.
         source: VarIntBoundsExceeded,
     },
+}
 
+/// A [QuicTransport::dev] transport which cannot be constructed.
+#[cfg(feature = "cluster-dev")]
+#[cfg_attr(docsrs, doc(cfg(feature = "cluster-dev")))]
+#[derive(Debug, Error)]
+pub enum DevTransportError {
     /// The self signed development certificate cannot be generated.
-    #[cfg(feature = "cluster-dev")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "cluster-dev")))]
     #[error("cannot generate the dev certificate")]
-    DevCertificate(#[from] rcgen::Error),
+    Certificate(#[from] rcgen::Error),
+
+    /// The transport cannot be built from the development certificate.
+    #[error("cannot build the dev transport")]
+    Transport(#[from] QuicTransportError),
 }
 
 /// A connection produced by [QuicTransport]: one bidirectional QUIC stream as the control stream

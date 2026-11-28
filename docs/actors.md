@@ -196,7 +196,9 @@ ask carries a timeout. `AskError::Timeout` resolves the future once the given du
 without a reply, e.g. against a responder which keeps the `ReplyTo` alive without replying. A late
 reply is dropped as a dead letter. A reply which a responder on another node cannot send is a dead
 letter too, followed by a best-effort notification that no reply will come; see
-[cluster.md](cluster.md).
+[cluster.md](cluster.md). `AskError` is `#[non_exhaustive]`, so a match on it needs a wildcard arm.
+Cargo compiles tellus once per build with the features of every crate in it, so one crate's
+`cluster` feature adds the three variants for all the others.
 
 [`ActorContext::reply_to`](../tellus/src/request_response.rs) is the actor side: it creates a
 `ReplyTo` which delivers the reply into this actor's own mailbox, converted into its message type
