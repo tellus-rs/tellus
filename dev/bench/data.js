@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795885178386,
+  "lastUpdate": 1795885179977,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -47925,6 +47925,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4874978,
             "range": "± 181732",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7f32bfe74351b44d14afd922ade975ab0ea6cf8b",
+          "message": "Merge pull request #575 from tellus-rs/fix/schema-encode-fails-only-in-codec\n\nfix(cluster)!: let Schema::encode fail only where the codec fails",
+          "timestamp": "2026-11-28T17:52:20+01:00",
+          "tree_id": "76c8141be00b94a16b14eba4962c40cb00cb629b",
+          "url": "https://github.com/tellus-rs/tellus/commit/7f32bfe74351b44d14afd922ade975ab0ea6cf8b"
+        },
+        "date": 1795885179599,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 18301862,
+            "range": "± 460686",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 18293461,
+            "range": "± 566418",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 3401237,
+            "range": "± 156876",
             "unit": "ns/iter"
           }
         ]
