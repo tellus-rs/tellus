@@ -2,7 +2,7 @@ use crate::{
     Actor, ActorConfig, ActorId, ActorRef,
     actor_context::spawn,
     sync::lock,
-    watch::{ActorTerminated, TerminatedHandler, Watcher},
+    watch::{ActorTerminated, Closed, TerminatedHandler, Watcher},
 };
 use derive_more::Debug;
 use std::sync::{Arc, Mutex};
@@ -75,7 +75,7 @@ where
     /// makes this fail.
     ///
     /// # Errors
-    /// Fails if the root's termination cannot be observed.
+    /// Fails if the root's task ended without terminating, as when its runtime shut down.
     pub async fn terminated(self) -> Result<(), TerminatedError> {
         self.terminated_rx.await?;
         Ok(())
@@ -97,8 +97,9 @@ where
 /// Errors possibly returned by [ActorSystem::terminated].
 #[derive(Debug, Error)]
 pub enum TerminatedError {
-    /// Watching the root actor failed unexpectedly.
-    #[error("root watch failed unexpectedly")]
+    /// The root's task ended without terminating, as when its runtime shut down: whether its
+    /// descendants have terminated is unknown.
+    #[error("root actor's task ended without terminating")]
     WatchRoot(#[from] oneshot::error::RecvError),
 }
 
@@ -116,7 +117,7 @@ pub(crate) fn watch_root<M>(
         .watcher_registry()
         .expect("the root actor is local")
         .add(Watcher::new(ActorId::new(), handler.clone()));
-    if registration.is_err() {
+    if registration == Err(Closed::Terminated) {
         handler
             .handle_terminated(root.actor_id())
             .expect("a handler whose registration failed was never signaled");
@@ -156,4 +157,23 @@ where
     let terminated_rx = watch_root(&root, stop_root_tx.clone());
 
     (root, stop_root_tx, terminated_rx)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{ActorId, MailboxCapacity, actor_ref::SelfRef, actor_system::watch_root};
+    use std::sync::Arc;
+    use tokio::sync::{oneshot::error::TryRecvError, watch};
+
+    /// Watching a root whose task was abandoned fails, rather than resolving as a termination or
+    /// pending forever.
+    #[test]
+    fn watching_an_abandoned_root_fails() {
+        let (root, mailbox) = SelfRef::<()>::new(ActorId::new(), MailboxCapacity::Unbounded);
+        drop(mailbox);
+
+        let mut terminated_rx = watch_root(root.actor_ref(), Arc::new(watch::channel(()).0));
+
+        assert_eq!(terminated_rx.try_recv(), Err(TryRecvError::Closed));
+    }
 }

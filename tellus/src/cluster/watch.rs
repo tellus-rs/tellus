@@ -6,7 +6,7 @@ use crate::{
         node::NodeId,
     },
     sync::lock,
-    watch::{ActorTerminated, TerminatedHandler, Watcher},
+    watch::{ActorTerminated, Closed, TerminatedHandler, Watcher},
 };
 use std::{
     collections::{HashMap, HashSet, hash_map::Entry},
@@ -306,17 +306,15 @@ pub(crate) fn on_watch(
     let registered = endpoint
         .registry()
         .watcher_registry(target)
-        .and_then(|watcher_registry| {
+        .map(|watcher_registry| {
             let wire_watcher_id = ActorId::new();
             let handler = Arc::new(WireTerminatedHandler { endpoint, peer });
-            match watcher_registry.add(Watcher::new(wire_watcher_id, handler)) {
-                Ok(()) => Some((watcher_registry, wire_watcher_id)),
-                Err(ActorTerminated) => None,
-            }
+            let added = watcher_registry.add(Watcher::new(wire_watcher_id, handler));
+            (watcher_registry, wire_watcher_id, added)
         });
 
     match registered {
-        Some((watcher_registry, wire_watcher_id)) => {
+        Some((watcher_registry, wire_watcher_id, Ok(()))) => {
             if !endpoint
                 .wire_watches()
                 .confirm(peer, target, wire_watcher_id)
@@ -325,7 +323,11 @@ pub(crate) fn on_watch(
             }
         }
 
-        None => {
+        Some((_, _, Err(Closed::Abandoned))) => {
+            endpoint.wire_watches().take(peer, target);
+        }
+
+        Some((_, _, Err(Closed::Terminated))) | None => {
             let watchers = endpoint.wire_watches().take(peer, target);
             let _ = answer_terminated(endpoint, peer, target, watchers);
         }
@@ -498,11 +500,12 @@ fn listed(taken: Vec<(ActorId, Watchers)>) -> Vec<(ActorId, Vec<Watcher>)> {
 mod tests {
     use crate::{
         ActorId, Incoming, MailboxCapacity,
+        actor_ref::SelfRef,
         cluster::{
             endpoint::{self, EndpointConfig, EndpointInner},
             membership::{self, Member, MemberState},
             node::NodeId,
-            watch::{WatcherTable, WireWatchTable, watch_remote},
+            watch::{WatcherTable, WireWatchTable, on_watch, watch_remote},
         },
         mailbox::make_mailbox,
         watch::Watcher,
@@ -510,7 +513,8 @@ mod tests {
     use tokio::time::Instant;
 
     fn watcher(id: ActorId) -> Watcher {
-        let (mailbox_handle, _mailbox) = make_mailbox::<()>(MailboxCapacity::Unbounded);
+        let (mailbox_handle, _mailbox) =
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Unbounded);
         Watcher::new(id, mailbox_handle.terminated_handler())
     }
 
@@ -549,7 +553,8 @@ mod tests {
 
         let target = ActorId::new();
         for peer in [down, left] {
-            let (mailbox_handle, mailbox) = make_mailbox::<()>(MailboxCapacity::Unbounded);
+            let (mailbox_handle, mailbox) =
+                make_mailbox::<()>(ActorId::new(), MailboxCapacity::Unbounded);
             let (mut incoming_rx, _watcher_registration) = mailbox.split();
             let watcher = Watcher::new(ActorId::new(), mailbox_handle.terminated_handler());
             endpoint::with_current(endpoint, || watch_remote(peer, target, watcher));
@@ -560,11 +565,76 @@ mod tests {
         }
         assert!(lane_dials.is_empty());
 
-        let (mailbox_handle, mailbox) = make_mailbox::<()>(MailboxCapacity::Unbounded);
+        let (mailbox_handle, mailbox) =
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Unbounded);
         let (incoming_rx, _watcher_registration) = mailbox.split();
         let watcher = Watcher::new(ActorId::new(), mailbox_handle.terminated_handler());
         endpoint::with_current(endpoint, || watch_remote(draining, target, watcher));
         assert!(incoming_rx.is_empty());
+    }
+
+    /// A watch on an unknown target is answered with a `Terminated` frame, which dials the
+    /// watching peer.
+    #[tokio::test]
+    async fn a_watch_on_an_unknown_target_is_answered() {
+        let (endpoint, mut lane_dials, _join_requests) = EndpointInner::for_tests(
+            EndpointConfig::new("127.0.0.1:1".parse().expect("valid address")),
+        );
+        let target = ActorId::new();
+
+        let peer = peer();
+        on_watch(endpoint, peer, target, ActorId::new());
+
+        assert!(
+            lane_dials.try_recv().is_some(),
+            "no terminated frame was sent"
+        );
+        assert!(endpoint.wire_watches().take(peer, target).is_none());
+    }
+
+    /// A watch on an abandoned actor whose route was bound before is never answered, since the
+    /// actor did not terminate, and leaves no wire watch behind.
+    #[tokio::test]
+    async fn a_watch_on_an_actor_abandoned_after_binding_is_dropped() {
+        let (endpoint, mut lane_dials, _join_requests) = EndpointInner::for_tests(
+            EndpointConfig::new("127.0.0.1:1".parse().expect("valid address")),
+        );
+        let (self_ref, mailbox) = SelfRef::<()>::new(ActorId::new(), MailboxCapacity::Unbounded);
+        let target = self_ref.actor_ref().actor_id();
+        endpoint.registry().bind(self_ref.actor_ref());
+        drop(mailbox);
+
+        let peer = peer();
+        on_watch(endpoint, peer, target, ActorId::new());
+
+        assert!(
+            lane_dials.try_recv().is_none(),
+            "a terminated frame was sent"
+        );
+        assert!(endpoint.wire_watches().take(peer, target).is_none());
+    }
+
+    /// The same for a route bound after the actor was abandoned, as serializing its reference
+    /// does: the route stays bound, else the watch would find an unknown target and be answered.
+    #[tokio::test]
+    async fn a_watch_on_an_actor_bound_after_abandoning_is_dropped() {
+        let (endpoint, mut lane_dials, _join_requests) = EndpointInner::for_tests(
+            EndpointConfig::new("127.0.0.1:1".parse().expect("valid address")),
+        );
+        let (self_ref, mailbox) = SelfRef::<()>::new(ActorId::new(), MailboxCapacity::Unbounded);
+        let target = self_ref.actor_ref().actor_id();
+        drop(mailbox);
+        endpoint.registry().bind(self_ref.actor_ref());
+        assert!(endpoint.registry().watcher_registry(target).is_some());
+
+        let peer = peer();
+        on_watch(endpoint, peer, target, ActorId::new());
+
+        assert!(
+            lane_dials.try_recv().is_none(),
+            "a terminated frame was sent"
+        );
+        assert!(endpoint.wire_watches().take(peer, target).is_none());
     }
 
     /// A given-up lane belongs to an address, so its watchers are taken by address: every

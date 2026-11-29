@@ -6,7 +6,7 @@ use crate::{
     mailbox::Mailbox,
     stash::{self, StashMode, Stashed, Unstashed},
     timers::{self, Delivery, TIMER_FAILED_TO_DROP, Timed, TimerMode, Untimed},
-    watch::WatcherRegistry,
+    watch::{Closed, WatcherRegistry},
 };
 use derive_more::Debug;
 use std::{
@@ -152,7 +152,7 @@ where
                     .borrow_mut()
                     .insert(other.actor_id(), Watched::Local(registry));
 
-                if registration.is_err() {
+                if registration == Err(Closed::Terminated) {
                     self.self_ref.send_terminated(other.actor_id());
                 }
             }
@@ -1074,7 +1074,7 @@ where
 #[cfg(test)]
 mod tests {
     use crate::{
-        ActorContext, ActorId, Backoff, MailboxCapacity, RestartPolicy, Stashed,
+        ActorContext, ActorId, Backoff, Incoming, MailboxCapacity, RestartPolicy, Stashed,
         SupervisionStrategy, Untimed,
         actor_context::{
             Interrupted, PanicPayload, Restart, Watched, await_backoff, drop_panic_payload,
@@ -1128,6 +1128,34 @@ mod tests {
     }
 
     /// A context formats as `Debug`, skipping its stash like its other bookkeeping.
+    /// Watching an abandoned actor enqueues no terminated signal, while watching a terminated one
+    /// enqueues it at once.
+    #[test]
+    fn watching_an_abandoned_actor_enqueues_no_signal() {
+        let (self_ref, mailbox) = SelfRef::<u32>::new(ActorId::new(), MailboxCapacity::Unbounded);
+        let context = ActorContext::<u32, Untimed>::new(self_ref);
+        let (abandoned, abandoned_mailbox) =
+            SelfRef::<u32>::new(ActorId::new(), MailboxCapacity::Unbounded);
+        drop(abandoned_mailbox);
+        let (terminated, terminated_mailbox) =
+            SelfRef::<u32>::new(ActorId::new(), MailboxCapacity::Unbounded);
+        assert!(terminated_mailbox.split().1.close().is_empty());
+
+        context.watch(abandoned.actor_ref());
+        context.watch(terminated.actor_ref());
+
+        let (mut incoming_rx, _watcher_registration) = mailbox.split();
+        let terminated_id = terminated.actor_ref().actor_id();
+        assert!(
+            matches!(incoming_rx.try_recv(), Some(Incoming::Terminated(id)) if id == terminated_id),
+            "the first signal is not the terminated actor's"
+        );
+        assert!(
+            incoming_rx.try_recv().is_none(),
+            "the abandoned actor was signaled"
+        );
+    }
+
     #[test]
     fn a_context_is_debug() {
         let (self_ref, _mailbox) = SelfRef::<u32>::new(ActorId::new(), MailboxCapacity::Unbounded);

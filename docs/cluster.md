@@ -820,7 +820,10 @@ way.
   not know or care whether a signal came from the local or a remote actor.
 - **Watching is race-free.** A `Watch` for an already terminated (or never bound) actor is
   answered with an immediate terminated signal by the watched node, mirroring the local atomic
-  registration close.
+  registration close. A `Watch` for an abandoned actor (see [actors.md](actors.md)) is never
+  answered, since no termination happened. Its route stays bound for that reason, also when it is
+  bound after the abandonment, so the watch cannot pass for one of a never bound actor. A remote
+  watcher of an abandoned actor hence gets only the synthesized signal, should its node be downed.
 - **Request-response crosses nodes through the same API.** Serializing a `ReplyTo` moves the reply
   destination into a nonce-keyed pending table on its origin node. The receiving node gets a proxy
   whose reply rides a `Reply` frame back to the origin, and dropping the proxy without a reply sends
