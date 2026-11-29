@@ -3,7 +3,8 @@ use crate::{
     actor_context::{
         PanicPayload, STATE_FAILED_TO_DROP, catch_and_log, catch_panic_and_log,
         catch_panic_and_log_async, catch_unwind_async, dispose_error, drop_containing_panic,
-        log_failure, new_context, next_incoming, next_incoming_timed, should_restart, terminate,
+        drop_panic_payload, log_failure, new_context, next_incoming, next_incoming_timed,
+        should_restart, terminate,
     },
     actor_ref::SelfRef,
     actor_system::watch_root,
@@ -610,6 +611,7 @@ where
                     panic = %PanicPayload(panic.as_ref()),
                     "snapshot discarded, replaying in full"
                 );
+                drop_panic_payload(Some(actor_id), panic);
                 None
             }
         }
@@ -789,6 +791,7 @@ where
 
         Err(panic) => {
             warn!(%actor_id, panic = %PanicPayload(panic.as_ref()), "{SNAPSHOT_NOT_SAVED}");
+            drop_panic_payload(Some(actor_id), panic);
             None
         }
     }

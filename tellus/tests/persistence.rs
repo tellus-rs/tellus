@@ -1,13 +1,14 @@
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{
     error::{self, Error as _},
     fmt::{self, Display, Formatter},
     future::pending,
     num::{NonZeroU32, NonZeroUsize},
+    panic,
     sync::{
         Arc, Mutex, Once,
-        atomic::{AtomicBool, Ordering::SeqCst},
+        atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst},
         mpsc as std_mpsc,
     },
     time::Duration,
@@ -30,6 +31,7 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 const STORE_TIMEOUT: Duration = Duration::from_secs(1);
 
 static TRACING: Once = Once::new();
+static DECODE_PANICS: AtomicUsize = AtomicUsize::new(0);
 
 /// Replay reconstructs the live state: a counter increments across single and atomic multi-event
 /// effects and persists a final event while stopping. A second incarnation over the same store
@@ -628,6 +630,58 @@ async fn an_append_store_panic_restarts_and_consumes_the_command() {
         .await
         .expect("no reply to second get");
     assert_eq!(count, 2);
+
+    system.root().tell(Command::Stop);
+    assert_terminates(system, "system did not terminate").await;
+}
+
+/// A store panic on append whose payload panics when dropped still restarts the actor, and the
+/// command whose append panicked is consumed.
+#[tokio::test]
+async fn an_append_store_panic_with_a_panicking_payload_restarts() {
+    let store = FaultyStore::default()
+        .with_append_panics(1)
+        .with_panicking_append_payloads();
+    let (probe_tx, mut probe_rx) = mpsc::unbounded_channel();
+
+    let system = ActorSystem::event_sourced_with_config(
+        Counter::new("12", probe_tx),
+        Persistence::new(store.clone()),
+        restart_config(),
+    );
+    assert_eq!(recv(&mut probe_rx, "no init probe").await, Probe::Init);
+    assert_eq!(
+        recv(&mut probe_rx, "no recovered probe").await,
+        Probe::Recovered
+    );
+
+    system.root().tell(Command::Increment(1));
+    assert_eq!(
+        recv(&mut probe_rx, "no handled probe").await,
+        Probe::Handled
+    );
+    assert_eq!(
+        recv(&mut probe_rx, "no init probe after the panicked append").await,
+        Probe::Init
+    );
+    assert_eq!(
+        recv(
+            &mut probe_rx,
+            "no recovered probe after the panicked append"
+        )
+        .await,
+        Probe::Recovered
+    );
+
+    let count = system
+        .root()
+        .ask(TIMEOUT, Command::Get)
+        .await
+        .expect("no reply to get");
+    assert_eq!(
+        count, 0,
+        "the panicked command's event must not be appended"
+    );
 
     system.root().tell(Command::Stop);
     assert_terminates(system, "system did not terminate").await;
@@ -1809,12 +1863,17 @@ async fn an_event_encode_failure_restarts_and_appends_nothing() {
 }
 
 /// A failing or panicking `snapshot` is a failed snapshot save, which never fails the actor:
-/// commands keep settling, and the actor never restarts.
+/// commands keep settling, and the actor never restarts. That holds for a panic payload whose
+/// destructor panics, too.
 #[tokio::test]
 async fn a_failing_snapshot_never_fails_the_actor() {
     for (entity_id, fault) in [
         ("snapshot-fails", Fault::SnapshotFails),
         ("snapshot-panics", Fault::SnapshotPanics),
+        (
+            "snapshot-panics-with-panicking-payload",
+            Fault::SnapshotPanicsWithPanickingPayload,
+        ),
     ] {
         let store = FaultyStore::default();
         let (probe_tx, mut probe_rx) = mpsc::unbounded_channel();
@@ -2091,6 +2150,44 @@ async fn a_snapshot_nested_beyond_the_json_limit_is_discarded_at_every_recovery(
             assert_eq!(held, expected, "at depth {depth}");
         }
     }
+}
+
+/// A snapshot whose decoding panics with a payload whose destructor panics is discarded like an
+/// undecodable one, and the recovery replays in full.
+#[tokio::test]
+async fn a_snapshot_decode_panicking_with_a_panicking_payload_is_discarded() {
+    let store = FaultyStore::default();
+    let persistence = Persistence::new(store.clone()).with_snapshot_store(store.clone());
+    let (probe_tx, mut probe_rx) = mpsc::unbounded_channel();
+
+    let system = ActorSystem::event_sourced(
+        Holder::new("snapshot-decode-panics", probe_tx.clone())
+            .with_snapshot(DecodePanics(DecodePanics::PANICS)),
+        persistence.clone(),
+    );
+    assert_eq!(
+        ask_held(&system, Some(DecodePanics(1))).await,
+        DecodePanics(1)
+    );
+    system.root().tell(HolderCommand::Stop);
+    assert_terminates(system, "first incarnation did not terminate").await;
+
+    received(&mut probe_rx);
+    let system = ActorSystem::event_sourced(
+        Holder::<DecodePanics>::new("snapshot-decode-panics", probe_tx),
+        persistence,
+    );
+    let held = ask_held(&system, None).await;
+    system.root().tell(HolderCommand::Stop);
+    assert_terminates(system, "second incarnation did not terminate").await;
+
+    assert_eq!(
+        DECODE_PANICS.load(SeqCst),
+        1,
+        "the snapshot decode did not panic"
+    );
+    assert_eq!(received(&mut probe_rx), [Probe::Init, Probe::Recovered]);
+    assert_eq!(held, DecodePanics(1));
 }
 
 /// An event nested 256 levels deep reads back with the default `Cbor`, one nested 257 levels deep
@@ -2578,6 +2675,7 @@ impl EventSourced for Fragile {
         match self.fault {
             Fault::SnapshotFails => Err(Boom),
             Fault::SnapshotPanics => panic!("snapshot panics on purpose"),
+            Fault::SnapshotPanicsWithPanickingPayload => panic::panic_any(PanickingPayload),
             _ => Ok(None),
         }
     }
@@ -2593,6 +2691,7 @@ enum Fault {
     ThenPanics,
     SnapshotFails,
     SnapshotPanics,
+    SnapshotPanicsWithPanickingPayload,
 }
 
 /// Holds the value of its last event, and offers a fixed snapshot after every event if configured.
@@ -2695,6 +2794,38 @@ where
 {
     const MANIFEST: &'static str = "held";
     const VERSION: SchemaVersion = SchemaVersion::new(1);
+}
+
+/// Decodes like a `u64`, except for [DecodePanics::PANICS], whose decoding panics with a
+/// [PanickingPayload].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+struct DecodePanics(u64);
+
+impl DecodePanics {
+    const PANICS: u64 = u64::MAX;
+}
+
+impl<'de> Deserialize<'de> for DecodePanics {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = u64::deserialize(deserializer)?;
+        if value == Self::PANICS {
+            DECODE_PANICS.fetch_add(1, SeqCst);
+            panic::panic_any(PanickingPayload);
+        }
+        Ok(Self(value))
+    }
+}
+
+struct PanickingPayload;
+
+impl Drop for PanickingPayload {
+    fn drop(&mut self) {
+        panic!("panic payload destructor panics on purpose");
+    }
 }
 
 #[derive(Debug)]
@@ -3039,6 +3170,7 @@ struct FaultyStore {
     append_delay: Option<Duration>,
     append_failures: Arc<Mutex<u32>>,
     append_panics: Arc<Mutex<u32>>,
+    panicking_append_payloads: bool,
     hanging_appends: Arc<Mutex<u32>>,
     hanging_stored_appends: Arc<Mutex<u32>>,
     hanging_reads: Arc<Mutex<u32>>,
@@ -3063,6 +3195,11 @@ impl FaultyStore {
 
     fn with_append_panics(mut self, panics: u32) -> Self {
         self.append_panics = Arc::new(Mutex::new(panics));
+        self
+    }
+
+    fn with_panicking_append_payloads(mut self) -> Self {
+        self.panicking_append_payloads = true;
         self
     }
 
@@ -3183,6 +3320,9 @@ impl EventStore for FaultyStore {
             }
         };
         if panic {
+            if self.panicking_append_payloads {
+                panic::panic_any(PanickingPayload);
+            }
             panic!("append panicked");
         }
 

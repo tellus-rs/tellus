@@ -691,7 +691,7 @@ oneshot was dropped unresolved, which no ordinary termination does.
 
 ## Panicking destructors
 
-Every drop path the framework controls runs under `catch_unwind` (`drop_containing_panic` in
+The cleanup drops the framework makes itself run under `catch_unwind` (`drop_containing_panic` in
 [`actor_context.rs`](../tellus/src/actor_context.rs)). These are the state dropped when the parent
 stops the actor, the message of a replaced or canceled timer, and the timer messages and discarded
 stash requests dropped at a restart. At termination they are the actor value, the mailbox, the timer
@@ -704,9 +704,15 @@ poisoning ([`sync.rs`](../tellus/src/sync.rs)), so a panic contained by supervis
 the watcher registry. A failure the framework logs, an actor's error as well as a store error under
 persistence, is formatted and then dropped in two separate unwind boundaries (`dispose_error`). A
 panic in its `Display`, `source` or `Drop` is hence logged and contained too, even when both
-formatting and destructor panic.
+formatting and destructor panic. The payload of every caught panic is dropped in a boundary of its
+own as well (`drop_panic_payload`). If that destructor panics too, the payload of the second panic
+is leaked rather than dropped, so no chain of panicking payloads can unwind the actor's task.
 
-The one case out of reach is a panic during a panic: `init` or `receive` panics, and while that
+None of this covers a task which the runtime cancels. A Tokio runtime shutting down drops the
+futures of the actors still running, and with each the state and the messages its run loop holds.
+Those destructors run outside these boundaries.
+
+Equally out of reach is a panic during a panic: `init` or `receive` panics, and while that
 panic unwinds, the destructor of a value still alive in the frame (the state, the message, a
 local) panics as well. Rust aborts the process on a panic during unwinding, below `catch_unwind`
 and hence below supervision. This is inherent to Rust, not specific to tellus: keep destructors
