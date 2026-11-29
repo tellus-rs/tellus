@@ -3,6 +3,7 @@ use crate::{Actor, ActorContext, ActorId, ActorRef, Control, Incoming, Unstashed
 use jiff::fmt::serde::unsigned_duration::friendly;
 use std::{
     any::type_name,
+    cell::Cell,
     collections::{HashMap, VecDeque, hash_map::Entry as MapEntry},
     hash::Hash,
     marker::PhantomData,
@@ -12,7 +13,7 @@ use std::{
 use thiserror::Error;
 use tokio::{
     task::{self, JoinHandle},
-    time::{Instant, sleep},
+    time::{Instant, Sleep, sleep},
 };
 use tracing::{debug, warn};
 
@@ -173,7 +174,8 @@ where
 
     fn tick_later(&self, context: &ActorContext<HostEnvelope<K, M>>, state: &mut State<K, M>) {
         state.ticker = self.idle_timeout.map(|idle_timeout| {
-            let ticker = context.spawn(Ticker { idle_timeout });
+            let sleep = Cell::new(Some(sleep(idle_timeout)));
+            let ticker = context.spawn(Ticker { sleep });
             context.watch(&ticker);
             ticker.actor_id()
         });
@@ -286,7 +288,7 @@ impl HostConfig {
     /// [Hosted::Passivate], the host retries at the next check, which can repeat indefinitely.
     /// Scheduling and messages queued for the host can delay a check, too. A zero duration would
     /// have the host checking without pause; leave the idle timeout unset to keep every entity
-    /// alive instead.
+    /// alive instead. On a runtime without Tokio's time driver, the host fails its `init`.
     ///
     /// # Errors
     /// Fails if `idle_timeout` is zero.
@@ -356,7 +358,8 @@ impl<M> Entry<M> {
 }
 
 struct Ticker {
-    idle_timeout: Duration,
+    // Created by the host: a missing time driver must fail the host, never count as a sweep!
+    sleep: Cell<Option<Sleep>>,
 }
 
 impl Actor for Ticker {
@@ -368,10 +371,10 @@ impl Actor for Ticker {
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let ticker = context.self_ref().clone();
-        let idle_timeout = self.idle_timeout;
+        let sleep = self.sleep.take().expect("a ticker is initialized once");
 
         let sleeping = task::spawn(async move {
-            sleep(idle_timeout).await;
+            sleep.await;
             ticker.tell(Tick);
         });
         Ok(AbortSleeping(sleeping))

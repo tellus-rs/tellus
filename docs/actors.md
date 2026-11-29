@@ -314,8 +314,11 @@ stopping and termination below). Either way their messages are dropped under
 Timers need Tokio's time driver. `start_timer` creates the sleep, so on a runtime built without the
 driver it panics in the actor's own code, and the actor fails under its supervision as for any
 other panic there. Timers are not the only user of the driver: a restart's backoff delay, the
-timeout of `ActorRef::ask` and a host's idle timeout need it as well, in timed and untimed actors
-alike. `#[tokio::main]` provides it; a runtime built by hand needs `enable_time` or `enable_all`.
+timeout of `ActorRef::ask`, the store timeout of an event-sourced actor and a host's idle timeout
+need it as well, in timed and untimed actors alike. Without the driver, an actor whose supervision
+would restart it stops instead and terminates as usual. A host with an idle timeout fails its
+`init`, under its own supervision. An event-sourced actor fails its recovery.
+`#[tokio::main]` provides the driver; a runtime built by hand needs `enable_time` or `enable_all`.
 
 In a unit test no timer fires by itself (see testing below). `TestContext::timed` creates the
 context of a timed actor, and [`TestContext::timers`](../tellus/src/testing.rs) lists the pending
@@ -642,9 +645,10 @@ directly, and its own timers, still reach the stopping incarnation.
 
 The host cannot wake itself with a timer (see timers above), since its own message type is reserved
 for its entities. It therefore spawns a ticker child per period, an actor which stops itself once
-the idle timeout has elapsed: the terminated signal of that child is the sweep. The ticker holds its
-sleeping task in a guard which aborts it when the ticker stops, since terminating an actor does not
-cancel the tasks it spawned.
+the idle timeout has elapsed: the terminated signal of that child is the sweep. The host creates
+the ticker's sleep itself, so a missing time driver fails the host instead of the ticker, whose
+termination would count as a sweep. The ticker holds its sleeping task in a guard which aborts it
+when the ticker stops, since terminating an actor does not cancel the tasks it spawned.
 
 A sweep asks every entity idle for at least the timeout to stop, and only an entity whose mailbox
 accepted that message counts as stopping. A full mailbox leaves the entity live and eligible at the

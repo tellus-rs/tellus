@@ -915,7 +915,14 @@ where
     S::hand_back_stash(stash::Token(()), actor_id, &mut context.stash);
     context.stop_children().await;
 
-    match await_backoff(delay, stopped_by_parent.as_mut()).await {
+    let Some(backoff) = catch_panic_and_log(
+        actor_id,
+        "stopping, because the restart backoff failed",
+        || sleep(delay),
+    ) else {
+        return false;
+    };
+    match await_backoff(backoff, stopped_by_parent.as_mut()).await {
         Interrupted::No => true,
 
         Interrupted::StoppedByParent => {
@@ -1038,14 +1045,14 @@ fn next_restart(
     Restart::After(delay)
 }
 
-async fn await_backoff<F>(delay: Duration, stopped_by_parent: Pin<&mut F>) -> Interrupted
+async fn await_backoff<F>(backoff: Sleep, stopped_by_parent: Pin<&mut F>) -> Interrupted
 where
     F: Future,
 {
     select! {
         biased;
         _ = stopped_by_parent => Interrupted::StoppedByParent,
-        _ = sleep(delay) => Interrupted::No,
+        _ = backoff => Interrupted::No,
     }
 }
 
@@ -1061,7 +1068,10 @@ mod tests {
     use std::{
         cell::RefCell, collections::HashMap, future, num::NonZeroU32, pin::pin, time::Duration,
     };
-    use tokio::{sync::watch, time::Instant};
+    use tokio::{
+        sync::watch,
+        time::{Instant, sleep},
+    };
 
     const MIN: Duration = Duration::from_millis(250);
     const MAX: Duration = Duration::from_secs(1);
@@ -1100,14 +1110,15 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_backoff_elapses_uninterrupted() {
         let interrupted =
-            await_backoff(Duration::from_secs(1), pin!(future::pending::<()>())).await;
+            await_backoff(sleep(Duration::from_secs(1)), pin!(future::pending::<()>())).await;
 
         assert_eq!(interrupted, Interrupted::No);
     }
 
     #[tokio::test(start_paused = true)]
     async fn a_parent_stop_beats_the_backoff() {
-        let interrupted = await_backoff(Duration::from_secs(1), pin!(future::ready(()))).await;
+        let interrupted =
+            await_backoff(sleep(Duration::from_secs(1)), pin!(future::ready(()))).await;
 
         assert_eq!(interrupted, Interrupted::StoppedByParent);
     }
