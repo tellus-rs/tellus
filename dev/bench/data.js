@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796035558040,
+  "lastUpdate": 1796035560510,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -48345,6 +48345,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4995974,
             "range": "± 270560",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9a160e9ac5d3e79deb82da1b330731ddb3d2fb57",
+          "message": "Merge pull request #577 from tellus-rs/fix/panic-payload-drop\n\nfix: contain a panic in the drop of a caught panic payload",
+          "timestamp": "2026-11-30T11:38:18+01:00",
+          "tree_id": "572280b13bd4ea05dc746d4833948fad32cab0d1",
+          "url": "https://github.com/tellus-rs/tellus/commit/9a160e9ac5d3e79deb82da1b330731ddb3d2fb57"
+        },
+        "date": 1796035559975,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 24608163,
+            "range": "± 792668",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 27648283,
+            "range": "± 372813",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 3914240,
+            "range": "± 19071",
             "unit": "ns/iter"
           }
         ]
