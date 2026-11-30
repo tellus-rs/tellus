@@ -4,6 +4,7 @@ use crate::{
     Actor, ActorConfig, ActorId, ActorRef, Control, Incoming, MailboxCapacity, SupervisionStrategy,
     actor_ref::{SelfRef, Sink},
     mailbox::Mailbox,
+    message_metrics::MessageMetrics,
     stash::{self, StashMode, Stashed, Unstashed},
     timers::{self, Delivery, TIMER_FAILED_TO_DROP, Timed, TimerMode, Untimed},
     watch::{Closed, WatcherRegistry},
@@ -606,6 +607,7 @@ macro_rules! run_actor {
 
         task::spawn(async move {
             let mut context = new_context!($stash, self_ref, $config);
+            let message_metrics = MessageMetrics::new(&$actor);
 
             let mut rx = $stopped_by_parent_rx.clone();
             let mut stopped_by_parent = pin!(rx.changed());
@@ -635,7 +637,14 @@ macro_rules! run_actor {
                             break 'run;
                         };
 
-                        match receive_incoming(actor_id, &$actor, &context, incoming, state) {
+                        match receive_incoming(
+                            actor_id,
+                            &$actor,
+                            &context,
+                            &message_metrics,
+                            incoming,
+                            state,
+                        ) {
                             Some(Control::Continue(next_state)) => {
                                 context.settle_stash();
                                 state = next_state;
@@ -1027,14 +1036,17 @@ fn receive_incoming<A>(
     actor_id: ActorId,
     actor: &A,
     context: &ActorContext<A::Message, A::Timers, A::Stash>,
+    message_metrics: &MessageMetrics,
     incoming: Incoming<A::Message>,
     state: A::State,
 ) -> Option<Control<A::State>>
 where
     A: Actor,
 {
-    catch_and_log(actor_id, "actor failed", || {
-        actor.receive(context, incoming, state)
+    message_metrics.measure(|| {
+        catch_and_log(actor_id, "actor failed", || {
+            actor.receive(context, incoming, state)
+        })
     })
 }
 

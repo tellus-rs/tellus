@@ -8,6 +8,7 @@ use crate::{
     },
     actor_ref::SelfRef,
     actor_system::watch_root,
+    message_metrics::MessageMetrics,
     persistence::{
         Persistence,
         codec::{Codec, EncodeError},
@@ -168,6 +169,7 @@ macro_rules! run_event_sourced {
 
         task::spawn(async move {
             let mut context = new_context!($stash, self_ref, $config);
+            let message_metrics = MessageMetrics::new(&$actor);
 
             let mut rx = $stopped_by_parent_rx.clone();
             let mut stopped_by_parent = pin!(rx.changed());
@@ -230,8 +232,10 @@ macro_rules! run_event_sourced {
                                 break 'run;
                             };
 
-                            let effect = catch_and_log(actor_id, "actor failed", || {
-                                $actor.handle(&context, incoming, &state)
+                            let effect = message_metrics.measure(|| {
+                                catch_and_log(actor_id, "actor failed", || {
+                                    $actor.handle(&context, incoming, &state)
+                                })
                             });
                             let Some(effect) = effect else {
                                 drop_containing_panic(actor_id, STATE_FAILED_TO_DROP, state);

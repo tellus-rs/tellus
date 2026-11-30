@@ -97,6 +97,7 @@ mod backoff;
 mod channel;
 mod host;
 mod mailbox;
+mod message_metrics;
 #[cfg(feature = "persistence")]
 mod persistence;
 mod quota;
