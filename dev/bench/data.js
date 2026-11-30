@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796036013984,
+  "lastUpdate": 1796036015392,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -48555,6 +48555,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 3914240,
             "range": "± 19071",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ca0e766b3f2c6b57f702bc9ecec4dc72ad7b6d9d",
+          "message": "Merge pull request #578 from tellus-rs/fix/missing-time-driver\n\nfix: contain a missing time driver in restart backoff and host sweep",
+          "timestamp": "2026-11-30T11:38:24+01:00",
+          "tree_id": "1e9283da912c24fbb680d656924d889703859b86",
+          "url": "https://github.com/tellus-rs/tellus/commit/ca0e766b3f2c6b57f702bc9ecec4dc72ad7b6d9d"
+        },
+        "date": 1796036015176,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 24889492,
+            "range": "± 906281",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 26009786,
+            "range": "± 954116",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 3897262,
+            "range": "± 24047",
             "unit": "ns/iter"
           }
         ]
