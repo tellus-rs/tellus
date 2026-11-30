@@ -3,7 +3,7 @@
 
 use crate::{
     ActorRef, ReplyTo, SchemaVersion,
-    actor_context::PanicPayload,
+    actor_context::{PanicPayload, drop_panic_payload},
     cluster::{
         codec::{Codec, CodecError},
         node::{Incarnation, NodeId},
@@ -213,6 +213,7 @@ where
             panic = %PanicPayload(panic.as_ref()),
             "{failure}"
         );
+        drop_panic_payload(None, panic);
         Err(into_error(failure))
     })
 }
@@ -228,7 +229,7 @@ mod tests {
         },
     };
     use serde::{Deserialize, Serialize};
-    use std::error::Error;
+    use std::{error::Error, panic};
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Note {
@@ -392,6 +393,19 @@ mod tests {
         );
     }
 
+    /// A panic whose payload panics when dropped is answered as the given failure too, rather than
+    /// unwinding the caller.
+    #[test]
+    fn a_panic_with_a_panicking_payload_is_answered_as_the_given_failure() {
+        let error = catch_panic_and_log::<Notes, Notes, _>(
+            "decode panicked",
+            CodecError::make_decoding,
+            || panic::panic_any(PanickingPayload),
+        )
+        .expect_err("a panic is a failure");
+        assert!(matches!(error, CodecError::Decode(_)));
+    }
+
     /// Without a panic the result comes back as it is, an error with its own source.
     #[test]
     fn a_result_without_a_panic_comes_back_unchanged() {
@@ -416,5 +430,13 @@ mod tests {
                 .starts_with("unsupported schema version 1 of "),
             "{error:?}"
         );
+    }
+
+    struct PanickingPayload;
+
+    impl Drop for PanickingPayload {
+        fn drop(&mut self) {
+            panic!("panic payload destructor panics on purpose");
+        }
     }
 }

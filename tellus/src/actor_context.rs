@@ -28,7 +28,7 @@ use tokio::{
     task::{self, consume_budget},
     time::{Instant, Sleep, sleep},
 };
-use tracing::{debug, error};
+use tracing::{debug, error, field};
 
 pub(crate) const STATE_FAILED_TO_DROP: &str = "actor state failed to drop";
 
@@ -833,6 +833,7 @@ where
 
         Err(panic) => {
             error!(%actor_id, panic = %PanicPayload(panic.as_ref()), "{failure}");
+            drop_panic_payload(Some(actor_id), panic);
             None
         }
     }
@@ -851,6 +852,7 @@ where
 
         Err(panic) => {
             error!(%actor_id, panic = %PanicPayload(panic.as_ref()), "{failure}");
+            drop_panic_payload(Some(actor_id), panic);
             None
         }
     }
@@ -877,6 +879,19 @@ where
 pub(crate) fn drop_containing_panic<T>(actor_id: ActorId, failure: &str, value: T) {
     if let Err(panic) = catch_unwind(AssertUnwindSafe(|| drop(value))) {
         error!(%actor_id, panic = %PanicPayload(panic.as_ref()), "{failure}");
+        drop_panic_payload(Some(actor_id), panic);
+    }
+}
+
+/// A panic escaping the payload's destructor must not unwind the task: its own payload is leaked.
+pub(crate) fn drop_panic_payload(actor_id: Option<ActorId>, panic: Box<dyn Any + Send>) {
+    if let Err(panic) = catch_unwind(AssertUnwindSafe(|| drop(panic))) {
+        error!(
+            actor_id = actor_id.map(field::display),
+            panic = %PanicPayload(panic.as_ref()),
+            "panic payload failed to drop"
+        );
+        mem::forget(panic);
     }
 }
 
@@ -1054,12 +1069,25 @@ mod tests {
     use crate::{
         ActorContext, ActorId, Backoff, MailboxCapacity, RestartPolicy, Stashed,
         SupervisionStrategy, Untimed,
-        actor_context::{Interrupted, PanicPayload, Restart, Watched, await_backoff, next_restart},
+        actor_context::{
+            Interrupted, PanicPayload, Restart, Watched, await_backoff, drop_panic_payload,
+            next_restart,
+        },
         actor_ref::SelfRef,
         stash::Stash,
     };
     use std::{
-        cell::RefCell, collections::HashMap, future, num::NonZeroU32, pin::pin, time::Duration,
+        cell::RefCell,
+        collections::HashMap,
+        future,
+        num::NonZeroU32,
+        panic,
+        pin::pin,
+        sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering::SeqCst},
+        },
+        time::Duration,
     };
     use tokio::{sync::watch, time::Instant};
 
@@ -1120,6 +1148,25 @@ mod tests {
         assert_eq!(PanicPayload(&"boom").to_string(), "boom");
         assert_eq!(PanicPayload(&"boom".to_string()).to_string(), "boom");
         assert_eq!(PanicPayload(&42).to_string(), "<non-string panic payload>");
+    }
+
+    /// A payload whose destructor panics is dropped without unwinding, and the payload of that
+    /// second panic is leaked rather than dropped, so no third destructor can run.
+    #[test]
+    fn a_panicking_payload_destructor_leaks_the_second_payload() {
+        let dropped = Arc::new(AtomicBool::new(false));
+
+        drop_panic_payload(None, Box::new(PanicsWithSecondPayload(dropped.clone())));
+
+        assert!(
+            !dropped.load(SeqCst),
+            "the second payload was dropped instead of leaked"
+        );
+        assert_eq!(
+            Arc::strong_count(&dropped),
+            2,
+            "the second payload was never created"
+        );
     }
 
     /// Under `Stop` a failure is never retried, whatever the restart count.
@@ -1205,5 +1252,21 @@ mod tests {
             backoff: Backoff::new(MIN, MAX).expect("the bounds are valid"),
             reset_after,
         })
+    }
+
+    struct PanicsWithSecondPayload(Arc<AtomicBool>);
+
+    impl Drop for PanicsWithSecondPayload {
+        fn drop(&mut self) {
+            panic::panic_any(SecondPayload(self.0.clone()));
+        }
+    }
+
+    struct SecondPayload(Arc<AtomicBool>);
+
+    impl Drop for SecondPayload {
+        fn drop(&mut self) {
+            self.0.store(true, SeqCst);
+        }
     }
 }

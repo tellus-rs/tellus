@@ -2,6 +2,7 @@ use std::{
     error::Error,
     fmt::{self, Debug, Display, Formatter},
     marker::PhantomData,
+    panic,
     sync::{
         Arc, Once,
         atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst},
@@ -196,7 +197,23 @@ async fn init_may_self_send_without_blocking() {
 #[tokio::test]
 async fn panicking_actor_destructor_still_terminates_system() {
     let (dropped_tx, mut dropped_rx) = mpsc::channel(1);
-    let system = ActorSystem::new(PanickingActor(dropped_tx));
+    let system = ActorSystem::new(PanickingActor(dropped_tx, DestructorPanic::Message));
+
+    system.root().tell(());
+
+    recv(&mut dropped_rx, "actor destructor did not run").await;
+    assert_terminates(system).await;
+}
+
+/// The same for a destructor panicking with a payload whose own destructor panics: the payload is
+/// dropped under an unwind boundary of its own, so the watchers are still signaled.
+#[tokio::test]
+async fn panicking_payload_destructor_still_terminates_system() {
+    let (dropped_tx, mut dropped_rx) = mpsc::channel(1);
+    let system = ActorSystem::new(PanickingActor(
+        dropped_tx,
+        DestructorPanic::PanickingPayload,
+    ));
 
     system.root().tell(());
 
@@ -998,12 +1015,15 @@ enum SelfSend {
     Done,
 }
 
-struct PanickingActor(mpsc::Sender<()>);
+struct PanickingActor(mpsc::Sender<()>, DestructorPanic);
 
 impl Drop for PanickingActor {
     fn drop(&mut self) {
         let _ = self.0.try_send(());
-        panic!("panicking actor destructor");
+        match self.1 {
+            DestructorPanic::Message => panic!("panicking actor destructor"),
+            DestructorPanic::PanickingPayload => panic::panic_any(PanickingPayload),
+        }
     }
 }
 
@@ -1025,6 +1045,20 @@ impl Actor for PanickingActor {
         _: Self::State,
     ) -> Result<Control<Self::State>, Self::Error> {
         Ok(Control::Stop)
+    }
+}
+
+#[derive(Clone, Copy)]
+enum DestructorPanic {
+    Message,
+    PanickingPayload,
+}
+
+struct PanickingPayload;
+
+impl Drop for PanickingPayload {
+    fn drop(&mut self) {
+        panic!("panic payload destructor panics on purpose");
     }
 }
 

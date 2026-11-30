@@ -1,5 +1,6 @@
 use std::{
     num::NonZeroU32,
+    panic,
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering::SeqCst},
@@ -38,6 +39,18 @@ async fn err_from_receive_restarts_like_panic() {
     assert_eq!(count, 1);
 }
 
+/// A panic payload whose destructor panics is contained like the panic itself: the restart still
+/// happens, since the payload is dropped under an unwind boundary of its own.
+#[tokio::test]
+async fn panicking_payload_destructor_still_restarts() {
+    let count = count_after_failure(
+        restart_strategy(1, Duration::ZERO),
+        FailureTrigger::PanickingPayload,
+    )
+    .await;
+    assert_eq!(count, 1);
+}
+
 /// `Stop` stops the failed actor, which terminates the actor system if it is the root actor.
 #[tokio::test]
 async fn panic_under_stop_terminates_system() {
@@ -48,6 +61,13 @@ async fn panic_under_stop_terminates_system() {
 #[tokio::test]
 async fn err_under_stop_terminates_system() {
     assert_terminates_after_failure(FailureTrigger::Err).await;
+}
+
+/// A panic payload whose destructor panics must not unwind the actor's task, else the actor
+/// system would never terminate.
+#[tokio::test]
+async fn panicking_payload_destructor_under_stop_terminates_system() {
+    assert_terminates_after_failure(FailureTrigger::PanickingPayload).await;
 }
 
 /// A panic in `init` on the restart path counts like any other failure; once the limit is
@@ -457,6 +477,7 @@ fn restart_strategy(max_restarts: u32, reset_after: Duration) -> SupervisionStra
 #[derive(Debug, Clone, Copy)]
 enum FailureTrigger {
     Panic,
+    PanickingPayload,
     Err,
 }
 
@@ -464,8 +485,17 @@ impl FailureTrigger {
     fn trigger<T>(self) -> Result<T, Boom> {
         match self {
             Self::Panic => panic!("boom"),
+            Self::PanickingPayload => panic::panic_any(PanickingPayload),
             Self::Err => Err(Boom),
         }
+    }
+}
+
+struct PanickingPayload;
+
+impl Drop for PanickingPayload {
+    fn drop(&mut self) {
+        panic!("panic payload destructor panics on purpose");
     }
 }
 

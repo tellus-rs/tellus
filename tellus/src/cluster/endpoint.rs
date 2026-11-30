@@ -2,7 +2,7 @@
 use crate::cluster::{downing::DowningProviderConfig, failure::FailureDetectorConfig};
 use crate::{
     ActorId, ActorRef, Backoff,
-    actor_context::PanicPayload,
+    actor_context::{PanicPayload, drop_panic_payload},
     channel,
     channel::Sender,
     cluster::{
@@ -2489,6 +2489,7 @@ async fn membership_loop(endpoint: &'static EndpointInner) {
 
             Err(panic) => {
                 error!(panic = %PanicPayload(panic.as_ref()), "membership tick panicked");
+                drop_panic_payload(None, panic);
                 provider = (endpoint.config.downing_provider)();
             }
         }
@@ -2663,7 +2664,7 @@ mod tests {
         collections::{BTreeSet, HashMap, HashSet},
         net::SocketAddr,
         num::NonZeroUsize,
-        panic::{AssertUnwindSafe, catch_unwind},
+        panic::{self, AssertUnwindSafe, catch_unwind},
         sync::{
             Arc,
             atomic::{AtomicUsize, Ordering},
@@ -3572,12 +3573,26 @@ mod tests {
         assert!(validate(&EndpointConfig::new(addr(2552))).is_ok());
     }
 
-    struct PanickingDowning(Arc<AtomicUsize>);
+    struct PanickingDowning {
+        polls: Arc<AtomicUsize>,
+        panicking_payload: bool,
+    }
 
     impl DowningProvider for PanickingDowning {
         fn down(&mut self, _: &[Member], _: Disconnected<'_>, _: Instant) -> Downing {
-            self.0.fetch_add(1, Ordering::Relaxed);
+            self.polls.fetch_add(1, Ordering::Relaxed);
+            if self.panicking_payload {
+                panic::panic_any(PanickingPayload);
+            }
             panic!("downing provider bug");
+        }
+    }
+
+    struct PanickingPayload;
+
+    impl Drop for PanickingPayload {
+        fn drop(&mut self) {
+            panic!("panic payload destructor panics on purpose");
         }
     }
 
@@ -3599,13 +3614,25 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_panicking_downing_provider_is_rebuilt() {
+        assert_panicking_downing_provider_is_rebuilt(false).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_downing_provider_panicking_with_a_panicking_payload_is_rebuilt() {
+        assert_panicking_downing_provider_is_rebuilt(true).await;
+    }
+
+    async fn assert_panicking_downing_provider_is_rebuilt(panicking_payload: bool) {
         let (polls, built) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
         let mut config = EndpointConfig::new(addr(1));
         config.downing_provider = Arc::new({
             let (polls, built) = (polls.clone(), built.clone());
             move || {
                 built.fetch_add(1, Ordering::Relaxed);
-                Box::new(PanickingDowning(polls.clone()))
+                Box::new(PanickingDowning {
+                    polls: polls.clone(),
+                    panicking_payload,
+                })
             }
         });
         let heartbeat_interval = config.heartbeat_interval;
