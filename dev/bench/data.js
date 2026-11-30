@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796057126726,
+  "lastUpdate": 1796057128921,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -49185,6 +49185,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 5809195,
             "range": "± 383820",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "19ec27534d6d6b9928c8ebec06d532407c44701d",
+          "message": "Merge pull request #586 from tellus-rs/test/context-debug-doc\n\ntest: restore the doc comment of a_context_is_debug",
+          "timestamp": "2026-11-30T17:29:10+01:00",
+          "tree_id": "c9aa518f83bccbd06cd958af42172795df9a483e",
+          "url": "https://github.com/tellus-rs/tellus/commit/19ec27534d6d6b9928c8ebec06d532407c44701d"
+        },
+        "date": 1796057128285,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 31695204,
+            "range": "± 2465178",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 31301265,
+            "range": "± 4115884",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 5779562,
+            "range": "± 409086",
             "unit": "ns/iter"
           }
         ]
