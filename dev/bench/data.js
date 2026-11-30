@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796036715244,
+  "lastUpdate": 1796056645639,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -28739,6 +28739,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 26181830,
             "range": "± 1201909",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fa0bfda66eef2ed58625d1a593b15612ac20cf2f",
+          "message": "Merge pull request #582 from tellus-rs/build/bump-kube\n\nbuild(deps): bump kube to 5.2.0",
+          "timestamp": "2026-11-30T17:28:55+01:00",
+          "tree_id": "28314e57d257fa484ea839369b80ee223b17c51b",
+          "url": "https://github.com/tellus-rs/tellus/commit/fa0bfda66eef2ed58625d1a593b15612ac20cf2f"
+        },
+        "date": 1796056643072,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 9304188,
+            "range": "± 828148",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9390775,
+            "range": "± 493195",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 622102,
+            "range": "± 11461",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 556935,
+            "range": "± 6680",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4781459,
+            "range": "± 55810",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3390345,
+            "range": "± 25708",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 19071431,
+            "range": "± 448350",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 19866386,
+            "range": "± 592957",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 19095712,
+            "range": "± 471299",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 19689055,
+            "range": "± 563132",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 18285339,
+            "range": "± 613991",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 20462942,
+            "range": "± 550530",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 26614521,
+            "range": "± 630911",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 18346335,
+            "range": "± 437019",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 20310958,
+            "range": "± 338615",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 26333264,
+            "range": "± 813719",
             "unit": "ns/iter"
           }
         ]
