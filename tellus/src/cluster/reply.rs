@@ -1334,7 +1334,8 @@ mod tests {
     /// per watcher ID, so a busy asker does not accumulate watchers on itself.
     #[test]
     fn entries_of_one_recipient_register_one_eviction() {
-        let (mailbox_handle, mailbox) = make_mailbox::<()>(MailboxCapacity::Unbounded);
+        let (mailbox_handle, mailbox) =
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Unbounded);
         let recipient = ActorId::new();
         let pending = PendingReplies::new();
 
@@ -1357,7 +1358,8 @@ mod tests {
     /// entry is reverted rather than left for the peer's death to collect.
     #[test]
     fn an_entry_for_a_terminated_recipient_is_reverted() {
-        let (mailbox_handle, mailbox) = make_mailbox::<()>(MailboxCapacity::Unbounded);
+        let (mailbox_handle, mailbox) =
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Unbounded);
         let (_incoming_rx, watchers) = mailbox.split();
         watchers.close();
         let pending = PendingReplies::new();
@@ -1414,7 +1416,8 @@ mod tests {
     /// The same holds for an entry reverted because its recipient has terminated.
     #[test]
     fn a_reverted_entry_is_dropped_outside_the_pending_lock() {
-        let (mailbox_handle, mailbox) = make_mailbox::<()>(MailboxCapacity::Unbounded);
+        let (mailbox_handle, mailbox) =
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Unbounded);
         let (_incoming_rx, watchers) = mailbox.split();
         watchers.close();
         let pending = Arc::new(PendingReplies::new());

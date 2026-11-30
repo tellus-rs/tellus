@@ -4,14 +4,15 @@ use crate::logs::Logs;
 use std::{
     hint,
     num::NonZeroUsize,
+    sync::mpsc as std_mpsc,
     thread,
     time::{Duration, Instant},
 };
 use tellus::{
     Actor, ActorConfig, ActorContext, ActorId, ActorRef, ActorSystem, Control, Incoming,
-    MailboxCapacity, Nothing, Unstashed, Untimed,
+    MailboxCapacity, Nothing, TerminatedError, Unstashed, Untimed,
 };
-use tokio::{sync::mpsc, task::block_in_place, time::timeout};
+use tokio::{runtime, sync::mpsc, task::block_in_place, time::timeout};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 const BOUNDED_TO_ONE: MailboxCapacity = MailboxCapacity::Bounded(NonZeroUsize::MIN);
@@ -269,6 +270,38 @@ async fn a_terminated_watcher_is_deregistered() {
     );
 }
 
+/// A root whose runtime shuts down while it runs never terminates, so `terminated` fails with
+/// `WatchRoot` instead of pending forever or reporting a termination which did not happen.
+#[test]
+fn a_root_dropped_with_its_runtime_fails_terminated() {
+    let runtime = runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .expect("the runtime builds");
+    let (started_tx, started_rx) = std_mpsc::channel();
+    let system = {
+        let _entered = runtime.enter();
+        ActorSystem::new(Started(started_tx))
+    };
+    started_rx
+        .recv_timeout(TIMEOUT)
+        .expect("the root actor did not start");
+
+    drop(runtime);
+
+    let terminated = runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("the runtime builds")
+        .block_on(async { timeout(TIMEOUT, system.terminated()).await })
+        .expect("`terminated` pends although the root's task is gone");
+    assert!(
+        matches!(terminated, Err(TerminatedError::WatchRoot(_))),
+        "{terminated:?}"
+    );
+}
+
 async fn recv<T>(rx: &mut mpsc::Receiver<T>, not_received: &str) -> T {
     timeout(TIMEOUT, rx.recv())
         .await
@@ -284,6 +317,31 @@ where
         .await
         .expect(not_terminated)
         .expect("watching the root actor failed");
+}
+
+/// Reports its start over the channel.
+struct Started(std_mpsc::Sender<()>);
+
+impl Actor for Started {
+    type Message = ();
+    type Timers = Untimed;
+    type Stash = Unstashed;
+    type State = ();
+    type Error = !;
+
+    fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
+        let _ = self.0.send(());
+        Ok(())
+    }
+
+    fn receive(
+        &self,
+        _: &ActorContext<Self::Message>,
+        _: Incoming<Self::Message>,
+        state: Self::State,
+    ) -> Result<Control<Self::State>, Self::Error> {
+        Ok(Control::Continue(state))
+    }
 }
 
 /// Spawn the child and an [Observer] watching it: the observer's report proves the child has

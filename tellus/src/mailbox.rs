@@ -1,5 +1,5 @@
 use crate::{
-    Incoming, MailboxCapacity,
+    ActorId, Incoming, MailboxCapacity,
     channel::{self, Receiver, Sender},
     quota::{CountedSendError, CountedSender, Full, Quota},
     watch::{ActorTerminated, TerminatedHandler, WatcherRegistration, WatcherRegistry},
@@ -105,14 +105,17 @@ impl From<CountedSendError> for SendError {
     }
 }
 
-pub(crate) fn make_mailbox<M>(mailbox_capacity: MailboxCapacity) -> (MailboxHandle<M>, Mailbox<M>) {
+pub(crate) fn make_mailbox<M>(
+    actor_id: ActorId,
+    mailbox_capacity: MailboxCapacity,
+) -> (MailboxHandle<M>, Mailbox<M>) {
     let (incoming_tx, incoming_rx) = channel::make_channel();
 
     let quota = match mailbox_capacity {
         MailboxCapacity::Unbounded => Quota::unbounded(),
         MailboxCapacity::Bounded(capacity) => Quota::bounded(capacity),
     };
-    let (watcher_registry, watcher_registration) = WatcherRegistry::new();
+    let (watcher_registry, watcher_registration) = WatcherRegistry::new(actor_id);
 
     let mailbox_handle = MailboxHandle {
         incoming_tx: CountedSender::new(incoming_tx, quota.clone()),
@@ -140,7 +143,7 @@ mod tests {
     #[test]
     fn bounded_rejects_beyond_capacity() {
         let (mailbox_handle, _mailbox) =
-            make_mailbox::<()>(MailboxCapacity::Bounded(NonZeroUsize::MIN));
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
 
         assert!(mailbox_handle.try_send_message(()).is_ok());
         assert!(matches!(
@@ -154,7 +157,7 @@ mod tests {
     #[test]
     fn terminated_overrides_full() {
         let (mailbox_handle, mailbox) =
-            make_mailbox::<()>(MailboxCapacity::Bounded(NonZeroUsize::MIN));
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
 
         assert!(mailbox_handle.try_send_message(()).is_ok());
         drop(mailbox);
@@ -170,7 +173,7 @@ mod tests {
     #[test]
     fn splitting_disconnects_senders_but_keeps_registration_open() {
         let (mailbox_handle, mailbox) =
-            make_mailbox::<()>(MailboxCapacity::Bounded(NonZeroUsize::MIN));
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
         assert!(mailbox_handle.try_send_message(()).is_ok());
 
         let (incoming_rx, watcher_registration) = mailbox.split();
@@ -189,7 +192,7 @@ mod tests {
     #[tokio::test]
     async fn receiving_a_message_frees_capacity() {
         let (mailbox_handle, mut mailbox) =
-            make_mailbox::<()>(MailboxCapacity::Bounded(NonZeroUsize::MIN));
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
 
         assert!(mailbox_handle.try_send_message(()).is_ok());
         assert!(mailbox.recv().await.is_some());
@@ -199,7 +202,7 @@ mod tests {
     #[test]
     fn watching_ignores_capacity() {
         let (mailbox_handle, _mailbox) =
-            make_mailbox::<()>(MailboxCapacity::Bounded(NonZeroUsize::MIN));
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
 
         assert!(mailbox_handle.try_send_message(()).is_ok());
 
@@ -209,7 +212,8 @@ mod tests {
 
     #[tokio::test]
     async fn recv_drains_queued_messages_before_ending() {
-        let (mailbox_handle, mut mailbox) = make_mailbox::<u32>(MailboxCapacity::Unbounded);
+        let (mailbox_handle, mut mailbox) =
+            make_mailbox::<u32>(ActorId::new(), MailboxCapacity::Unbounded);
 
         assert!(mailbox_handle.try_send_message(1).is_ok());
         assert!(mailbox_handle.try_send_message(2).is_ok());
@@ -222,7 +226,8 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn recv_ends_only_once_every_handle_is_dropped() {
-        let (mailbox_handle, mut mailbox) = make_mailbox::<u32>(MailboxCapacity::Unbounded);
+        let (mailbox_handle, mut mailbox) =
+            make_mailbox::<u32>(ActorId::new(), MailboxCapacity::Unbounded);
         let clone = mailbox_handle.clone();
         drop(mailbox_handle);
 
@@ -239,7 +244,7 @@ mod tests {
     #[test]
     fn clones_share_one_capacity() {
         let (mailbox_handle, _mailbox) =
-            make_mailbox::<()>(MailboxCapacity::Bounded(NonZeroUsize::MIN));
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
         let clone = mailbox_handle.clone();
 
         assert!(mailbox_handle.try_send_message(()).is_ok());
@@ -253,7 +258,8 @@ mod tests {
     /// registered through a clone is taken by the receiving half, hence signaled at termination.
     #[test]
     fn clones_share_one_watcher_registry() {
-        let (mailbox_handle, mailbox) = make_mailbox::<()>(MailboxCapacity::Unbounded);
+        let (mailbox_handle, mailbox) =
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Unbounded);
         let clone = mailbox_handle.clone();
 
         let watcher = Watcher::new(ActorId::new(), mailbox_handle.terminated_handler());
@@ -268,7 +274,8 @@ mod tests {
     #[test]
     fn terminated_with_spare_capacity() {
         let capacity = NonZeroUsize::new(2).expect("2 is not zero");
-        let (mailbox_handle, mailbox) = make_mailbox::<()>(MailboxCapacity::Bounded(capacity));
+        let (mailbox_handle, mailbox) =
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(capacity));
 
         drop(mailbox);
 
@@ -283,7 +290,7 @@ mod tests {
     #[tokio::test]
     async fn terminated_signals_ignore_capacity() {
         let (mailbox_handle, mut mailbox) =
-            make_mailbox::<()>(MailboxCapacity::Bounded(NonZeroUsize::MIN));
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
         let terminated_handler = mailbox_handle.terminated_handler();
 
         assert!(mailbox_handle.try_send_message(()).is_ok());
@@ -306,7 +313,8 @@ mod tests {
     /// error once that mailbox is gone, i.e. the watching actor itself has terminated.
     #[tokio::test]
     async fn watcher_sends_terminated_into_watching_mailbox() {
-        let (mailbox_handle, mut mailbox) = make_mailbox::<()>(MailboxCapacity::Unbounded);
+        let (mailbox_handle, mut mailbox) =
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Unbounded);
         let watcher = Watcher::new(ActorId::new(), mailbox_handle.terminated_handler());
 
         let actor_id = ActorId::new();
@@ -324,7 +332,8 @@ mod tests {
     /// like a counted message, and goes down as items are received.
     #[tokio::test]
     async fn queued_is_the_number_of_items_in_the_queue() {
-        let (mailbox_handle, mut mailbox) = make_mailbox::<()>(MailboxCapacity::Unbounded);
+        let (mailbox_handle, mut mailbox) =
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Unbounded);
         assert_eq!(mailbox_handle.queued(), 0);
 
         assert!(mailbox_handle.try_send_message(()).is_ok());

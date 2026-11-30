@@ -186,7 +186,7 @@ impl<M> SelfRef<M> {
     where
         M: Send + 'static,
     {
-        let (mailbox_handle, mailbox) = make_mailbox(mailbox_capacity);
+        let (mailbox_handle, mailbox) = make_mailbox(actor_id, mailbox_capacity);
         let terminated_handler = mailbox_handle.terminated_handler();
         let actor_ref = ActorRef::new(actor_id, mailbox_handle);
 

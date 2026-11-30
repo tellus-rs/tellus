@@ -568,6 +568,11 @@ a restart cancels them (see timers above).
 terminated, this actor receives `Incoming::Terminated(other.actor_id())`. If `other` has already
 terminated, registration fails and the signal is delivered right away, so watching is race-free.
 
+An actor whose task ends without terminating is abandoned, for example when its runtime shuts down
+while it runs. Its watchers are dropped without a signal, since a terminated signal proves that the
+actor's destructors and descendants are gone, which is unknown here. A watch registered later gets
+no signal either.
+
 `ActorContext::unwatch(other)` reverts a watch with a strong contract: after it returns, no
 terminated signal for `other` is received, even if `other` has already terminated and the signal
 is already enqueued. The one exception is a signal the actor stashes after the call (see stashing
@@ -691,7 +696,10 @@ watch registration. Dropping the `ActorSystem` without awaiting it does not stop
 root stops on its own terms.
 
 `terminated()` returns `Result<(), TerminatedError>`. Its only variant, `WatchRoot`, means the
-oneshot was dropped unresolved, which no ordinary termination does.
+oneshot was dropped unresolved, which no ordinary termination does. That happens when the root is
+abandoned (see death watch above): its watcher is dropped unsignaled, and with it the oneshot's
+sender. A root abandoned before its watcher was registered refuses the registration as abandoned,
+and the watcher is dropped the same way.
 
 ## Panicking destructors
 
@@ -714,7 +722,8 @@ is leaked rather than dropped, so no chain of panicking payloads can unwind the 
 
 None of this covers a task which the runtime cancels. A Tokio runtime shutting down drops the
 futures of the actors still running, and with each the state and the messages its run loop holds.
-Those destructors run outside these boundaries.
+Those destructors run outside these boundaries, with one exception: the actor's watchers, which
+the abandoned task drops under `drop_containing_panic` (see death watch above).
 
 Equally out of reach is a panic during a panic: `init` or `receive` panics, and while that
 panic unwinds, the destructor of a value still alive in the frame (the state, the message, a

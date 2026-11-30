@@ -9,7 +9,7 @@ use crate::{
         schema::{self, Schema},
     },
     sync::{lock, read, write},
-    watch::{ActorTerminated, TerminatedHandler, Watcher, WatcherRegistry},
+    watch::{ActorTerminated, Closed, TerminatedHandler, Watcher, WatcherRegistry},
 };
 use std::{
     any::Any,
@@ -70,7 +70,7 @@ impl Registry {
         let watcher_registry = actor_ref
             .watcher_registry()
             .expect("bound reference is local");
-        if watcher_registry.add(evictor).is_err() {
+        if watcher_registry.add(evictor) == Err(Closed::Terminated) {
             self.unbind(id);
         }
     }

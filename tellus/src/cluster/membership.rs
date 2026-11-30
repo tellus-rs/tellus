@@ -1927,7 +1927,8 @@ mod tests {
         endpoint.bind_lane(witness.addr(), witness_lane.generation, witness);
         while witness_lane.control_rx.try_recv().is_some() {}
 
-        let (mailbox_handle, mailbox) = make_mailbox::<()>(MailboxCapacity::Unbounded);
+        let (mailbox_handle, mailbox) =
+            make_mailbox::<()>(ActorId::new(), MailboxCapacity::Unbounded);
         let (incoming_rx, _watcher_registration) = mailbox.split();
         endpoint.watchers().add(
             predecessor,
