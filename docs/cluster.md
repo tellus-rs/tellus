@@ -635,13 +635,26 @@ decodes as the body of an older one. The dialer sends the body of its newest ver
 acceptor answers with the body of the negotiated version. Without a version in common the acceptor
 answers with its bare envelope and closes, the dialer fails the attempt as incompatible, and both
 log the two ranges. A frame or field a later version adds is sent only to a peer which negotiated
-that version. This build speaks version 2 only, whose body names the node, its intent (`Member`,
-`Join` or `Probe`), its cluster ID, if it has one, the name of its codec, the version of its
-application, if one is configured, and its `max_frame_size`. A peer naming another codec is refused
-as `CodecMismatch`. The
-frames carrying a message, a reply or a multicast carry the schema version of their payload, see
-Rolling upgrades; nothing gates that field, since version 1, the one of tellus 0.5, is not spoken:
-a 0.5 node and this one refuse each other at the handshake.
+that version. This build speaks versions 2 and 3, so it speaks version 2 to a node of tellus 0.6
+and a rolling upgrade from 0.6 works. Both versions have the same body, which names the node, its
+intent (`Member`, `Join` or `Probe`), its cluster ID, if it has one, the name of its codec, the
+version of its application, if one is configured, and its `max_frame_size`. A peer naming another
+codec is refused as `CodecMismatch`. The frames carrying a message, a reply or a multicast carry
+the schema version of their payload, see Rolling upgrades; nothing gates that field, since version
+1, the one of tellus 0.5, is not spoken: a 0.5 node and this one refuse each other at the handshake.
+
+Version 3 adds the trace trailer. With the `traces` feature (see
+[observability.md](observability.md#tracing)), a message, a reply or a multicast sent from a
+traced span is followed on the wire by 25 bytes: the trace ID, the span ID and the trace flags of
+the sending span, but not its trace state. The receiving node continues that trace, its span's
+parent marked remote. The trailer is written only
+on a connection which negotiated version 3, only when the sending span has a trace, and only if the
+frame still fits `max_frame_size` with it; otherwise the frame goes out without it and that one
+message starts no remote child. Admission checks the frame without the trailer, so a message which
+fits is never refused for it. On a version 3 connection a reader accepts exactly no trailer or one
+of 25 bytes behind those three frames, and nothing behind any other frame; a node without the
+`traces` feature parses the trailer and drops it. A forwarded `ReplyTo` passes the trace on, so a
+reply chained over two hops still continues the span which replied.
 
 Each side sends toward a peer at the smaller of the two `max_frame_size` values, so the nodes of a
 cluster may use different values, and a rolling deployment can change it. Every frame toward the

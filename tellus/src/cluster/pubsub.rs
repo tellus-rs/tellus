@@ -17,6 +17,7 @@ use crate::{
         schema::Schema,
         sink::{self, RemoteSendError, admit_frame},
     },
+    traces::Trace,
 };
 use std::{
     borrow::Cow,
@@ -179,6 +180,7 @@ fn multicast<M>(endpoint: &EndpointInner, subscribers: &[(NodeId, ActorRef<M>)],
 where
     M: Clone + Schema + Send + 'static,
 {
+    let trace = Trace::current();
     for (node, node_subscribers) in node_groups(subscribers) {
         let peer = endpoint.peer(node);
         let (encoded, reply_tags) =
@@ -200,6 +202,7 @@ where
                     reply_tags: reply_tags.to_vec(),
                     schema_version,
                     payload: Cow::Owned(payload),
+                    trace: trace.clone(),
                 },
             );
             if let Err(error) = sent {
@@ -212,7 +215,7 @@ where
         match encoded {
             Ok((schema_version, payload)) => {
                 for group in stream_groups(endpoint, &node_subscribers) {
-                    send_multicast(endpoint, node, &group, schema_version, &payload);
+                    send_multicast(endpoint, node, &group, schema_version, &payload, &trace);
                 }
             }
 
@@ -261,6 +264,7 @@ fn send_multicast<M>(
     subscribers: &[&ActorRef<M>],
     schema_version: SchemaVersion,
     payload: &[u8],
+    trace: &Trace,
 ) {
     let max_frame_size = endpoint.frame_limit(node);
     let targets_per_frame = match targets_per_frame(schema_version, payload, max_frame_size) {
@@ -283,6 +287,7 @@ fn send_multicast<M>(
                 .collect(),
             schema_version,
             payload: Cow::Owned(payload.to_vec()),
+            trace: trace.clone(),
         };
         let sent = admit_frame(frame, max_frame_size)
             .and_then(|frame| endpoint.send(node, frame).map_err(RemoteSendError::from));
@@ -306,6 +311,7 @@ fn targets_per_frame(
             targets,
             schema_version,
             payload: Cow::Borrowed(payload),
+            trace: Trace::default(),
         }
         .encoded_len()
     };
@@ -355,6 +361,7 @@ mod tests {
         },
         mailbox::Mailbox,
         sync::lock,
+        traces::Trace,
     };
     use semver::Version;
     use serde::{
@@ -401,7 +408,7 @@ mod tests {
     impl SharedReply {
         fn new() -> (Self, mpsc::Receiver<u64>) {
             let (reply_tx, reply_rx) = mpsc::channel();
-            let reply_to = ReplyTo::new(move |reply| {
+            let reply_to = ReplyTo::new(move |reply, _| {
                 reply_tx.send(reply).expect("the test awaits the reply");
             });
             (Self(Arc::new(Mutex::new(reply_to))), reply_rx)
@@ -544,6 +551,7 @@ mod tests {
             .split()
             .0
             .close_and_drain()
+            .map(|envelope| envelope.incoming)
             .filter_map(|incoming| match incoming {
                 Incoming::Message(message) => Some(message),
                 Incoming::Terminated(_) => None,
@@ -701,6 +709,7 @@ mod tests {
                 targets,
                 schema_version: _,
                 payload,
+                trace: _,
             } = frame
             else {
                 panic!("not a multicast frame: {frame:?}");
@@ -861,6 +870,7 @@ mod tests {
             &[],
             SchemaVersion::new(0),
             &reply,
+            Trace::default(),
         );
         assert_eq!(reply_rx.try_recv(), Ok(7));
         assert_eq!(endpoint.pending_replies().len(), 0);
@@ -1045,15 +1055,19 @@ mod tests {
         let target = ActorId::new();
         let sink = RemoteSink::<Shaped>::new(node);
 
-        endpoint::with_current(endpoint, || sink.try_send_message(target, Shaped(5)))
-            .expect("sends");
+        endpoint::with_current(endpoint, || {
+            sink.try_send_message(target, Shaped(5), Trace::default())
+        })
+        .expect("sends");
         endpoint.record_peer(
             node,
             Some(Version::new(2, 0, 0)),
             endpoint.config().max_frame_size.get(),
         );
-        endpoint::with_current(endpoint, || sink.try_send_message(target, Shaped(6)))
-            .expect("sends");
+        endpoint::with_current(endpoint, || {
+            sink.try_send_message(target, Shaped(6), Trace::default())
+        })
+        .expect("sends");
 
         let shapes = queued(&mut dial_requests)
             .into_iter()
@@ -1146,6 +1160,7 @@ mod tests {
             &[],
             SchemaVersion::new(0),
             &reply,
+            Trace::default(),
         );
         assert_eq!(reply_rx.try_recv(), Ok(7));
         assert_eq!(endpoint.pending_replies().len(), 0);
@@ -1183,6 +1198,7 @@ mod tests {
             &[],
             SchemaVersion::new(3),
             &reply,
+            Trace::default(),
         );
         assert_eq!(reply_rx.try_recv(), Err(mpsc::TryRecvError::Disconnected));
         assert_eq!(endpoint.pending_replies().len(), 0);

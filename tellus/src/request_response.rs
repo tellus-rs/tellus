@@ -2,7 +2,7 @@
 use crate::cluster;
 use crate::{
     ActorContext, ActorRef, StashMode, TimerMode, actor_context::catch_panic_and_log,
-    actor_ref::Sink, mailbox::SendError,
+    actor_ref::Sink, mailbox::SendError, traces::Trace,
 };
 use derive_more::Debug;
 use std::{any::type_name, cell::Cell, time::Duration};
@@ -10,7 +10,7 @@ use thiserror::Error;
 use tokio::{sync::oneshot, time::timeout};
 use tracing::warn;
 
-pub(crate) type SendReply<R> = Box<dyn FnOnce(R) + Send>;
+pub(crate) type SendReply<R> = Box<dyn FnOnce(R, Trace) + Send>;
 
 impl<M> ActorRef<M> {
     /// Send a request to the actor represented by this reference and await the reply for at most
@@ -52,7 +52,7 @@ impl<M> ActorRef<M> {
         let actor_id = self.actor_id();
         let (reply_tx, reply_rx) = oneshot::channel();
 
-        let reply_to = ReplyTo::new(move |reply| {
+        let reply_to = ReplyTo::new(move |reply, _| {
             if reply_tx.send(reply).is_err() {
                 warn!(
                     %actor_id,
@@ -66,14 +66,16 @@ impl<M> ActorRef<M> {
         #[cfg(feature = "cluster")]
         let (mut ask_guard, reply_to) = cluster::AskGuard::attach(reply_to);
 
+        let trace = Trace::current();
         match self.sink() {
             Sink::Local(mailbox_handle) => {
-                mailbox_handle.try_send_message(make_message(reply_to))?
+                mailbox_handle.try_send_message(make_message(reply_to), trace)?
             }
 
             #[cfg(feature = "cluster")]
             Sink::Remote(remote_sink) => {
-                let tags = remote_sink.try_send_message(self.actor_id(), make_message(reply_to))?;
+                let tags =
+                    remote_sink.try_send_message(self.actor_id(), make_message(reply_to), trace)?;
                 ask_guard.sent(tags);
             }
         }
@@ -120,12 +122,12 @@ where
         #[cfg(feature = "cluster")]
         let wire = cluster::ReplyToWire::for_recipient(&actor_ref);
 
-        let reply_to = ReplyTo::new(move |reply| {
+        let reply_to = ReplyTo::new(move |reply, trace| {
             let actor_id = actor_ref.actor_id();
             if let Some(message) =
                 catch_panic_and_log(actor_id, "reply conversion failed", || into_message(reply))
             {
-                actor_ref.tell_forced(message);
+                actor_ref.tell_forced(message, trace);
             }
         });
         #[cfg(feature = "cluster")]
@@ -159,7 +161,7 @@ impl<R> ReplyTo<R> {
     /// Neither does a panic in the `Schema::encode` of a reply which goes to another node.
     pub fn reply(self, reply: R) {
         match self.send_reply.take() {
-            Some(send_reply) => send_reply(reply),
+            Some(send_reply) => send_reply(reply, Trace::current()),
 
             None => warn!(
                 reply_to = ?self,
@@ -172,7 +174,7 @@ impl<R> ReplyTo<R> {
 
     pub(crate) fn new<F>(send_reply: F) -> Self
     where
-        F: FnOnce(R) + Send + 'static,
+        F: FnOnce(R, Trace) + Send + 'static,
     {
         Self {
             send_reply: Cell::new(Some(Box::new(send_reply))),
@@ -265,7 +267,9 @@ impl From<SendError> for AskError {
 mod tests {
     use crate::ReplyTo;
     #[cfg(feature = "cluster")]
-    use crate::{ActorContext, ActorId, MailboxCapacity, Untimed, actor_ref::SelfRef};
+    use crate::{
+        ActorContext, ActorId, MailboxCapacity, Untimed, actor_ref::SelfRef, traces::Trace,
+    };
     #[cfg(feature = "cluster")]
     use std::sync::mpsc;
 
@@ -275,7 +279,7 @@ mod tests {
     fn debug_skips_the_sink() {
         struct NotDebug;
 
-        let reply_to = ReplyTo::new(|NotDebug| ());
+        let reply_to = ReplyTo::new(|NotDebug, _| ());
 
         assert!(format!("{reply_to:?}").starts_with("ReplyTo"));
     }
@@ -286,7 +290,8 @@ mod tests {
     #[test]
     fn reply_after_take_is_a_dead_letter() {
         let (reply_tx, reply_rx) = mpsc::channel();
-        let reply_to = ReplyTo::new(move |reply| reply_tx.send(reply).expect("reply is received"));
+        let reply_to =
+            ReplyTo::new(move |reply, _| reply_tx.send(reply).expect("reply is received"));
 
         let send_reply = reply_to.take_send_reply();
         assert!(send_reply.is_some());
@@ -307,7 +312,7 @@ mod tests {
         let reply_to = context.reply_to::<u64, _>(|_| panic!("the conversion panics"));
 
         let send_reply = reply_to.take_send_reply().expect("the sink is there");
-        send_reply(42);
+        send_reply(42, Trace::default());
 
         assert_eq!(context.queued(), 0);
     }

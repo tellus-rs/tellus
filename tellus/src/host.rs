@@ -1,4 +1,6 @@
-use crate::{Actor, ActorContext, ActorId, ActorRef, Control, Incoming, Unstashed, Untimed};
+use crate::{
+    Actor, ActorContext, ActorId, ActorRef, Control, Incoming, Unstashed, Untimed, traces::Trace,
+};
 #[cfg(feature = "serde")]
 use jiff::fmt::serde::unsigned_duration::friendly;
 use std::{
@@ -95,7 +97,7 @@ where
 
                 Entry::Stopping { actor_id, buffered } => {
                     if buffered.len() < self.buffer.get() {
-                        buffered.push_back(message);
+                        buffered.push_back((message, Trace::current()));
                     } else {
                         dead_letter::<M>(*actor_id, "host buffer full");
                     }
@@ -134,8 +136,11 @@ where
         }
 
         let actor = self.spawn_entity(context, &key);
-        for message in buffered {
-            if actor.try_tell_forced(Hosted::Message(message)).is_err() {
+        for (message, trace) in buffered {
+            if actor
+                .try_tell_forced(Hosted::Message(message), trace)
+                .is_err()
+            {
                 dead_letter::<M>(actor.actor_id(), "entity terminated");
             }
         }
@@ -344,7 +349,7 @@ enum Entry<M> {
 
     Stopping {
         actor_id: ActorId,
-        buffered: VecDeque<M>,
+        buffered: VecDeque<(M, Trace)>,
     },
 }
 

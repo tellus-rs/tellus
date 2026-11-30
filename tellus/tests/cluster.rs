@@ -59,8 +59,15 @@
 //! its seed. Scenarios hence also exercise the join handshake, the member snapshot and the
 //! supersession of a restarted incarnation on every bootstrap.
 
+#[cfg(feature = "traces")]
+mod otel;
+
 use anyhow::{Context, bail};
 use derive_more::{Deref, DerefMut};
+#[cfg(feature = "traces")]
+use opentelemetry::trace::{SpanContext, TraceContextExt};
+#[cfg(feature = "traces")]
+use opentelemetry_sdk::trace::SpanData;
 use rustls::{
     RootCertStore,
     pki_types::{CertificateDer, PrivateKeyDer},
@@ -106,6 +113,10 @@ use tokio::{
     task::{self, JoinSet},
     time::{sleep, timeout},
 };
+#[cfg(feature = "traces")]
+use tracing::Span;
+#[cfg(feature = "traces")]
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 const ROLE_ENV: &str = "TELLUS_REMOTING_ROLE";
 const ADDR_ENV: &str = "TELLUS_REMOTING_ADDR";
@@ -144,6 +155,10 @@ const APP_VERSION: &str = "2.0.0";
 const LEGACY_APP_VERSION: &str = "1.0.0";
 const LEGACY_LABEL: &str = "legacy";
 const TOPIC: &str = "notes";
+#[cfg(feature = "traces")]
+const TRACE_KEY: &str = "tracer";
+#[cfg(feature = "traces")]
+const TRACE_TOPIC: &str = "traced-notes";
 const PINGS: u32 = 100;
 const STREAMED: u32 = 50;
 const WATCHERS: usize = 2;
@@ -226,6 +241,8 @@ fn main() -> anyhow::Result<()> {
         Ok(role) if role == Role::GossipBench.as_str() => gossip_bench_client(),
         Ok(role) if role == Role::GossipIdle.as_str() => gossip_idle_node(),
         Ok(role) if role == Role::StreamsBench.as_str() => streams_bench_client(),
+        #[cfg(feature = "traces")]
+        Ok(role) if role == Role::Tracer.as_str() => tracer_node(),
         Ok(role) => Err(anyhow::anyhow!("unknown role {role}")),
         Err(_) => client(),
     };
@@ -279,6 +296,8 @@ enum Role {
     GossipBench,
     GossipIdle,
     StreamsBench,
+    #[cfg(feature = "traces")]
+    Tracer,
 }
 
 impl Role {
@@ -301,6 +320,8 @@ impl Role {
             Role::GossipBench => "bench-gossip",
             Role::GossipIdle => "gossip-idle",
             Role::StreamsBench => "bench-streams",
+            #[cfg(feature = "traces")]
+            Role::Tracer => "tracer",
         }
     }
 }
@@ -308,6 +329,13 @@ impl Role {
 /// The echo node: replies to every ping, stops on `Stop`.
 fn echo_node() -> anyhow::Result<()> {
     serve(EchoServer, ECHO_KEY)
+}
+
+/// The tracer node: exports its spans to memory and reports the receive spans it finished.
+#[cfg(feature = "traces")]
+fn tracer_node() -> anyhow::Result<()> {
+    otel::install();
+    serve(TraceServer, TRACE_KEY)
 }
 
 /// The legacy node: runs the older application, whose job and total have their version 0
@@ -838,6 +866,206 @@ where
             .context("server actor system termination")??;
         Ok(())
     })
+}
+
+/// Records the spans of the node it runs on: replies to an ask with the span handling it,
+/// forwards an ask, subscribes a child to [TRACE_TOPIC] and reports its finished receive spans.
+#[cfg(feature = "traces")]
+struct TraceServer;
+
+#[cfg(feature = "traces")]
+impl Actor for TraceServer {
+    type Message = TraceRequest;
+    type Timers = Untimed;
+    type Stash = Unstashed;
+    type State = ();
+    type Error = !;
+
+    fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
+        Ok(())
+    }
+
+    fn receive(
+        &self,
+        context: &ActorContext<Self::Message>,
+        incoming: Incoming<Self::Message>,
+        state: Self::State,
+    ) -> Result<Control<Self::State>, Self::Error> {
+        match incoming {
+            Incoming::Message(TraceRequest::Ask { reply_to }) => reply_to.reply(SpanIds::current()),
+
+            Incoming::Message(TraceRequest::Forward { to, reply_to }) => {
+                to.tell(TraceRequest::Ask { reply_to })
+            }
+
+            Incoming::Message(TraceRequest::Subscribe) => {
+                let subscriber = context.spawn(TraceSubscriber);
+                pubsub::subscribe(&Topic::new(TRACE_TOPIC), &subscriber).expect("endpoint started");
+            }
+
+            Incoming::Message(TraceRequest::Report { reply_to }) => {
+                let spans = otel::finished_spans()
+                    .iter()
+                    .filter(|span| span.name == "receive")
+                    .map(SpanIds::of)
+                    .collect();
+                reply_to.reply(Spans(spans));
+            }
+
+            Incoming::Message(TraceRequest::Stop) => return Ok(Control::Stop),
+
+            Incoming::Message(TraceRequest::Note) | Incoming::Terminated(_) => {}
+        }
+        Ok(Control::Continue(state))
+    }
+}
+
+#[cfg(feature = "traces")]
+#[derive(Serialize, Deserialize)]
+enum TraceRequest {
+    Note,
+    Ask {
+        reply_to: ReplyTo<SpanIds>,
+    },
+    Forward {
+        to: ActorRef<TraceRequest>,
+        reply_to: ReplyTo<SpanIds>,
+    },
+    Subscribe,
+    Report {
+        reply_to: ReplyTo<Spans>,
+    },
+    Stop,
+}
+
+#[cfg(feature = "traces")]
+impl Schema for TraceRequest {}
+
+#[cfg(feature = "traces")]
+impl Manifest for TraceRequest {
+    const MANIFEST: &'static str = "trace-request";
+}
+
+/// A span by its IDs, its parent and whether that parent is remote.
+#[cfg(feature = "traces")]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct SpanIds {
+    trace_id: [u8; 16],
+    span_id: [u8; 8],
+    parent_span_id: [u8; 8],
+    parent_is_remote: bool,
+}
+
+#[cfg(feature = "traces")]
+impl SpanIds {
+    fn current() -> Self {
+        let context = Span::current().context();
+        let span_context = context.span().span_context().clone();
+        Self {
+            trace_id: span_context.trace_id().to_bytes(),
+            span_id: span_context.span_id().to_bytes(),
+            parent_span_id: [0; 8],
+            parent_is_remote: false,
+        }
+    }
+
+    fn of(span: &SpanData) -> Self {
+        Self {
+            trace_id: span.span_context.trace_id().to_bytes(),
+            span_id: span.span_context.span_id().to_bytes(),
+            parent_span_id: span.parent_span_id.to_bytes(),
+            parent_is_remote: span.parent_span_is_remote,
+        }
+    }
+}
+
+#[cfg(feature = "traces")]
+impl Schema for SpanIds {}
+
+#[cfg(feature = "traces")]
+#[derive(Serialize, Deserialize)]
+struct Spans(Vec<SpanIds>);
+
+#[cfg(feature = "traces")]
+impl Schema for Spans {}
+
+#[cfg(feature = "traces")]
+#[derive(Clone, Serialize, Deserialize)]
+struct TraceNote;
+
+#[cfg(feature = "traces")]
+impl Schema for TraceNote {}
+
+#[cfg(feature = "traces")]
+impl Manifest for TraceNote {
+    const MANIFEST: &'static str = "trace-note";
+}
+
+#[cfg(feature = "traces")]
+struct TraceSubscriber;
+
+#[cfg(feature = "traces")]
+impl Actor for TraceSubscriber {
+    type Message = TraceNote;
+    type Timers = Untimed;
+    type Stash = Unstashed;
+    type State = ();
+    type Error = !;
+
+    fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
+        Ok(())
+    }
+
+    fn receive(
+        &self,
+        _: &ActorContext<Self::Message>,
+        _: Incoming<Self::Message>,
+        state: Self::State,
+    ) -> Result<Control<Self::State>, Self::Error> {
+        Ok(Control::Continue(state))
+    }
+}
+
+/// Asks the tracer once through `reply_to`, directly or forwarded to a responder, reports the
+/// span which replied and stops.
+#[cfg(feature = "traces")]
+struct TraceAsker {
+    tracer: ActorRef<TraceRequest>,
+    forward_to: Option<ActorRef<TraceRequest>>,
+    replied_tx: mpsc::Sender<SpanIds>,
+}
+
+#[cfg(feature = "traces")]
+impl Actor for TraceAsker {
+    type Message = SpanIds;
+    type Timers = Untimed;
+    type Stash = Unstashed;
+    type State = ();
+    type Error = !;
+
+    fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
+        let reply_to = context.reply_to(|replying| replying);
+        match &self.forward_to {
+            Some(to) => self.tracer.tell(TraceRequest::Forward {
+                to: to.clone(),
+                reply_to,
+            }),
+            None => self.tracer.tell(TraceRequest::Ask { reply_to }),
+        }
+        Ok(())
+    }
+
+    fn receive(
+        &self,
+        _: &ActorContext<Self::Message>,
+        incoming: Incoming<Self::Message>,
+        _: Self::State,
+    ) -> Result<Control<Self::State>, Self::Error> {
+        if let Incoming::Message(replying) = incoming {
+            let _ = self.replied_tx.send(replying);
+        }
+        Ok(Control::Stop)
+    }
 }
 
 struct EchoServer;
@@ -1768,6 +1996,8 @@ fn client() -> anyhow::Result<()> {
     remote_ask_scenario(&runtime, &ask_echo).context("remote ask scenario")?;
     reply_to_fifo_scenario(&runtime, &ask_echo).context("reply to fifo scenario")?;
     forwarded_reply_scenario(&runtime, &ask_echo).context("forwarded reply scenario")?;
+    #[cfg(feature = "traces")]
+    trace_scenario(&runtime).context("trace scenario")?;
     reply_serde_scenario(&runtime).context("reply serde scenario")?;
 
     ask_echo.tell(Request::Stop);
@@ -2775,6 +3005,113 @@ fn forwarded_reply_scenario(runtime: &Runtime, echo: &ActorRef<Request>) -> anyh
     runtime
         .block_on(timeout(TIMEOUT, system.terminated()))
         .context("responder termination")??;
+    Ok(())
+}
+
+/// A trace crosses nodes: a remote message, a multicast and a reply are each received in a span
+/// whose remote parent is the span which sent them, and a reply forwarded through a third node
+/// keeps the replying span as the parent of the span which receives it.
+#[cfg(feature = "traces")]
+fn trace_scenario(runtime: &Runtime) -> anyhow::Result<()> {
+    let mut tracer_process = KillOnDrop(spawn_node(Role::Tracer)?);
+    let tracer = resolve_ref::<TraceRequest>(&mut tracer_process)?;
+
+    let (client, sender) = otel::client_span();
+    client.in_scope(|| tracer.tell(TraceRequest::Note));
+    expect_remote_child(runtime, &tracer, &sender).context("a remote message")?;
+
+    let topic = Topic::<TraceNote>::new(TRACE_TOPIC);
+    let mut subscribers = receptionist::subscribe(topic.key())?;
+    tracer.tell(TraceRequest::Subscribe);
+    runtime
+        .block_on(timeout(TIMEOUT, async {
+            while subscribers.current()?.len() != 1 {
+                subscribers.changed().await;
+            }
+            Ok::<_, anyhow::Error>(())
+        }))
+        .context("awaiting the tracer's subscriber")??;
+    let (client, sender) = otel::client_span();
+    client.in_scope(|| pubsub::publish(&topic, TraceNote))?;
+    expect_remote_child(runtime, &tracer, &sender).context("a multicast")?;
+
+    let (asker, replying) = ask_through(runtime, &tracer, None)?;
+    expect_reply_received(runtime, asker, replying).context("a reply")?;
+
+    let responder = ActorSystem::new(TraceServer);
+    let (asker, replying) = ask_through(runtime, &tracer, Some(responder.root().clone()))?;
+    expect_reply_received(runtime, asker, replying).context("a forwarded reply")?;
+
+    tracer.tell(TraceRequest::Stop);
+    expect_exit(&mut tracer_process, "tracer")
+}
+
+/// Polls the tracer until one of its finished receive spans has the given span as remote parent.
+#[cfg(feature = "traces")]
+fn expect_remote_child(
+    runtime: &Runtime,
+    tracer: &ActorRef<TraceRequest>,
+    sender: &SpanContext,
+) -> anyhow::Result<()> {
+    let deadline = Instant::now() + TIMEOUT;
+    loop {
+        let Spans(spans) = runtime
+            .block_on(tracer.ask(TIMEOUT, |reply_to| TraceRequest::Report { reply_to }))
+            .context("the tracer reports its spans")?;
+        let child = spans.iter().any(|span| {
+            span.parent_span_id == sender.span_id().to_bytes()
+                && span.trace_id == sender.trace_id().to_bytes()
+                && span.parent_is_remote
+        });
+        if child {
+            return Ok(());
+        }
+        if Instant::now() > deadline {
+            bail!("no remote child of the sending span");
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Lets a local actor ask the tracer through `reply_to`, directly or forwarded to the given
+/// responder, and returns the asker's ID and the span which replied.
+#[cfg(feature = "traces")]
+fn ask_through(
+    runtime: &Runtime,
+    tracer: &ActorRef<TraceRequest>,
+    forward_to: Option<ActorRef<TraceRequest>>,
+) -> anyhow::Result<(ActorId, SpanIds)> {
+    let (replied_tx, replied_rx) = mpsc::channel();
+    let system = ActorSystem::new(TraceAsker {
+        tracer: tracer.clone(),
+        forward_to,
+        replied_tx,
+    });
+    let asker = system.root().actor_id();
+    let replying = replied_rx
+        .recv_timeout(TIMEOUT)
+        .context("the asker receives the reply")?;
+    runtime
+        .block_on(timeout(TIMEOUT, system.terminated()))
+        .context("asker termination")??;
+    Ok((asker, replying))
+}
+
+/// Awaits the asker's receive span whose remote parent is the span which replied.
+#[cfg(feature = "traces")]
+fn expect_reply_received(
+    runtime: &Runtime,
+    asker: ActorId,
+    replying: SpanIds,
+) -> anyhow::Result<()> {
+    let received = runtime.block_on(otel::received_span(asker, |span| {
+        span.parent_span_id.to_bytes() == replying.span_id
+    }));
+    if !received.parent_span_is_remote
+        || received.span_context.trace_id().to_bytes() != replying.trace_id
+    {
+        bail!("the reply continues another trace or a local parent: {received:?}");
+    }
     Ok(())
 }
 

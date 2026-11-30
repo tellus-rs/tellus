@@ -8,6 +8,7 @@ use crate::{
     },
     actor_ref::SelfRef,
     actor_system::watch_root,
+    mailbox::Envelope,
     persistence::{
         Persistence,
         codec::{Codec, EncodeError},
@@ -23,6 +24,7 @@ use crate::{
     },
     stash::{self, Stashed, Unstashed},
     timers::{self, Timed, Untimed},
+    traces::Trace,
 };
 use std::{
     any::Any,
@@ -218,21 +220,41 @@ macro_rules! run_event_sourced {
                         up_since = Some(Instant::now());
 
                         loop {
-                            let incoming = $next_incoming!(
+                            let envelope = $next_incoming!(
                                 $stash,
                                 actor_id,
                                 mailbox,
                                 context,
                                 stopped_by_parent
                             );
-                            let Some(incoming) = incoming else {
+                            let Some(Envelope { incoming, trace }) = envelope else {
                                 drop_containing_panic(actor_id, STATE_FAILED_TO_DROP, state);
                                 break 'run;
                             };
+                            #[cfg(feature = "traces")]
+                            let handle_span = crate::traces::handle_span(
+                                actor_id,
+                                &$actor,
+                                &trace,
+                                $config.trace_relation,
+                            );
+                            context.note_trace(trace);
 
+                            #[cfg(feature = "traces")]
+                            let (effect, handle_trace) = handle_span.in_scope(|| {
+                                let effect = catch_and_log(actor_id, "actor failed", || {
+                                    $actor.handle(&context, incoming, &state)
+                                });
+                                (effect, Trace::current())
+                            });
+                            #[cfg(feature = "traces")]
+                            drop(handle_span);
+                            #[cfg(not(feature = "traces"))]
                             let effect = catch_and_log(actor_id, "actor failed", || {
                                 $actor.handle(&context, incoming, &state)
                             });
+                            #[cfg(not(feature = "traces"))]
+                            let handle_trace = Trace::current();
                             let Some(effect) = effect else {
                                 drop_containing_panic(actor_id, STATE_FAILED_TO_DROP, state);
                                 break;
@@ -246,6 +268,7 @@ macro_rules! run_event_sourced {
                                 state,
                                 next_seq_no,
                                 effect,
+                                handle_trace,
                             )
                             .await;
                             if !matches!(settlement, Settlement::FailedBeforeDurable) {
@@ -667,6 +690,7 @@ where
     })
 }
 
+#[expect(clippy::too_many_arguments)]
 #[cfg_attr(feature = "hotpath", hotpath::measure)]
 async fn settle_or_log_failure<A, E, S, C>(
     actor_id: ActorId,
@@ -676,6 +700,7 @@ async fn settle_or_log_failure<A, E, S, C>(
     mut state: A::State,
     mut next_seq_no: SeqNo,
     effect: Effect<A>,
+    handle_trace: Trace,
 ) -> Settlement<A::State>
 where
     A: EventSourced,
@@ -737,6 +762,25 @@ where
         next_seq_no = head;
     }
 
+    #[cfg(feature = "traces")]
+    let ran = {
+        let has_thens = !thens.is_empty();
+        let run_thens = || {
+            catch_panic_and_log(actor_id, "actor continuation failed", || {
+                for then in thens {
+                    then(&state);
+                }
+            })
+        };
+        if has_thens {
+            crate::traces::then_span(actor_id, actor, handle_trace).in_scope(run_thens)
+        } else {
+            Some(())
+        }
+    };
+    #[cfg(not(feature = "traces"))]
+    let _ = handle_trace;
+    #[cfg(not(feature = "traces"))]
     let ran = catch_panic_and_log(actor_id, "actor continuation failed", || {
         for then in thens {
             then(&state);

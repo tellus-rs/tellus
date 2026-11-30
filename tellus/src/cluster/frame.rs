@@ -63,6 +63,7 @@ use crate::{
         receptionist::WireGroup,
         reply::{Nonce, ReplyTag},
     },
+    traces::{TRAILER_LEN, Trace},
 };
 use derive_more::Display;
 use serde::{Deserialize, Serialize};
@@ -77,7 +78,11 @@ const PROTOCOL_MAGIC: u32 = 0x574C_545A;
 /// one's handshake body only by appending fields, so the body of every version decodes as the
 /// body of any older one. Every new frame and every new field is gated on the negotiated
 /// version: a peer which negotiated an older one is never sent it.
-const PROTOCOL_VERSIONS: RangeInclusive<u16> = 2..=2;
+const PROTOCOL_VERSIONS: RangeInclusive<u16> = 2..=3;
+
+/// The oldest protocol version whose `Message`, `Reply` and `Multicast` frames may be followed by a
+/// trace trailer.
+const TRACE_TRAILER_VERSION: u16 = 3;
 
 const HANDSHAKE_DISCRIMINANT: u8 = 0;
 
@@ -104,6 +109,8 @@ pub(crate) enum Frame<'a> {
         schema_version: SchemaVersion,
         #[serde(borrow, with = "payload_bytes")]
         payload: Cow<'a, [u8]>,
+        #[serde(skip)]
+        trace: Trace,
     },
 
     Watch {
@@ -129,6 +136,8 @@ pub(crate) enum Frame<'a> {
         schema_version: SchemaVersion,
         #[serde(borrow, with = "payload_bytes")]
         payload: Cow<'a, [u8]>,
+        #[serde(skip)]
+        trace: Trace,
     },
 
     ReplyDropped {
@@ -168,6 +177,8 @@ pub(crate) enum Frame<'a> {
         schema_version: SchemaVersion,
         #[serde(borrow, with = "payload_bytes")]
         payload: Cow<'a, [u8]>,
+        #[serde(skip)]
+        trace: Trace,
     },
 
     // A departing dialer's final control frame, sent only once its data streams are finished.
@@ -191,6 +202,44 @@ impl<'a> Frame<'a> {
 
     pub(crate) fn from_bytes(bytes: &'a [u8]) -> Result<Self, postcard::Error> {
         postcard::from_bytes(bytes)
+    }
+
+    /// Encodes the frame for a connection of the given protocol version, followed by its trace
+    /// trailer where the version has one and the trailer fits `max_frame_size`.
+    pub(crate) fn encode_for(
+        &self,
+        buffer: Vec<u8>,
+        version: u16,
+        max_frame_size: usize,
+    ) -> Result<Vec<u8>, postcard::Error> {
+        let mut bytes = self.encode_into(buffer)?;
+        if version >= TRACE_TRAILER_VERSION
+            && let Some(trailer) = self.trace().and_then(|trace| trace.trailer())
+            && bytes.len() + TRAILER_LEN <= max_frame_size
+        {
+            bytes.extend_from_slice(&trailer);
+        }
+        Ok(bytes)
+    }
+
+    /// Decodes a frame received on a connection of the given protocol version: from version 3 on,
+    /// a `Message`, `Reply` or `Multicast` frame is followed by nothing or by its trace trailer,
+    /// any other frame by nothing.
+    pub(crate) fn decode_for(bytes: &'a [u8], version: u16) -> Result<Self, postcard::Error> {
+        if version < TRACE_TRAILER_VERSION {
+            return Self::from_bytes(bytes);
+        }
+
+        let (mut frame, rest) = postcard::take_from_bytes::<Self>(bytes)?;
+        if rest.is_empty() {
+            return Ok(frame);
+        }
+        let (Some(trace), Ok(trailer)) = (frame.trace_mut(), <&[u8; TRAILER_LEN]>::try_from(rest))
+        else {
+            return Err(postcard::Error::DeserializeBadEncoding);
+        };
+        *trace = Trace::from_trailer(trailer);
+        Ok(frame)
     }
 
     pub(crate) fn is_counted(&self) -> bool {
@@ -238,6 +287,48 @@ impl<'a> Frame<'a> {
             Frame::ReplyCanceled { stream, .. } => *stream,
 
             Frame::Multicast { targets, .. } => targets.first().copied().map(StreamKey::Actor),
+        }
+    }
+
+    fn trace(&self) -> Option<&Trace> {
+        match self {
+            Frame::Message { trace, .. }
+            | Frame::Reply { trace, .. }
+            | Frame::Multicast { trace, .. } => Some(trace),
+
+            Frame::Handshake(_)
+            | Frame::Watch { .. }
+            | Frame::Unwatch { .. }
+            | Frame::Terminated { .. }
+            | Frame::ReplyDropped { .. }
+            | Frame::Gossip { .. }
+            | Frame::Refused { .. }
+            | Frame::Reachability { .. }
+            | Frame::Registrations { .. }
+            | Frame::ReplyCanceled { .. }
+            | Frame::Drained { .. }
+            | Frame::DrainAck => None,
+        }
+    }
+
+    fn trace_mut(&mut self) -> Option<&mut Trace> {
+        match self {
+            Frame::Message { trace, .. }
+            | Frame::Reply { trace, .. }
+            | Frame::Multicast { trace, .. } => Some(trace),
+
+            Frame::Handshake(_)
+            | Frame::Watch { .. }
+            | Frame::Unwatch { .. }
+            | Frame::Terminated { .. }
+            | Frame::ReplyDropped { .. }
+            | Frame::Gossip { .. }
+            | Frame::Refused { .. }
+            | Frame::Reachability { .. }
+            | Frame::Registrations { .. }
+            | Frame::ReplyCanceled { .. }
+            | Frame::Drained { .. }
+            | Frame::DrainAck => None,
         }
     }
 }
@@ -446,9 +537,9 @@ pub(crate) mod synthetic {
         pub(crate) cluster: Option<ClusterId>,
     }
 
-    /// Version 3 appends one field to the version 2 body.
+    /// Version 4 appends one field to the body of version 3, which is the version 2 body.
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-    pub(crate) struct HandshakeV3 {
+    pub(crate) struct HandshakeV4 {
         pub(crate) node: NodeId,
         pub(crate) intent: HandshakeIntent,
         pub(crate) cluster: Option<ClusterId>,
@@ -462,7 +553,7 @@ pub(crate) mod synthetic {
     pub(crate) enum Body {
         V1(HandshakeV1),
         V2(HandshakeV2),
-        V3(HandshakeV3),
+        V4(HandshakeV4),
     }
 
     pub(crate) fn envelope(min_version: u16, max_version: u16) -> HandshakeEnvelope {
@@ -477,7 +568,7 @@ pub(crate) mod synthetic {
         match body {
             Body::V1(body) => postcard::to_allocvec(&HandshakeFrame::Handshake(envelope, body)),
             Body::V2(body) => postcard::to_allocvec(&HandshakeFrame::Handshake(envelope, body)),
-            Body::V3(body) => postcard::to_allocvec(&HandshakeFrame::Handshake(envelope, body)),
+            Body::V4(body) => postcard::to_allocvec(&HandshakeFrame::Handshake(envelope, body)),
         }
         .expect("handshake encodes")
     }
@@ -491,13 +582,13 @@ pub(crate) mod synthetic {
                 Body::V1(body)
             }
 
-            2 => Body::V2(HandshakeV2::decode(bytes).expect("a version 2 body")),
+            2 | 3 => Body::V2(HandshakeV2::decode(bytes).expect("a version 2 body")),
 
-            3 => {
+            4 => {
                 let HandshakeFrame::Handshake(_, body) =
-                    postcard::from_bytes::<HandshakeFrame<HandshakeV3>>(bytes)
-                        .expect("a version 3 body");
-                Body::V3(body)
+                    postcard::from_bytes::<HandshakeFrame<HandshakeV4>>(bytes)
+                        .expect("a version 4 body");
+                Body::V4(body)
             }
 
             _ => panic!("no body schema for version {version}"),
@@ -514,7 +605,7 @@ mod tests {
             frame::{
                 Frame, Handshake, HandshakeEnvelope, HandshakeError, HandshakeIntent, HandshakeV2,
                 MIN_FRAME_SIZE, PROTOCOL_MAGIC, RefusalReason, StreamKey,
-                synthetic::{self, Body, HandshakeV1, HandshakeV3},
+                synthetic::{self, Body, HandshakeV1, HandshakeV4},
             },
             membership::{Member, MemberState},
             node::{ClusterId, NodeId},
@@ -522,6 +613,7 @@ mod tests {
             receptionist::WireGroup,
             reply::{Nonce, ReplyTag},
         },
+        traces::{TRAILER_LEN, Trace},
     };
     use std::borrow::Cow;
 
@@ -538,6 +630,7 @@ mod tests {
             reply_tags: Vec::new(),
             schema_version: SchemaVersion::new(0),
             payload: Cow::Borrowed(&[]),
+            trace: Trace::default(),
         };
         assert_eq!(message.stream_key(), Some(StreamKey::Actor(target)));
         assert_eq!(
@@ -552,6 +645,7 @@ mod tests {
                 reply_tags: Vec::new(),
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&[]),
+                trace: Trace::default(),
             }
             .stream_key(),
             Some(StreamKey::Actor(watcher))
@@ -599,6 +693,7 @@ mod tests {
                 reply_tags: Vec::new(),
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&[]),
+                trace: Trace::default(),
             }
             .stream_key(),
             Some(StreamKey::Nonce(nonce))
@@ -640,6 +735,7 @@ mod tests {
                 targets: vec![first, second],
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&[]),
+                trace: Trace::default(),
             }
             .stream_key(),
             Some(StreamKey::Actor(first))
@@ -649,6 +745,7 @@ mod tests {
                 targets: Vec::new(),
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&[]),
+                trace: Trace::default(),
             }
             .stream_key(),
             None
@@ -743,6 +840,7 @@ mod tests {
             reply_tags,
             schema_version,
             payload,
+            trace: _,
         } = &frame
         else {
             panic!("not a message frame");
@@ -825,6 +923,7 @@ mod tests {
             reply_tags,
             schema_version,
             payload,
+            trace: _,
         } = &frame
         else {
             panic!("not a reply frame");
@@ -1035,6 +1134,7 @@ mod tests {
                 }],
                 schema_version: SchemaVersion::new(3),
                 payload: Cow::Borrowed(&[1, 2, 3]),
+                trace: Trace::default(),
             },
             Frame::Watch { target, watcher },
             Frame::Unwatch { target, watcher },
@@ -1049,6 +1149,7 @@ mod tests {
                 }],
                 schema_version: SchemaVersion::new(1),
                 payload: Cow::Borrowed(&[4, 5, 6]),
+                trace: Trace::default(),
             },
             Frame::ReplyDropped {
                 asker: asker(),
@@ -1091,6 +1192,7 @@ mod tests {
                 targets: vec![target, watcher],
                 schema_version: SchemaVersion::new(2),
                 payload: Cow::Borrowed(&[7, 8, 9]),
+                trace: Trace::default(),
             },
             Frame::Drained { data_streams: 4 },
             Frame::DrainAck,
@@ -1116,7 +1218,8 @@ mod tests {
                 target,
                 reply_tags: Vec::new(),
                 schema_version: SchemaVersion::new(0),
-                payload: Cow::Borrowed(&[])
+                payload: Cow::Borrowed(&[]),
+                trace: Trace::default(),
             }
             .is_counted()
         );
@@ -1128,6 +1231,7 @@ mod tests {
                 reply_tags: Vec::new(),
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&[]),
+                trace: Trace::default(),
             }
             .is_counted()
         );
@@ -1136,6 +1240,7 @@ mod tests {
                 targets: vec![target, watcher],
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&[]),
+                trace: Trace::default(),
             }
             .is_counted()
         );
@@ -1316,6 +1421,7 @@ mod tests {
             targets,
             schema_version,
             payload,
+            trace: _,
         } = &frame
         else {
             panic!("not a multicast frame");
@@ -1328,6 +1434,129 @@ mod tests {
         assert_eq!(payload.as_ref(), &[1, 2, 3][..]);
         assert!(matches!(payload, Cow::Borrowed(_)));
         assert_eq!(frame.encode_into(Vec::new()).expect("frame encodes"), bytes);
+    }
+
+    /// From version 3 on, a traced `Message` is followed by its trace trailer: the trace ID, the
+    /// span ID and the flags, nothing else, so the frame's own bytes stay those of version 2. A
+    /// version 2 peer never gets the trailer.
+    #[cfg(feature = "traces")]
+    #[test]
+    fn a_traced_message_matches_its_pinned_wire_bytes_with_its_trailer() {
+        let trailer = [
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, // trace ID
+            17, 18, 19, 20, 21, 22, 23, 24, // span ID
+            1,  // flags: sampled
+        ];
+        let frame = message(Trace::from_trailer(&trailer));
+        let untraced = frame.encode_into(Vec::new()).expect("frame encodes");
+        let traced = [untraced.as_slice(), &trailer].concat();
+
+        assert_eq!(
+            frame
+                .encode_for(Vec::new(), 3, usize::MAX)
+                .expect("frame encodes"),
+            traced
+        );
+        assert_eq!(
+            frame
+                .encode_for(Vec::new(), 2, usize::MAX)
+                .expect("frame encodes"),
+            untraced
+        );
+        let decoded = Frame::decode_for(&traced, 3).expect("frame decodes");
+        assert_eq!(decoded, frame);
+        assert_eq!(
+            decoded.trace().and_then(|trace| trace.trailer()),
+            Some(trailer)
+        );
+    }
+
+    /// A trailer is written only where frame and trailer fit the frame limit; the frame itself is
+    /// sent either way.
+    #[cfg(feature = "traces")]
+    #[test]
+    fn a_trace_trailer_is_omitted_where_it_does_not_fit() {
+        let frame = message(Trace::from_trailer(&[1; TRAILER_LEN]));
+        let untraced = frame.encode_into(Vec::new()).expect("frame encodes");
+
+        assert_eq!(
+            frame
+                .encode_for(Vec::new(), 3, untraced.len() + TRAILER_LEN - 1)
+                .expect("frame encodes"),
+            untraced
+        );
+        assert_eq!(
+            frame
+                .encode_for(Vec::new(), 3, untraced.len() + TRAILER_LEN)
+                .expect("frame encodes")
+                .len(),
+            untraced.len() + TRAILER_LEN
+        );
+    }
+
+    /// From version 3 on, a `Message`, `Reply` or `Multicast` frame is followed by nothing or by
+    /// exactly one trace trailer, and any other frame by nothing; anything else fails the decode.
+    /// Version 2 reads past what follows a frame, as it always has.
+    #[test]
+    fn a_trace_trailer_is_parsed_exactly() {
+        let delivered = [
+            message(Trace::default()),
+            Frame::Reply {
+                asker: asker(),
+                nonce: Nonce::first(),
+                recipient: None,
+                reply_tags: Vec::new(),
+                schema_version: SchemaVersion::new(0),
+                payload: Cow::Owned(vec![1, 2, 3]),
+                trace: Trace::default(),
+            },
+            Frame::Multicast {
+                targets: vec![ActorId::new()],
+                schema_version: SchemaVersion::new(0),
+                payload: Cow::Owned(vec![1, 2, 3]),
+                trace: Trace::default(),
+            },
+        ];
+
+        for frame in delivered {
+            let bytes = frame.encode_into(Vec::new()).expect("frame encodes");
+            for (trailing, decodes) in [
+                (0, true),
+                (TRAILER_LEN, true),
+                (TRAILER_LEN - 1, false),
+                (TRAILER_LEN + 1, false),
+            ] {
+                let bytes = [bytes.as_slice(), &vec![1; trailing]].concat();
+                assert_eq!(
+                    Frame::decode_for(&bytes, 3).is_ok(),
+                    decodes,
+                    "{frame:?} with {trailing} trailing bytes"
+                );
+                assert!(Frame::decode_for(&bytes, 2).is_ok());
+            }
+        }
+
+        let gossip = Frame::Gossip {
+            members: Vec::new(),
+            more: false,
+        }
+        .encode_into(Vec::new())
+        .expect("frame encodes");
+        let gossip = [gossip.as_slice(), &[1; TRAILER_LEN]].concat();
+        assert!(Frame::decode_for(&gossip, 3).is_err());
+        assert!(Frame::decode_for(&gossip, 2).is_ok());
+    }
+
+    /// A trailer naming no valid span carries no trace.
+    #[test]
+    fn an_invalid_trace_trailer_carries_no_trace() {
+        let bytes = message(Trace::default())
+            .encode_into(Vec::new())
+            .expect("frame encodes");
+        let bytes = [bytes.as_slice(), &[0; TRAILER_LEN]].concat();
+
+        let frame = Frame::decode_for(&bytes, 3).expect("frame decodes");
+        assert_eq!(frame.trace(), Some(&Trace::default()));
     }
 
     /// The drain marker was appended at discriminant 13 with the number of data streams it
@@ -1365,7 +1594,7 @@ mod tests {
             0, // Frame::Handshake
             218, 168, 177, 186, 5, // magic
             2, // min_version
-            2, // max_version
+            3, // max_version
         ];
 
         assert_eq!(
@@ -1414,7 +1643,7 @@ mod tests {
             0, // Frame::Handshake
             218, 168, 177, 186, 5, // magic
             2, // min_version
-            2, // max_version
+            3, // max_version
             0, 127, 0, 0, 1, 248, 19, // node address 127.0.0.1:2552
             16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, // node incarnation
             1,  // intent: Join
@@ -1596,14 +1825,14 @@ mod tests {
         assert_eq!(HandshakeEnvelope::decode(&[]).expect("no error"), None);
     }
 
-    /// A version 3 handshake decodes as a version 2 one, its appended field ignored, and a
-    /// version 2 one as a version 1 one the same way; a version 3 build reads a version 2
-    /// handshake with the schema of the version negotiated.
+    /// A version 4 handshake decodes as a version 3 one, its appended field ignored, and a
+    /// version 3 one, which has the version 2 body, as a version 1 one the same way; a version 4
+    /// build reads a version 3 handshake with the schema of the version negotiated.
     #[test]
     fn a_handshake_body_extends_its_predecessor_by_appending() {
         let node = NodeId::new("127.0.0.1:1234".parse().expect("valid address"));
         let cluster = Some(ClusterId::new());
-        let v3 = HandshakeV3 {
+        let v4 = HandshakeV4 {
             node,
             intent: HandshakeIntent::Join,
             cluster,
@@ -1626,17 +1855,17 @@ mod tests {
             cluster,
         };
 
-        let bytes = synthetic::encode(synthetic::envelope(2, 3), Body::V3(v3.clone()));
+        let bytes = synthetic::encode(synthetic::envelope(2, 4), Body::V4(v4.clone()));
         let envelope = HandshakeEnvelope::decode(&bytes)
             .expect("envelope decodes")
             .expect("a handshake");
         assert_eq!(
             HandshakeEnvelope::this_build().negotiate(envelope).ok(),
-            Some(2)
+            Some(3)
         );
         assert_eq!(HandshakeV2::decode(&bytes).expect("body decodes"), v2);
         assert_eq!(synthetic::decode(&bytes, 1), Body::V1(v1.clone()));
-        assert_eq!(synthetic::decode(&bytes, 3), Body::V3(v3));
+        assert_eq!(synthetic::decode(&bytes, 4), Body::V4(v4));
 
         let bytes = Frame::Handshake(Handshake::new(v2.clone()))
             .encode_into(Vec::new())
@@ -1644,12 +1873,22 @@ mod tests {
         let envelope = HandshakeEnvelope::decode(&bytes)
             .expect("envelope decodes")
             .expect("a handshake");
-        let version = synthetic::envelope(2, 3)
+        let version = synthetic::envelope(2, 4)
             .negotiate(envelope)
             .expect("the ranges overlap");
-        assert_eq!(version, 2);
+        assert_eq!(version, 3);
         assert_eq!(synthetic::decode(&bytes, version), Body::V2(v2));
         assert_eq!(synthetic::decode(&bytes, 1), Body::V1(v1));
+    }
+
+    fn message(trace: Trace) -> Frame<'static> {
+        Frame::Message {
+            target: ActorId::new(),
+            reply_tags: Vec::new(),
+            schema_version: SchemaVersion::new(1),
+            payload: Cow::Owned(vec![1, 2, 3]),
+            trace,
+        }
     }
 
     fn asker() -> NodeId {
