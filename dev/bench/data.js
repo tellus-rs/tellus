@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796056647682,
+  "lastUpdate": 1796056649715,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -48975,6 +48975,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 5094183,
             "range": "± 357643",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fa0bfda66eef2ed58625d1a593b15612ac20cf2f",
+          "message": "Merge pull request #582 from tellus-rs/build/bump-kube\n\nbuild(deps): bump kube to 5.2.0",
+          "timestamp": "2026-11-30T17:28:55+01:00",
+          "tree_id": "28314e57d257fa484ea839369b80ee223b17c51b",
+          "url": "https://github.com/tellus-rs/tellus/commit/fa0bfda66eef2ed58625d1a593b15612ac20cf2f"
+        },
+        "date": 1796056649244,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 29078892,
+            "range": "± 1535053",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 29409229,
+            "range": "± 964224",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 5809195,
+            "range": "± 383820",
             "unit": "ns/iter"
           }
         ]
