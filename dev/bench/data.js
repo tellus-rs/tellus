@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796036712082,
+  "lastUpdate": 1796036713683,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -42037,6 +42037,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 104578,
             "range": "± 9633",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e86b403096933ef217e6a105581b99f1d62c7854",
+          "message": "Merge pull request #579 from tellus-rs/fix/watch-root-abandoned\n\nfix: fail terminated() with WatchRoot when the root task is abandoned",
+          "timestamp": "2026-11-30T11:57:00+01:00",
+          "tree_id": "838a631f09a78aaf05263e1a7128b9638d110ba7",
+          "url": "https://github.com/tellus-rs/tellus/commit/e86b403096933ef217e6a105581b99f1d62c7854"
+        },
+        "date": 1796036713412,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3569298,
+            "range": "± 186996",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3636683,
+            "range": "± 202315",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1184410,
+            "range": "± 8014",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 140651,
+            "range": "± 5943",
             "unit": "ns/iter"
           }
         ]
