@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796057128921,
+  "lastUpdate": 1796066001274,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -28979,6 +28979,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 28979793,
             "range": "± 1421004",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "392a3bf186d7a7b0cd6ff332e59c83df7ad75678",
+          "message": "Merge pull request #588 from tellus-rs/dependabot/docker_compose/docker-compose-major-0f7be40205\n\nbuild(deps): Bump postgres from 18.6-alpine to 19.0-alpine in the docker-compose-major group across 1 directory",
+          "timestamp": "2026-11-30T20:05:41+01:00",
+          "tree_id": "5c97baf3742bd1dd270b4082e8983210057fca42",
+          "url": "https://github.com/tellus-rs/tellus/commit/392a3bf186d7a7b0cd6ff332e59c83df7ad75678"
+        },
+        "date": 1796065999251,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 7269107,
+            "range": "± 513959",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 7746745,
+            "range": "± 748896",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 495931,
+            "range": "± 11657",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 429906,
+            "range": "± 4487",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 3695634,
+            "range": "± 40006",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2609542,
+            "range": "± 16045",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 14817659,
+            "range": "± 395243",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 15524145,
+            "range": "± 666211",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 14738356,
+            "range": "± 317534",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 15432858,
+            "range": "± 530831",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 14428785,
+            "range": "± 367624",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 15541948,
+            "range": "± 324498",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 20285855,
+            "range": "± 388261",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 14199517,
+            "range": "± 705607",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 15572435,
+            "range": "± 449671",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 20172823,
+            "range": "± 348470",
             "unit": "ns/iter"
           }
         ]
