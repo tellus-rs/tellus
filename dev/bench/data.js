@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796066001274,
+  "lastUpdate": 1796066004362,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -42541,6 +42541,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 127399,
             "range": "± 4993",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "392a3bf186d7a7b0cd6ff332e59c83df7ad75678",
+          "message": "Merge pull request #588 from tellus-rs/dependabot/docker_compose/docker-compose-major-0f7be40205\n\nbuild(deps): Bump postgres from 18.6-alpine to 19.0-alpine in the docker-compose-major group across 1 directory",
+          "timestamp": "2026-11-30T20:05:41+01:00",
+          "tree_id": "5c97baf3742bd1dd270b4082e8983210057fca42",
+          "url": "https://github.com/tellus-rs/tellus/commit/392a3bf186d7a7b0cd6ff332e59c83df7ad75678"
+        },
+        "date": 1796066003958,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3138149,
+            "range": "± 95680",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3276890,
+            "range": "± 135025",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 988609,
+            "range": "± 35159",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 117242,
+            "range": "± 3431",
             "unit": "ns/iter"
           }
         ]
