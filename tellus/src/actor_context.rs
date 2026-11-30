@@ -1127,7 +1127,6 @@ mod tests {
         );
     }
 
-    /// A context formats as `Debug`, skipping its stash like its other bookkeeping.
     /// Watching an abandoned actor enqueues no terminated signal, while watching a terminated one
     /// enqueues it at once.
     #[test]
@@ -1156,6 +1155,7 @@ mod tests {
         );
     }
 
+    /// A context formats as `Debug`, skipping its stash like its other bookkeeping.
     #[test]
     fn a_context_is_debug() {
         let (self_ref, _mailbox) = SelfRef::<u32>::new(ActorId::new(), MailboxCapacity::Unbounded);
