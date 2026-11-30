@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796066004362,
+  "lastUpdate": 1796066006286,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -49395,6 +49395,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 5779562,
             "range": "± 409086",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "392a3bf186d7a7b0cd6ff332e59c83df7ad75678",
+          "message": "Merge pull request #588 from tellus-rs/dependabot/docker_compose/docker-compose-major-0f7be40205\n\nbuild(deps): Bump postgres from 18.6-alpine to 19.0-alpine in the docker-compose-major group across 1 directory",
+          "timestamp": "2026-11-30T20:05:41+01:00",
+          "tree_id": "5c97baf3742bd1dd270b4082e8983210057fca42",
+          "url": "https://github.com/tellus-rs/tellus/commit/392a3bf186d7a7b0cd6ff332e59c83df7ad75678"
+        },
+        "date": 1796066005859,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 22373934,
+            "range": "± 1295399",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 21981863,
+            "range": "± 1039494",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 4875926,
+            "range": "± 274798",
             "unit": "ns/iter"
           }
         ]
