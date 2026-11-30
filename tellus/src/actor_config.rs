@@ -91,6 +91,8 @@ pub enum SupervisionStrategy {
     /// the restart, and only the state is rebuilt. An event-sourced actor recovers its state by
     /// replay instead of running [Actor::init].
     ///
+    /// On a runtime without Tokio's time driver, the actor stops instead of restarting.
+    ///
     /// [Actor::init]: crate::Actor::init
     Restart(RestartPolicy),
 }

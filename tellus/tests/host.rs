@@ -8,6 +8,7 @@ use std::{
         atomic::{AtomicUsize, Ordering},
         mpsc as std_mpsc,
     },
+    thread,
     time::Duration,
 };
 use tellus::{
@@ -16,6 +17,7 @@ use tellus::{
     Unstashed, Untimed,
 };
 use tokio::{
+    runtime,
     sync::{Mutex as AsyncMutex, Notify, mpsc},
     task::{self, block_in_place},
     time::{sleep, timeout},
@@ -432,6 +434,32 @@ fn a_zero_idle_timeout_is_refused() {
             .with_idle_timeout(IDLE_TIMEOUT)
             .is_ok()
     );
+}
+
+/// Passivation needs Tokio's time driver. On a runtime without it, a host with an idle timeout
+/// fails its `init` under its own supervision and terminates, rather than unwinding a detached
+/// task and never sweeping.
+#[test]
+fn an_idle_timeout_without_a_time_driver_fails_the_host() {
+    let (terminated_tx, terminated_rx) = std_mpsc::channel();
+    thread::spawn(move || {
+        let runtime = runtime::Builder::new_current_thread()
+            .build()
+            .expect("the runtime builds");
+        let terminated = runtime.block_on(async {
+            let entities = Entities::new();
+            let system = ActorSystem::new(Host::new(idle_config(), move |key, context| {
+                entities.spawn(*key, context)
+            }));
+            system.terminated().await
+        });
+        let _ = terminated_tx.send(terminated);
+    });
+
+    terminated_rx
+        .recv_timeout(TIMEOUT)
+        .expect("the host did not terminate")
+        .expect("watching the host failed");
 }
 
 fn host(config: HostConfig, entities: Entities) -> ActorRef<HostEnvelope<u8, Message>> {

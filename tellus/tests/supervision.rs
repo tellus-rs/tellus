@@ -6,6 +6,7 @@ use std::{
         atomic::{AtomicUsize, Ordering::SeqCst},
         mpsc as std_mpsc,
     },
+    thread,
     time::Duration,
 };
 use tellus::{
@@ -14,6 +15,7 @@ use tellus::{
 };
 use thiserror::Error;
 use tokio::{
+    runtime,
     sync::mpsc,
     task::block_in_place,
     time::{Instant, advance, timeout},
@@ -92,6 +94,31 @@ async fn err_from_first_init_terminates_system() {
     timeout(TIMEOUT, system.terminated())
         .await
         .expect("actor system did not terminate after `init` returned an error")
+        .expect("watching the root actor failed");
+}
+
+/// The restart backoff needs Tokio's time driver. On a runtime without it, the failed actor stops
+/// instead of restarting, and its termination still reaches its watchers.
+#[test]
+fn a_restart_without_a_time_driver_stops_the_actor() {
+    let (terminated_tx, terminated_rx) = std_mpsc::channel();
+    thread::spawn(move || {
+        let runtime = runtime::Builder::new_current_thread()
+            .build()
+            .expect("the runtime builds");
+        let terminated = runtime.block_on(async {
+            let (counter, _reported_rx) = counter(FailureTrigger::Err);
+            let system =
+                ActorSystem::with_config(counter, config(restart_strategy(1, Duration::ZERO)));
+            system.root().tell(CounterMessage::Fail);
+            system.terminated().await
+        });
+        let _ = terminated_tx.send(terminated);
+    });
+
+    terminated_rx
+        .recv_timeout(TIMEOUT)
+        .expect("actor system did not terminate after the failed restart")
         .expect("watching the root actor failed");
 }
 
