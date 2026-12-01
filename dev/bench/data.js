@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796155047865,
+  "lastUpdate": 1796162285412,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -29459,6 +29459,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 26395647,
             "range": "± 839000",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "dfe0599fcd09a9a630f69d44d1eb9397127653bf",
+          "message": "Merge pull request #608 from tellus-rs/build/rust\n\nbuild(deps): bump Rust to 1.100.1",
+          "timestamp": "2026-12-01T22:48:27+01:00",
+          "tree_id": "94643b7c1a15b64a222fbb1381a40bd79470501d",
+          "url": "https://github.com/tellus-rs/tellus/commit/dfe0599fcd09a9a630f69d44d1eb9397127653bf"
+        },
+        "date": 1796162283570,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 9038113,
+            "range": "± 404622",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9317925,
+            "range": "± 878787",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 674975,
+            "range": "± 7292",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 556500,
+            "range": "± 4778",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4868948,
+            "range": "± 145267",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3305091,
+            "range": "± 26038",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18719088,
+            "range": "± 557983",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 19614278,
+            "range": "± 678975",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18383026,
+            "range": "± 435473",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 19695272,
+            "range": "± 643361",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 18300048,
+            "range": "± 406900",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 19878560,
+            "range": "± 636260",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 25727849,
+            "range": "± 1004667",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 18233357,
+            "range": "± 665868",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 19751997,
+            "range": "± 686357",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 25973314,
+            "range": "± 1670934",
             "unit": "ns/iter"
           }
         ]
