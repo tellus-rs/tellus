@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796162285412,
+  "lastUpdate": 1796162287526,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -43213,6 +43213,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 178049,
             "range": "± 2354",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "dfe0599fcd09a9a630f69d44d1eb9397127653bf",
+          "message": "Merge pull request #608 from tellus-rs/build/rust\n\nbuild(deps): bump Rust to 1.100.1",
+          "timestamp": "2026-12-01T22:48:27+01:00",
+          "tree_id": "94643b7c1a15b64a222fbb1381a40bd79470501d",
+          "url": "https://github.com/tellus-rs/tellus/commit/dfe0599fcd09a9a630f69d44d1eb9397127653bf"
+        },
+        "date": 1796162286988,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3555495,
+            "range": "± 142221",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3631104,
+            "range": "± 177411",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1121876,
+            "range": "± 10601",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 137104,
+            "range": "± 4200",
             "unit": "ns/iter"
           }
         ]
