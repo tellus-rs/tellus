@@ -172,6 +172,11 @@ impl EventSourced for Counter {
 #[derive(Debug, Serialize, Deserialize)]
 struct Increased;
 
+impl Versioned for Increased {
+    const MANIFEST: &'static str = "increased";
+    const VERSION: SchemaVersion = SchemaVersion::new(1);
+}
+
 struct Deferring;
 
 #[derive(Debug)]
@@ -235,10 +240,5 @@ struct Released;
 
 impl Versioned for Released {
     const MANIFEST: &'static str = "released";
-    const VERSION: SchemaVersion = SchemaVersion::new(1);
-}
-
-impl Versioned for Increased {
-    const MANIFEST: &'static str = "increased";
     const VERSION: SchemaVersion = SchemaVersion::new(1);
 }

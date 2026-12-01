@@ -32,7 +32,8 @@ Tasks are defined in the [justfile](justfile):
   one of the two implementations of `ReplyTo` in `request_response.rs`, `__internal` changes
   `note_severed` in `cluster/endpoint.rs`, a no-op without it, and `traces` enters a span per
   message and carries the sender's trace. That leaves five runs of `-p tellus`: no features (the
-  published default, and with `traces` the only runs exercising the non-cluster `ReplyTo`),
+  published default, and with `traces` and the persistence run below the only runs exercising
+  the non-cluster `ReplyTo`),
   `traces`, `--lib --features cluster trailer` (the trace trailer parser of protocol version 3 in a
   build without `traces`), `persistence-tests,persistence-in-memory,test-util` (the persistence
   run loop without `traces`, which compiles its own `handle` call and `then` loop) and
