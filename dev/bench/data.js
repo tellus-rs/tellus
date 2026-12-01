@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796163978011,
+  "lastUpdate": 1796163979622,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -50445,6 +50445,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 5481819,
             "range": "± 505859",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3464793e9f08d791aea4f755e47870582ae62120",
+          "message": "Merge pull request #602 from tellus-rs/dependabot/docker/tellus-cluster-demo/debian-8aa5a7b\n\nbuild(deps): Bump debian from `a72b443` to `8aa5a7b` in /tellus-cluster-demo",
+          "timestamp": "2026-12-01T23:18:07+01:00",
+          "tree_id": "907373d790cc7d2d9573b7694a9d3ae778b76d61",
+          "url": "https://github.com/tellus-rs/tellus/commit/3464793e9f08d791aea4f755e47870582ae62120"
+        },
+        "date": 1796163979328,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 27004483,
+            "range": "± 1538004",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 26568280,
+            "range": "± 1250888",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 5037233,
+            "range": "± 302889",
             "unit": "ns/iter"
           }
         ]
