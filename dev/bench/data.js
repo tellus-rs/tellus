@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796165098372,
+  "lastUpdate": 1796165099927,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -50655,6 +50655,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 5037233,
             "range": "± 302889",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d4ffba087c58bf803cccd6b4e56a1b7093466dfc",
+          "message": "Merge pull request #604 from tellus-rs/dependabot/github_actions/ci-minor-3572b65123\n\nci(deps): Bump actions/create-github-app-token from 3.3.0 to 3.4.0 in the ci-minor group across 1 directory",
+          "timestamp": "2026-12-01T23:37:17+01:00",
+          "tree_id": "564bc633fe1f0dc84279b3f9946c8d8c04634de8",
+          "url": "https://github.com/tellus-rs/tellus/commit/d4ffba087c58bf803cccd6b4e56a1b7093466dfc"
+        },
+        "date": 1796165099632,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 22236587,
+            "range": "± 1278521",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 21931638,
+            "range": "± 1014090",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 4670943,
+            "range": "± 317001",
             "unit": "ns/iter"
           }
         ]
