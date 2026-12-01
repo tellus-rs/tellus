@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796155044188,
+  "lastUpdate": 1796155046041,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -43045,6 +43045,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 137012,
             "range": "± 4247",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6ab0eade3833c754847ee122fbd1f6ac84ba4121",
+          "message": "Merge pull request #606 from tellus-rs/chore/traces-review-leftovers\n\nchore: fix two leftovers of the traces review",
+          "timestamp": "2026-12-01T20:48:55+01:00",
+          "tree_id": "1863059b5c850d5f121563fd8ae484b31ddbdc42",
+          "url": "https://github.com/tellus-rs/tellus/commit/6ab0eade3833c754847ee122fbd1f6ac84ba4121"
+        },
+        "date": 1796155045679,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3891407,
+            "range": "± 226139",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 4114540,
+            "range": "± 186315",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1165159,
+            "range": "± 6309",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 178049,
+            "range": "± 2354",
             "unit": "ns/iter"
           }
         ]
