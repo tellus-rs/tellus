@@ -262,6 +262,7 @@ start-cluster-demo-k8s discovery="dns":
         --from-file=tellus-cluster-demo/k8s/chaos.sh
     kubectl --context kind-tellus-cluster-demo apply \
         -f tellus-cluster-demo/k8s/rbac.yaml \
+        -f tellus-cluster-demo/k8s/lgtm.yaml \
         -f tellus-cluster-demo/k8s/nodes.yaml \
         -f tellus-cluster-demo/k8s/lb.yaml \
         -f tellus-cluster-demo/k8s/node-ports.yaml \

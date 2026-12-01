@@ -45,7 +45,7 @@ nothing. Each denies its side ingress from the other:
 - The `ipBlock` admits every source which is not a pod, which is what lets NodePort traffic from
   your machine reach a partitioned node. That half is a kind arrangement rather than a Kubernetes
   guarantee: where service rewriting happens relative to policy evaluation is left to the
-  implementation, so it is worth re-checking all seven exposed ports after a kind upgrade.
+  implementation, so it is worth re-checking all eight exposed ports after a kind upgrade.
 - Only ingress is restricted, so egress to CoreDNS and to the API server keeps working and a node
   which restarts mid-partition can still bootstrap.
 
@@ -171,4 +171,5 @@ instructs pinning its node image by digest because even its tags are not guarant
 image built for a given release. The kubelet's `crashLoopBackOff.maxContainerRestartPeriod`
 requires Kubernetes 1.35 or later, where its feature gate is on by default, and the partition
 depends on kindnetd enforcing NetworkPolicy; the pin is what makes both true rather than hoped
-for.
+for. `grafana/otel-lgtm` is pinned the same way, by a full version and a digest, as in the compose
+file.

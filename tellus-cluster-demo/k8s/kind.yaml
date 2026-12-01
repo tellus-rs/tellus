@@ -29,3 +29,4 @@ nodes:
       - { containerPort: 30093, hostPort: 8093, listenAddress: "127.0.0.1" }
       - { containerPort: 30094, hostPort: 8094, listenAddress: "127.0.0.1" }
       - { containerPort: 30095, hostPort: 8095, listenAddress: "127.0.0.1" }
+      - { containerPort: 30300, hostPort: 3000, listenAddress: "127.0.0.1" }

@@ -91,6 +91,14 @@ The trailer carries no trace state: within a node an actor's span keeps the send
 including vendor entries, but the span which receives a remote message starts with an empty one.
 The wire format is in the wire model of [cluster.md](cluster.md#the-wire-model).
 
+The [cluster demo](../tellus-cluster-demo#traces) exports its traces to Grafana. Below, one probe
+of its verifier: the probed node's server span continues the verifier's request, and each of its
+asks to the four other nodes continues into the `receive` span of the worker which answered.
+Every node reports as the service `tellus-node`; a span's resource attribute
+`service.instance.id` names the node it ran on.
+
+![A probe of the cluster demo as one trace in Grafana](images/probe-trace.png)
+
 ### Cost
 
 Without the feature, tellus has no spans, and the trace each item carries is a zero-sized value,

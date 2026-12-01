@@ -69,6 +69,8 @@ on the host, not in a container, and connects to those ports.
   healthy run; `/status` counts all of them.
 - `http://localhost:8081/events`: the verifier's stream: chaos transitions as it observes them,
   verdicts, violations and load balancer availability changes.
+- `http://localhost:3000`: Grafana, showing the traces of the nodes, the verifier and, on Compose,
+  the load balancer; see [Traces](#traces).
 
 ## The parts
 
@@ -88,7 +90,8 @@ Under Docker Compose:
   request on another node for up to two seconds and gives up a dial after half a second, so a
   crashed node costs no request. Docker removes a killed container's interface before its DNS
   name, and a dial in between hangs. Caddy's default dial timeout of three seconds would outlast
-  the retry window.
+  the retry window. It traces `/cluster` alone, the verifier's availability check, so the event
+  streams it proxies open no span.
 - **The chaos agent** (`chaos.sh`), rotating through four faults, one per cycle: `pumba kill` for a
   crash, `pumba netem loss --percent 100` in both directions between the two sides for a partition,
   a SIGTERM for a clean departure, and a roll of all five nodes to the other version of the
@@ -120,6 +123,10 @@ Under Docker Compose:
   reported, not missed. It serves its own `/events` stream as well: the chaos transitions it reads
   from the state file, each verdict, each violation and each change of the load balancer's
   availability.
+- **The telemetry backend** (`grafana/otel-lgtm`), one container holding an OpenTelemetry
+  Collector, Tempo and Grafana, on the `edge` network only, so a partition leaves the export alone.
+  The nodes, built with tellus's `traces` feature, the verifier and the load balancer export their
+  spans to it over OTLP.
 
 On Kubernetes the nodes are a StatefulSet of five behind a headless service, and the load balancer
 is a service rather than Caddy. A partition is a pair of NetworkPolicies the agent switches on by
@@ -174,6 +181,28 @@ configuration, and is unaware of which stack it runs on.
   nodes' own versions come from `GET /cluster`. `docs/cluster.md`, "Rolling upgrades", is the
   contract this shows.
 
+## Traces
+
+Each probe and each availability check of the verifier starts a trace, and the W3C `traceparent`
+header carries it to the node. A node handles `GET /probe` and `GET /cluster` in a server span continuing it, and asks
+each other member from a `probe member` span, so tellus carries the trace on to the member's
+worker. One `GET /probe` hence spans the verifier and, in a healthy cluster, all five nodes:
+
+1. Open Grafana at `http://localhost:3000`, then Explore, and pick the Tempo data source.
+2. Search for traces of the service `tellus-verifier` named `GET /probe`, and open one.
+3. Below the verifier's client span is the probed node's `GET /probe` server span, below that a
+   `probe member` span per other member, and below each the `receive` span in which that member's
+   worker answered. A failed ask shows as a `probe member` span marked as an error, with the
+   reason as its description; the verifier probes in quiet windows, so such a trace appears only
+   when a fault meets a probe.
+4. The five nodes are instances of one service, `tellus-node`. Which node a span ran on is its
+   resource attribute `service.instance.id`, the node's name: click a span and open its Resource
+   Attributes.
+
+On Compose, a trace named `GET /cluster` shows the verifier's availability check through the load
+balancer: the verifier's client span, Caddy's span and the server span of the node which answered.
+Kubernetes has no Caddy, so there the check is the verifier's span and the node's.
+
 ## Configuration
 
 [`config/default.yaml`](config/default.yaml) carries everything the five nodes share, loaded with
@@ -216,6 +245,12 @@ The relevant settings are:
 - `TELLUS_NODES`, `TELLUS_LB` and `TELLUS_CHAOS_STATE` (verifier, required): the comma separated
   base URLs of the five nodes, the base URL of the load balancer and the path of the chaos agent's
   state file.
+- `otel.endpoint` (node, set by both stacks through `CFG__OTEL__ENDPOINT`) and
+  `TELLUS_OTLP_ENDPOINT` (verifier): the URL of the OTLP endpoint over gRPC to export spans to.
+  Without it a binary exports nothing. `RUST_LOG` selects the exported spans as well as the log
+  lines, and every span is at `info`, so below `info` none are exported. A failed export is
+  logged. A node flushes its last spans for at most three seconds when it exits, so a departure
+  stays within Kubernetes's grace period even with the endpoint down.
 - The chaos agents' remaining variables name what they act on, and their defaults match the
   stacks: `NODE_COUNT`, `STATE_FILE`, `OLD_VERSION` and `NEW_VERSION` in both;
   `CONTAINER_PREFIX`, `IP_PREFIX`, `INTERFACES`, `PUMBA_IMAGE`, `PUMBA_TC_IMAGE`, `VERSION_FILE`

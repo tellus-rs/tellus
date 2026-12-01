@@ -414,8 +414,13 @@ Item order within a file:
   `cluster::changes`, and serves the demo's own facts, phase and receptionist counts, as a small
   server-sent events stream at `/events`; the verifier serves chaos transitions, verdicts,
   violations and load balancer changes the same way, both through the inspect crate's
-  `EventLog`. The crate is a default workspace member gated by `just all`; only running a stack is
-  manual. Read its README and `k8s/README.md` before changing either stack.
+  `EventLog`. Both stacks also run `grafana/otel-lgtm`, Grafana at port 3000: the nodes, built
+  with tellus's `traces`, the verifier and, on Compose, Caddy (tracing `/cluster` only) export spans
+  to it over OTLP. The demo lib's `telemetry` module installs the export, off without an endpoint
+  and filtered by `RUST_LOG` like the logs, carries the W3C trace context across the verifier's
+  `GET /probe` and its load balancer check `GET /cluster` (not the per-node views), and bounds
+  the flush at exit by `FLUSH_DEADLINE`, so a departure fits Kubernetes's grace period. The crate is
+  a default workspace member gated by `just all`; only running a stack is manual. Read its README and `k8s/README.md` before changing either stack.
 - `tellus-cluster-demo-tui/`: a ratatui terminal observer for the running demo, read only: it
   follows two streams per node, the inspect crate's `/inspect/events` (cluster state per version,
   verdicts, gaps) and the demo's `/events` (phase, counts), plus the verifier's stream, and polls
