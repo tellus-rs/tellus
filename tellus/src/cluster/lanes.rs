@@ -386,6 +386,7 @@ mod tests {
         },
         quota::{CountedSender, Quota},
         sync::read,
+        traces::Trace,
     };
     use std::{
         borrow::Cow,
@@ -419,6 +420,7 @@ mod tests {
             reply_tags: Vec::new(),
             schema_version: SchemaVersion::new(0),
             payload: Cow::Borrowed(&[]),
+            trace: Trace::default(),
         }
     }
 
@@ -530,6 +532,7 @@ mod tests {
                 reply_tags: Vec::new(),
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&[]),
+                trace: Trace::default(),
             },
         );
         send(&lane, Frame::Terminated { target, watcher });
@@ -554,6 +557,7 @@ mod tests {
                 reply_tags: Vec::new(),
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&[]),
+                trace: Trace::default(),
             },
         );
         send(

@@ -10,6 +10,7 @@ use crate::{
     },
     request_response::SendReply,
     sync::lock,
+    traces::Trace,
     watch::{ActorTerminated, TerminatedHandler, Watcher, WatcherRegistry},
 };
 use derive_more::{Debug, Display};
@@ -29,7 +30,8 @@ use std::{
 use thiserror::Error;
 use tracing::{debug, warn};
 
-type DeliverReply = fn(Box<dyn Any + Send>, SchemaVersion, &[u8], Codec) -> Result<(), CodecError>;
+type DeliverReply =
+    fn(Box<dyn Any + Send>, SchemaVersion, &[u8], Codec, Trace) -> Result<(), CodecError>;
 
 thread_local! {
     static MINTED_TAGS: RefCell<Option<Vec<ReplyTag>>> = const { RefCell::new(None) };
@@ -509,6 +511,7 @@ pub(crate) fn discard_replies(tags: &[ReplyTag]) {
 
 /// Only the peer a request was sent to may answer it, and only this incarnation of this node may
 /// receive the answer: a nonce is unique to one process only.
+#[expect(clippy::too_many_arguments)]
 pub(crate) fn on_reply(
     endpoint: &EndpointInner,
     peer: NodeId,
@@ -517,6 +520,7 @@ pub(crate) fn on_reply(
     reply_tags: &[ReplyTag],
     schema_version: SchemaVersion,
     payload: &[u8],
+    trace: Trace,
 ) {
     if asker != endpoint.node() {
         warn!(
@@ -537,6 +541,7 @@ pub(crate) fn on_reply(
                 schema_version,
                 payload,
                 endpoint.codec(),
+                trace,
             );
             if let Err(error) = delivered {
                 warn!(%peer, %nonce, %error, source = error.source(), "dead letter");
@@ -766,6 +771,7 @@ fn deliver_reply<R>(
     schema_version: SchemaVersion,
     payload: &[u8],
     codec: Codec,
+    trace: Trace,
 ) -> Result<(), CodecError>
 where
     R: Schema + Send + 'static,
@@ -778,7 +784,7 @@ where
         CodecError::make_decoding,
         || R::decode(codec, schema_version, payload),
     )?;
-    send_reply(reply);
+    send_reply(reply, trace);
     Ok(())
 }
 
@@ -842,9 +848,9 @@ where
         replied: false,
     };
 
-    ReplyTo::new(move |reply| {
+    ReplyTo::new(move |reply, trace| {
         let mut guard = guard;
-        match send_reply_frame(&reply, origin, nonce, recipient) {
+        match send_reply_frame(&reply, origin, nonce, recipient, trace) {
             Ok(()) => guard.replied = true,
 
             Err(error) => warn!(
@@ -870,6 +876,7 @@ fn send_reply_frame<R>(
     origin: NodeId,
     nonce: Nonce,
     recipient: Option<ActorId>,
+    trace: Trace,
 ) -> Result<(), RemoteSendError>
 where
     R: Schema,
@@ -895,6 +902,7 @@ where
             reply_tags: reply_tags.to_vec(),
             schema_version,
             payload: Cow::Owned(payload),
+            trace,
         },
     )?;
 
@@ -919,6 +927,7 @@ mod tests {
             schema::{Peer, Schema},
         },
         mailbox::make_mailbox,
+        traces::Trace,
     };
     use serde::{Deserialize, Serialize};
     use std::{
@@ -1515,7 +1524,7 @@ mod tests {
             remote_proxy::<MintsThenPanics>(endpoint.pending_replies(), origin, nonce, None);
 
         endpoint::with_current(endpoint, || {
-            reply_to.reply(MintsThenPanics(ReplyTo::new(|_| ())));
+            reply_to.reply(MintsThenPanics(ReplyTo::new(|_, _| ())));
         });
 
         assert_eq!(endpoint.pending_replies().len(), 0);
@@ -1582,6 +1591,7 @@ mod tests {
                 &[],
                 PanicsWhenEncoded::VERSION,
                 &payload,
+                Trace::default(),
             );
         });
 
@@ -1605,7 +1615,7 @@ mod tests {
         let responder = NodeId::new("127.0.0.1:2".parse().expect("valid address"));
         let pending = endpoint.pending_replies();
         let (reply_tx, reply_rx) = mpsc::channel();
-        let reply_to = ReplyTo::<PanicsWhenDecoded>::new(move |reply| {
+        let reply_to = ReplyTo::<PanicsWhenDecoded>::new(move |reply, _| {
             reply_tx.send(reply).expect("the test awaits the reply");
         });
         let (request, tags) = endpoint::with_current(endpoint, || {
@@ -1626,6 +1636,7 @@ mod tests {
             &[],
             PanicsWhenDecoded::VERSION,
             &payload,
+            Trace::default(),
         );
 
         assert_eq!(pending.len(), 0);
@@ -1646,7 +1657,7 @@ mod tests {
         let responder = NodeId::new("127.0.0.1:2".parse().expect("valid address"));
         let pending = endpoint.pending_replies();
         let (reply_tx, reply_rx) = mpsc::channel();
-        let reply_to = ReplyTo::<u64>::new(move |reply| {
+        let reply_to = ReplyTo::<u64>::new(move |reply, _| {
             reply_tx.send(reply).expect("the test awaits the reply");
         });
         let (request, tags) = endpoint::with_current(endpoint, || {
@@ -1666,6 +1677,7 @@ mod tests {
             &[],
             SchemaVersion::new(0),
             &stale,
+            Trace::default(),
         );
         assert_eq!(pending.len(), 1);
         assert!(reply_rx.try_recv().is_err());
@@ -1678,6 +1690,7 @@ mod tests {
             &[],
             SchemaVersion::new(0),
             &answer,
+            Trace::default(),
         );
         assert_eq!(reply_rx.try_recv(), Ok(2));
         assert_eq!(pending.len(), 0);
@@ -1692,7 +1705,7 @@ mod tests {
         let pending = endpoint.pending_replies();
         let reply_to = remote_proxy::<ReplyTo<u64>>(pending, origin, Nonce::first(), None);
 
-        endpoint::with_current(endpoint, || reply_to.reply(ReplyTo::new(|_| ())));
+        endpoint::with_current(endpoint, || reply_to.reply(ReplyTo::new(|_, _| ())));
 
         let mut lane = dial_requests.try_recv().expect("the origin is dialed");
         let Some(Frame::Reply { reply_tags, .. }) = lane.control_rx.try_recv() else {
@@ -1725,6 +1738,7 @@ mod tests {
             &[embedded],
             SchemaVersion::new(0),
             &payload,
+            Trace::default(),
         );
 
         assert_reply_dropped(&mut dial_requests, responder, embedded);
@@ -1788,7 +1802,7 @@ mod tests {
         );
         let responder = NodeId::new("127.0.0.1:2".parse().expect("valid address"));
         let pending = endpoint.pending_replies();
-        let reply_to = ReplyTo::<u64>::new(|_| ());
+        let reply_to = ReplyTo::<u64>::new(|_, _| ());
         let (request, tags) = endpoint::with_current(endpoint, || {
             record_minted(|| endpoint.codec().encode(&reply_to))
         });
@@ -1804,6 +1818,7 @@ mod tests {
             &[embedded],
             SchemaVersion::new(0),
             &[],
+            Trace::default(),
         );
 
         assert_eq!(pending.len(), 0);
@@ -1837,7 +1852,7 @@ mod tests {
     ) -> (NodeId, Nonce) {
         let proxy =
             remote_proxy::<ReplyTo<u64>>(responder.pending_replies(), origin, Nonce::first(), None);
-        endpoint::with_current(responder, || proxy.reply(ReplyTo::new(|_| ())));
+        endpoint::with_current(responder, || proxy.reply(ReplyTo::new(|_, _| ())));
         let mut lane = responder_dials
             .try_recv()
             .expect("the asker's address is dialed");
@@ -1864,6 +1879,7 @@ mod tests {
             &reply_tags,
             schema_version,
             &payload,
+            Trace::default(),
         );
         assert_reply_dropped(asker_dials, responder.node(), embedded);
         (responder.node(), embedded.nonce)
@@ -1874,6 +1890,7 @@ mod tests {
         _schema_version: SchemaVersion,
         _payload: &[u8],
         _codec: Codec,
+        _trace: Trace,
     ) -> Result<(), CodecError> {
         Ok(())
     }

@@ -559,7 +559,10 @@ mod tests {
             let watcher = Watcher::new(ActorId::new(), mailbox_handle.terminated_handler());
             endpoint::with_current(endpoint, || watch_remote(peer, target, watcher));
             assert!(
-                matches!(incoming_rx.try_recv(), Some(Incoming::Terminated(id)) if id == target),
+                matches!(
+                    incoming_rx.try_recv().map(|envelope| envelope.incoming),
+                    Some(Incoming::Terminated(id)) if id == target
+                ),
                 "a watch on {peer} did not fire at once"
             );
         }

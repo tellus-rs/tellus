@@ -12,7 +12,7 @@ Tasks are defined in the [justfile](justfile):
   needs Docker.
 - `just check` / `just lint` / `just test`: the individual steps, each a feature matrix, every run
   scoped to one crate. Check and lint drive the matrix with `cargo hack --feature-powerset`: the
-  `powerset` variable in the justfile takes `__internal`, `hotpath`, `hotpath-alloc`, `hotpath-callgrind` and `hotpath-cloud` off the axes and
+  `powerset` variable in the justfile takes `__internal`, `hotpath`, `hotpath-alloc`, `hotpath-callgrind`, `hotpath-cloud` and `traces` off the axes and
   declares nothing mutually exclusive, which leaves 60 runs of `-p tellus`. `__internal` is
   tellus's own test and bench support, not public API (the fault injection hooks
   `cluster::sever_connections` and `cluster::drop_terminated_frames` and the counter
@@ -21,17 +21,22 @@ Tasks are defined in the [justfile](justfile):
   against `persistence-tests` also drops `persistence-tests,persistence-in-memory`, the one
   combination which compiles `tests/persistence_tests.rs`. Implications need no group anyway,
   since cargo-hack drops a combination whose features resolve to the same set. Then there is plus one `hotpath` run, one
-  `cluster,__internal` run, one `--all-features` run (cargo-hack drops its own once either of those flags is given), the two-run
+  `cluster,__internal` run, three `traces` runs (alone, with `persistence` and with `cluster`, the
+  features whose code it also changes), one `--all-features` run (cargo-hack drops its own once either of those flags is given), the two-run
   powerset of each of `-p tellus-bootstrap-dns` and `-p tellus-bootstrap-k8s`, and one run each of
   `-p tellus-persistence-postgres`, `-p tellus-cluster-inspect`, `-p tellus-cluster-demo` and `-p
   tellus-cluster-demo-tui`. Adding a feature therefore extends check and lint by itself; only a
   new implication pair needs a hand edit. Test is hand-picked and deliberately short: check and
   lint already compile every combination, so a feature set earns a test run only if it runs tests
-  differently. Two features change code rather than only adding items and tests: `cluster` selects
-  one of the two implementations of `ReplyTo` in `request_response.rs`, and `__internal` changes
-  `note_severed` in `cluster/endpoint.rs`, a no-op without it. That leaves two runs of `-p tellus`,
-  no features (the published default, and the only run exercising the non-cluster `ReplyTo`) and
-  `persistence-tests,persistence-in-memory,cluster-dev,serde,test-util,__internal` (every feature
+  differently. Three features change code rather than only adding items and tests: `cluster` selects
+  one of the two implementations of `ReplyTo` in `request_response.rs`, `__internal` changes
+  `note_severed` in `cluster/endpoint.rs`, a no-op without it, and `traces` enters a span per
+  message and carries the sender's trace. That leaves five runs of `-p tellus`: no features (the
+  published default, and with `traces` the only runs exercising the non-cluster `ReplyTo`),
+  `traces`, `--lib --features cluster trailer` (the trace trailer parser of protocol version 3 in a
+  build without `traces`), `persistence-tests,persistence-in-memory,test-util` (the persistence
+  run loop without `traces`, which compiles its own `handle` call and `then` loop) and
+  `persistence-tests,persistence-in-memory,cluster-dev,serde,test-util,__internal,traces` (every feature
   that has tests, with `cluster-dev` in place of `cluster` and `__internal` since the remoting test
   needs both,
   `persistence-in-memory` since `persistence.rs`, `host_persistence.rs` and
@@ -75,11 +80,13 @@ Tasks are defined in the [justfile](justfile):
   `persistence-tests`). Integration tests live in `tellus/tests/`: `ask.rs`, `persistence.rs`,
   `fairness.rs`, `host.rs`, `host_persistence.rs`, `how_to_unit_test.rs`, `how_to_unit_test_event_sourced.rs`,
   `persistence_tests.rs`, `pipe_to_self.rs`, `queued.rs`, `stash.rs`, `supervision.rs`, `termination.rs`,
-  `test_context.rs`, `test_context_persistence.rs`, `timers.rs`, `watch.rs`, plus `cluster.rs`,
+  `test_context.rs`, `test_context_persistence.rs`, `timers.rs`, `traces.rs`,
+  `traces_persistence.rs`, `traces_without_layer.rs`, `watch.rs`, plus `cluster.rs`,
   which needs `--features cluster-dev,__internal`, has no test harness and runs its scenarios from `main`,
   spawning itself as further nodes. `test_context.rs` and `how_to_unit_test.rs` need `--features
   test-util`, and `test_context_persistence.rs` and `how_to_unit_test_event_sourced.rs` also
-  `persistence`; each target declares these as `required-features` in `tellus/Cargo.toml`. `timers.rs` holds one scheduler-sensitive test,
+  `persistence`; the three trace targets need `traces`, `traces_persistence.rs` also
+  `persistence-in-memory`, and `cluster.rs` runs its trace scenario only with `traces`; each target declares these as `required-features` in `tellus/Cargo.toml`. `timers.rs` holds one scheduler-sensitive test,
   `stale_timers_do_not_delay_a_stop`, which is `#[ignore]`d and runs only with `-- --ignored`.
 - Examples: `cargo run --quiet -p tellus --example getting_started_01_hello` and so on. The
   "Examples" section of [tellus/README.md](tellus/README.md#examples) indexes them, with the
@@ -434,6 +441,9 @@ Item order within a file:
   `tellus/tests/persistence.rs` encodes these guarantees.
 - `docs/cluster.md`: the same for the feature-gated `cluster` module, in particular which core
   guarantees carry over the network and which weaken; keep it consistent with `tellus/src/cluster`.
+- `docs/observability.md`: tracing (feature `traces`, `tellus/src/traces.rs`), logging, cluster
+  observation and the `hotpath` profiling instrumentation; keep it consistent with the spans, the
+  log levels and the instrumented functions.
 - `docs/roadmap.md`: the layers built on clustered remoting, those shipped and those ahead, and what
   each depends on.
 - `docs/investigations/`: closed performance investigations, `actor-id-alignment/` and
@@ -599,10 +609,13 @@ The core is small but dense with cross-file invariants:
 
 The wire protocol is versioned through the handshake envelope (`Frame` discriminant 0, magic,
 oldest and newest version, frozen for every version), negotiated before the body is decoded
-(`PROTOCOL_VERSIONS` in `cluster/frame.rs`). This build speaks version 2 only: its body appends the
-codec name, the application version and `max_frame_size` to version 1's, a codec mismatch is
-refused at the handshake (`RefusalReason::CodecMismatch`), and the `Message`, `Reply` and
-`Multicast` frames carry a `SchemaVersion` unconditionally, since version 1 is not spoken. A new
+(`PROTOCOL_VERSIONS` in `cluster/frame.rs`). This build speaks versions 2 and 3. Version 2's body
+appends the codec name, the application version and `max_frame_size` to version 1's, a codec
+mismatch is refused at the handshake (`RefusalReason::CodecMismatch`), and the `Message`, `Reply`
+and `Multicast` frames carry a `SchemaVersion` unconditionally, since version 1 is not spoken.
+Version 3 keeps version 2's body and lets those three frames end in a 25-byte trace trailer
+(`encode_for` and `decode_for` in `frame.rs`), written only by a `traces` build and parsed by every
+build. A new
 version adds handshake body fields only by appending, and every new frame or field is gated on the
 negotiated version. Every wire change updates the pinned-byte tests in `frame.rs`. Every type
 crossing nodes implements `cluster::Schema` (`cluster/schema.rs`, required by `Manifest`):

@@ -3,6 +3,7 @@ use crate::cluster;
 use crate::{
     ActorId, MailboxCapacity,
     mailbox::{Mailbox, MailboxHandle, SendError, make_mailbox},
+    traces::Trace,
     watch::{TerminatedHandler, Watcher, WatcherRegistry},
 };
 use derive_more::Debug;
@@ -40,16 +41,21 @@ impl<M> ActorRef<M> {
     /// makes the message a dead letter.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn tell(&self, message: M) {
+        self.tell_with_trace(message, Trace::current());
+    }
+
+    /// Like [ActorRef::tell], but sent on behalf of the given trace instead of the current span's.
+    pub(crate) fn tell_with_trace(&self, message: M, trace: Trace) {
         match &self.sink {
             Sink::Local(mailbox_handle) => {
-                if let Err(error) = mailbox_handle.try_send_message(message) {
+                if let Err(error) = mailbox_handle.try_send_message(message, trace) {
                     self.dead_letter(&error);
                 }
             }
 
             #[cfg(feature = "cluster")]
             Sink::Remote(remote_sink) => {
-                if let Err(error) = remote_sink.try_send_message(self.actor_id, message) {
+                if let Err(error) = remote_sink.try_send_message(self.actor_id, message, trace) {
                     self.dead_letter(&error);
                 }
             }
@@ -58,20 +64,22 @@ impl<M> ActorRef<M> {
 
     /// Like [ActorRef::tell], but reporting whether the message was enqueued.
     pub(crate) fn try_tell(&self, message: M) -> Result<(), SendError> {
-        self.local_mailbox_handle().try_send_message(message)
+        self.local_mailbox_handle()
+            .try_send_message(message, Trace::current())
     }
 
     /// Like [ActorRef::try_tell_forced], but logging a dead letter if the actor has terminated.
-    pub(crate) fn tell_forced(&self, message: M) {
-        if let Err(error) = self.try_tell_forced(message) {
+    pub(crate) fn tell_forced(&self, message: M, trace: Trace) {
+        if let Err(error) = self.try_tell_forced(message, trace) {
             self.dead_letter(&error);
         }
     }
 
     /// Enqueue past a full mailbox, still counted against the capacity. Only for a message whose
     /// loss would break a promise already made, and which something other than the capacity bounds.
-    pub(crate) fn try_tell_forced(&self, message: M) -> Result<(), SendError> {
-        self.local_mailbox_handle().try_send_forced_message(message)
+    pub(crate) fn try_tell_forced(&self, message: M, trace: Trace) -> Result<(), SendError> {
+        self.local_mailbox_handle()
+            .try_send_forced_message(message, trace)
     }
 
     pub(crate) fn sink(&self) -> &Sink<M> {

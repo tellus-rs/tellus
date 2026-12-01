@@ -58,6 +58,10 @@ as open source by [Apache Pekko](https://pekko.apache.org).
   `Stash`, so an `Untimed`, `Unstashed` actor runs a loop without timer or stash code.
 - **Hosts**: a `Host` spawns entities, actors identified by a key, on the first message for that key
   and optionally passivates the ones idle for a while.
+- **Observability**: with the feature `traces`, each message is handled inside a span which
+  continues the sender's trace, across actors and, with `cluster`, across nodes, as an OpenTelemetry
+  span context read through `tracing-opentelemetry`; structured logging via `tracing`, a cluster
+  state watch and `hotpath` profiling instrumentation.
 - **Event-sourced persistence** (feature `persistence`): events are appended to a pluggable store
   and only then applied, the state is recovered by replay, and conditional appends fence
   concurrent incarnations.
@@ -143,7 +147,8 @@ build which does not ask for it.
 ## Core concepts
 
 This is a short tour. For the details, top-down with links into the implementation, see
-[docs/actors.md](../docs/actors.md), and [docs/cluster.md](../docs/cluster.md) for remoting.
+[docs/actors.md](../docs/actors.md), [docs/cluster.md](../docs/cluster.md) for remoting and
+[docs/observability.md](../docs/observability.md) for traces, logs and profiling.
 
 ### Actors and state
 
@@ -261,8 +266,8 @@ your own, for local development. For which guarantees carry over the network and
 
 ### Configuration
 
-`ActorConfig` holds the mailbox capacity, unbounded by default, and the supervision strategy,
-`Stop` by default:
+`ActorConfig` holds the mailbox capacity, unbounded by default, the supervision strategy, `Stop`
+by default, and the trace relation, `Parent` by default and effective with the `traces` feature:
 
 ```rust
 use std::num::NonZeroUsize;
@@ -386,6 +391,28 @@ pass, meant for a backend crate's integration tests. The `persistence-in-memory`
 without a database. For the guarantees, from replay and live execution to fencing and schema
 evolution, see [docs/persistence.md](../docs/persistence.md).
 
+### Observability
+
+tellus reports through [`tracing`](https://crates.io/crates/tracing) and installs no subscriber of
+its own, so the application decides what is recorded and where it goes.
+
+With the `traces` feature, each message is handled inside a `receive` span, and an event-sourced
+actor's command inside `handle` and `then` spans. Every message carries the trace of the span which
+sent it, through `tell`, `ask`, replies, timers, piped futures, a host's buffer and the stash, and
+with `cluster` across nodes. The work one request causes hence forms one trace. The trace is an
+OpenTelemetry span context, carried once the application installs the `tracing-opentelemetry`
+layer of the version tellus uses, 0.34 with `opentelemetry` 0.33. `ActorConfig::trace_relation` makes an actor's span a child of the sender's span, the
+default, or a new trace linking to it. Spans cost throughput, so the feature is off by default, and
+without it tellus enters no span and captures no trace.
+
+tellus logs failures which supervision handles at error level, dead letters at warn level and the
+cluster's membership changes at info level. With `cluster`, `cluster::cluster_state` and
+`cluster::changes` expose this node's view of the cluster, and
+[`tellus-cluster-inspect`](../tellus-cluster-inspect) serves it over HTTP. The `hotpath` features
+instrument the hot paths of messaging and persistence for the
+[`hotpath`](https://crates.io/crates/hotpath) profiler. For the details see
+[docs/observability.md](../docs/observability.md).
+
 ## Testing
 
 The `test-util` feature adds `testing::TestContext`, which provides the `ActorContext` that `init`,
@@ -444,7 +471,8 @@ publishing to a topic (`how_to_publish_to_a_topic`), rolling out a new message s
 (`how_to_roll_out_a_new_message_shape`), removing a member by leaving and by downing
 (`how_to_remove_a_member`), handing over an actor reference out of band
 (`how_to_hand_over_a_reference`) and forming a cluster although the lowest seed never starts
-(`how_to_form_without_the_lowest_seed`). The guides for
+(`how_to_form_without_the_lowest_seed`). Tracing messages across actors
+(`how_to_trace_messages`) needs `--features traces`. The guides for
 running on Kubernetes and for serving the cluster state over HTTP use examples in
 [`tellus-bootstrap-k8s`](../tellus-bootstrap-k8s/examples) and
 [`tellus-cluster-inspect`](../tellus-cluster-inspect/examples).

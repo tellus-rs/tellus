@@ -1,5 +1,7 @@
 mod private {
-    use crate::{Actor, ActorConfig, ActorId, ActorRef, MailboxCapacity, Timed, Untimed};
+    use crate::{
+        Actor, ActorConfig, ActorId, ActorRef, MailboxCapacity, Timed, Untimed, traces::Trace,
+    };
     #[cfg(feature = "persistence")]
     use crate::{Codec, EventSourced, EventStore, Persistence, SnapshotStore};
     use tokio::sync::watch;
@@ -17,6 +19,8 @@ mod private {
         fn settle_at_start<M>(token: Token, table: &mut Self::Table<M>);
 
         fn note_timer_item<M>(token: Token, table: &mut Self::Table<M>);
+
+        fn note_trace<M>(token: Token, table: &mut Self::Table<M>, trace: Trace);
 
         fn drop_signals_of<M>(token: Token, table: &Self::Table<M>, actor_id: ActorId);
 
@@ -91,6 +95,8 @@ pub(crate) use private::{Sealed, Token};
 use crate::{
     Actor, ActorConfig, ActorId, ActorRef, Incoming, MailboxCapacity, Timed, Untimed,
     actor_context::{self, drop_containing_panic},
+    mailbox::Envelope,
+    traces::Trace,
 };
 #[cfg(feature = "persistence")]
 use crate::{Codec, EventSourced, EventStore, Persistence, SnapshotStore, persistence::spawn};
@@ -175,6 +181,8 @@ impl Sealed for Unstashed {
     fn settle_at_start<M>(_: Token, _: &mut Self::Table<M>) {}
 
     fn note_timer_item<M>(_: Token, _: &mut Self::Table<M>) {}
+
+    fn note_trace<M>(_: Token, _: &mut Self::Table<M>, _: Trace) {}
 
     fn drop_signals_of<M>(_: Token, _: &Self::Table<M>, _: ActorId) {}
 
@@ -285,19 +293,23 @@ impl Sealed for Stashed {
         table.get_mut().note_timer_item();
     }
 
+    fn note_trace<M>(_: Token, table: &mut Self::Table<M>, trace: Trace) {
+        table.get_mut().trace = trace;
+    }
+
     fn drop_signals_of<M>(_: Token, table: &Self::Table<M>, actor_id: ActorId) {
         table.borrow_mut().drop_signals_of(actor_id);
     }
 
     fn hand_back_stash<M>(_: Token, actor_id: ActorId, table: &mut Self::Table<M>) {
-        for incoming in table.get_mut().hand_back_all() {
-            drop_containing_panic(actor_id, STASHED_FAILED_TO_DROP, incoming);
+        for envelope in table.get_mut().hand_back_all() {
+            drop_containing_panic(actor_id, STASHED_FAILED_TO_DROP, envelope);
         }
     }
 
     fn drop_stashed_messages<M>(_: Token, actor_id: ActorId, table: &mut Self::Table<M>) {
-        for incoming in table.get_mut().take_all() {
-            drop_containing_panic(actor_id, STASHED_FAILED_TO_DROP, incoming);
+        for envelope in table.get_mut().take_all() {
+            drop_containing_panic(actor_id, STASHED_FAILED_TO_DROP, envelope);
         }
     }
 
@@ -379,13 +391,13 @@ pub struct Stash<M> {
     capacity: Option<NonZeroUsize>,
 
     // The unstashed items first, `unstashed` of them, then the stashed ones.
-    items: VecDeque<Incoming<M>>,
+    items: VecDeque<Envelope<M>>,
     unstashed: usize,
 
     // The messages in `items` and `requested`: terminated signals skip the capacity.
     messages: usize,
 
-    requested: Vec<Incoming<M>>,
+    requested: Vec<Envelope<M>>,
 
     // How many of `requested` precede the last `unstash_all` request.
     release: Option<usize>,
@@ -401,10 +413,17 @@ pub struct Stash<M> {
 
     // Whether `settle` has anything to do.
     pending: bool,
+
+    // The trace of the item in hand.
+    trace: Trace,
 }
 
 impl<M> Stash<M> {
-    pub(crate) fn request_stash(&mut self, incoming: Incoming<M>) -> Result<(), Incoming<M>> {
+    pub(crate) fn request_stash(
+        &mut self,
+        incoming: Incoming<M>,
+        trace: Trace,
+    ) -> Result<(), Incoming<M>> {
         if matches!(incoming, Incoming::Message(_)) {
             if self
                 .capacity
@@ -415,9 +434,13 @@ impl<M> Stash<M> {
             self.messages += 1;
         }
 
-        self.requested.push(incoming);
+        self.requested.push(Envelope { incoming, trace });
         self.pending = true;
         Ok(())
+    }
+
+    pub(crate) fn trace(&self) -> Trace {
+        self.trace.clone()
     }
 
     pub(crate) fn request_unstash_all(&mut self) {
@@ -429,7 +452,7 @@ impl<M> Stash<M> {
         self.unstashed > 0
     }
 
-    pub(crate) fn pop_unstashed(&mut self) -> Option<Incoming<M>> {
+    pub(crate) fn pop_unstashed(&mut self) -> Option<Envelope<M>> {
         if self.unstashed == 0 {
             return None;
         }
@@ -437,14 +460,14 @@ impl<M> Stash<M> {
         self.unstashed -= 1;
         self.source = Source::Stash;
         self.pending = true;
-        let incoming = self
+        let envelope = self
             .items
             .pop_front()
             .expect("every unstashed item is in the stash");
-        if matches!(incoming, Incoming::Message(_)) {
+        if matches!(envelope.incoming, Incoming::Message(_)) {
             self.messages -= 1;
         }
-        Some(incoming)
+        Some(envelope)
     }
 
     pub(crate) fn settle_at_start(&mut self) {
@@ -458,6 +481,9 @@ impl<M> Stash<M> {
         self.messages -= message_count(&stashed);
         self.held = 0;
         stashed
+            .into_iter()
+            .map(|envelope| envelope.incoming)
+            .collect()
     }
 
     fn new(capacity: MailboxCapacity) -> Self {
@@ -477,6 +503,7 @@ impl<M> Stash<M> {
             drain_len: 0,
             source: Source::Mailbox,
             pending: false,
+            trace: Trace::default(),
         }
     }
 
@@ -531,15 +558,15 @@ impl<M> Stash<M> {
             return;
         }
 
-        let is_signal = |incoming: &Incoming<M>| matches!(incoming, Incoming::Terminated(id) if *id == actor_id);
+        let is_signal = |envelope: &Envelope<M>| matches!(envelope.incoming, Incoming::Terminated(id) if id == actor_id);
 
         let (unstashed, held) = (self.unstashed, self.held);
         let (mut dropped_unstashed, mut dropped_held) = (0, 0);
         let mut position = 0;
-        self.items.retain(|incoming| {
+        self.items.retain(|envelope| {
             let index = position;
             position += 1;
-            if !is_signal(incoming) {
+            if !is_signal(envelope) {
                 return true;
             }
 
@@ -556,10 +583,10 @@ impl<M> Stash<M> {
         let release = self.release;
         let mut dropped_released = 0;
         let mut position = 0;
-        self.requested.retain(|incoming| {
+        self.requested.retain(|envelope| {
             let index = position;
             position += 1;
-            if !is_signal(incoming) {
+            if !is_signal(envelope) {
                 return true;
             }
 
@@ -573,8 +600,9 @@ impl<M> Stash<M> {
         }
     }
 
-    fn hand_back_all(&mut self) -> Vec<Incoming<M>> {
+    fn hand_back_all(&mut self) -> Vec<Envelope<M>> {
         let discarded = mem::take(&mut self.requested);
+        self.trace = Trace::default();
         self.messages -= message_count(&discarded);
         self.release = None;
         self.held = 0;
@@ -585,7 +613,7 @@ impl<M> Stash<M> {
         discarded
     }
 
-    fn take_all(&mut self) -> Vec<Incoming<M>> {
+    fn take_all(&mut self) -> Vec<Envelope<M>> {
         self.unstashed = 0;
         self.messages = 0;
         self.release = None;
@@ -619,16 +647,16 @@ enum Source {
     Start,
 }
 
-fn message_count<M>(incomings: &[Incoming<M>]) -> usize {
-    incomings
+fn message_count<M>(envelopes: &[Envelope<M>]) -> usize {
+    envelopes
         .iter()
-        .filter(|incoming| matches!(incoming, Incoming::Message(_)))
+        .filter(|envelope| matches!(envelope.incoming, Incoming::Message(_)))
         .count()
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{ActorId, Incoming, MailboxCapacity, stash::Stash};
+    use crate::{ActorId, Incoming, MailboxCapacity, stash::Stash, traces::Trace};
     use std::num::NonZeroUsize;
 
     /// A full stash hands a message back, counting the unstashed items and the requests, while a
@@ -639,26 +667,41 @@ mod tests {
             NonZeroUsize::new(2).expect("two is non-zero"),
         ));
 
-        assert!(stash.request_stash(Incoming::Message(1)).is_ok());
-        assert!(stash.request_stash(Incoming::Message(2)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(1), Trace::default())
+                .is_ok()
+        );
+        assert!(
+            stash
+                .request_stash(Incoming::Message(2), Trace::default())
+                .is_ok()
+        );
         assert_eq!(
-            stash.request_stash(Incoming::Message(3)),
+            stash.request_stash(Incoming::Message(3), Trace::default()),
             Err(Incoming::Message(3))
         );
         assert!(
             stash
-                .request_stash(Incoming::Terminated(ActorId::new()))
+                .request_stash(Incoming::Terminated(ActorId::new()), Trace::default())
                 .is_ok()
         );
 
         stash.request_unstash_all();
         stash.settle();
         assert_eq!(
-            stash.request_stash(Incoming::Message(3)),
+            stash.request_stash(Incoming::Message(3), Trace::default()),
             Err(Incoming::Message(3))
         );
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(1)));
-        assert!(stash.request_stash(Incoming::Message(3)).is_ok());
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(1))
+        );
+        assert!(
+            stash
+                .request_stash(Incoming::Message(3), Trace::default())
+                .is_ok()
+        );
     }
 
     /// The requests of one item take effect in the order they were made: an `unstash_all` hands
@@ -666,19 +709,46 @@ mod tests {
     #[test]
     fn requests_take_effect_in_call_order() {
         let mut stash = Stash::new(MailboxCapacity::Unbounded);
-        assert!(stash.request_stash(Incoming::Message(1)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(1), Trace::default())
+                .is_ok()
+        );
         stash.settle();
-        assert_eq!(stash.pop_unstashed(), None);
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            None
+        );
 
-        assert!(stash.request_stash(Incoming::Message(2)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(2), Trace::default())
+                .is_ok()
+        );
         stash.request_unstash_all();
-        assert!(stash.request_stash(Incoming::Message(3)).is_ok());
-        assert_eq!(stash.pop_unstashed(), None);
+        assert!(
+            stash
+                .request_stash(Incoming::Message(3), Trace::default())
+                .is_ok()
+        );
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            None
+        );
 
         stash.settle();
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(1)));
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(2)));
-        assert_eq!(stash.pop_unstashed(), None);
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(1))
+        );
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(2))
+        );
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            None
+        );
         assert_eq!(stash.take_stashed(), [Incoming::Message(3)]);
     }
 
@@ -687,26 +757,53 @@ mod tests {
     #[test]
     fn a_release_during_a_drain_waits_for_the_mailbox() {
         let mut stash = Stash::new(MailboxCapacity::Unbounded);
-        assert!(stash.request_stash(Incoming::Message(1)).is_ok());
-        assert!(stash.request_stash(Incoming::Message(2)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(1), Trace::default())
+                .is_ok()
+        );
+        assert!(
+            stash
+                .request_stash(Incoming::Message(2), Trace::default())
+                .is_ok()
+        );
         stash.request_unstash_all();
         stash.settle();
 
         for n in [1, 2] {
-            assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(n)));
-            assert!(stash.request_stash(Incoming::Message(n)).is_ok());
+            assert_eq!(
+                stash.pop_unstashed().map(|envelope| envelope.incoming),
+                Some(Incoming::Message(n))
+            );
+            assert!(
+                stash
+                    .request_stash(Incoming::Message(n), Trace::default())
+                    .is_ok()
+            );
             stash.request_unstash_all();
             stash.settle();
         }
-        assert_eq!(stash.pop_unstashed(), None);
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            None
+        );
 
         stash.note_timer_item();
         stash.settle();
-        assert_eq!(stash.pop_unstashed(), None);
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            None
+        );
 
         stash.settle();
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(1)));
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(2)));
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(1))
+        );
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(2))
+        );
     }
 
     /// A release made while receiving a due timer takes effect at once, a held one included, since
@@ -714,22 +811,46 @@ mod tests {
     #[test]
     fn a_release_during_a_timer_takes_effect_at_once() {
         let mut stash = Stash::new(MailboxCapacity::Unbounded);
-        assert!(stash.request_stash(Incoming::Message(1)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(1), Trace::default())
+                .is_ok()
+        );
         stash.request_unstash_all();
         stash.settle();
 
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(1)));
-        assert!(stash.request_stash(Incoming::Message(1)).is_ok());
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(1))
+        );
+        assert!(
+            stash
+                .request_stash(Incoming::Message(1), Trace::default())
+                .is_ok()
+        );
         stash.request_unstash_all();
         stash.settle();
-        assert_eq!(stash.pop_unstashed(), None);
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            None
+        );
 
-        assert!(stash.request_stash(Incoming::Message(2)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(2), Trace::default())
+                .is_ok()
+        );
         stash.request_unstash_all();
         stash.note_timer_item();
         stash.settle();
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(1)));
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(2)));
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(1))
+        );
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(2))
+        );
     }
 
     /// A release made during a drain which has shrunk the stash takes effect once the drain is
@@ -737,41 +858,94 @@ mod tests {
     #[test]
     fn a_release_during_a_shrinking_drain_takes_effect_at_its_end() {
         let mut stash = Stash::new(MailboxCapacity::Unbounded);
-        assert!(stash.request_stash(Incoming::Message(3)).is_ok());
-        assert!(stash.request_stash(Incoming::Message(2)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(3), Trace::default())
+                .is_ok()
+        );
+        assert!(
+            stash
+                .request_stash(Incoming::Message(2), Trace::default())
+                .is_ok()
+        );
         stash.settle();
         stash.request_unstash_all();
         stash.settle();
 
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(3)));
-        assert!(stash.request_stash(Incoming::Message(3)).is_ok());
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(3))
+        );
+        assert!(
+            stash
+                .request_stash(Incoming::Message(3), Trace::default())
+                .is_ok()
+        );
         stash.request_unstash_all();
         stash.settle();
 
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(2)));
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(2))
+        );
         stash.request_unstash_all();
         stash.settle();
 
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(3)));
-        assert_eq!(stash.pop_unstashed(), None);
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(3))
+        );
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            None
+        );
     }
 
     /// A restart hands every item back and discards the requests of the failed item.
     #[test]
     fn a_restart_hands_everything_back() {
         let mut stash = Stash::new(MailboxCapacity::Bounded(NonZeroUsize::MIN));
-        assert!(stash.request_stash(Incoming::Message(1)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(1), Trace::default())
+                .is_ok()
+        );
         stash.settle();
-        assert!(stash.request_stash(Incoming::Message(2)).is_err());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(2), Trace::default())
+                .is_err()
+        );
 
         stash.request_unstash_all();
         assert!(stash.hand_back_all().is_empty());
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(1)));
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(1))
+        );
 
-        assert!(stash.request_stash(Incoming::Message(2)).is_ok());
-        assert_eq!(stash.hand_back_all(), [Incoming::Message(2)]);
-        assert_eq!(stash.pop_unstashed(), None);
-        assert!(stash.request_stash(Incoming::Message(3)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(2), Trace::default())
+                .is_ok()
+        );
+        assert_eq!(
+            stash
+                .hand_back_all()
+                .into_iter()
+                .map(|envelope| envelope.incoming)
+                .collect::<Vec<_>>(),
+            [Incoming::Message(2)]
+        );
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            None
+        );
+        assert!(
+            stash
+                .request_stash(Incoming::Message(3), Trace::default())
+                .is_ok()
+        );
     }
 
     /// Dropping the signals of an actor removes them from the unstashed and stashed items and from
@@ -785,48 +959,82 @@ mod tests {
             Incoming::Message(1),
             Incoming::Terminated(kept),
         ] {
-            assert!(stash.request_stash(incoming).is_ok());
+            assert!(stash.request_stash(incoming, Trace::default()).is_ok());
         }
         stash.request_unstash_all();
         stash.settle();
         for incoming in [Incoming::Terminated(dropped), Incoming::Message(2)] {
-            assert!(stash.request_stash(incoming).is_ok());
+            assert!(stash.request_stash(incoming, Trace::default()).is_ok());
         }
         stash.settle();
         for incoming in [Incoming::Message(3), Incoming::Terminated(dropped)] {
-            assert!(stash.request_stash(incoming).is_ok());
+            assert!(stash.request_stash(incoming, Trace::default()).is_ok());
         }
         stash.request_unstash_all();
 
         stash.drop_signals_of(dropped);
         stash.settle();
 
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(1)));
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Terminated(kept)));
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(2)));
-        assert_eq!(stash.pop_unstashed(), Some(Incoming::Message(3)));
-        assert_eq!(stash.pop_unstashed(), None);
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(1))
+        );
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Terminated(kept))
+        );
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(2))
+        );
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            Some(Incoming::Message(3))
+        );
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            None
+        );
     }
 
     /// Taking everything yields the unstashed items, then the stashed ones, then the requests.
     #[test]
     fn take_all_yields_unstashed_then_stashed_then_requested() {
         let mut stash = Stash::new(MailboxCapacity::Unbounded);
-        assert!(stash.request_stash(Incoming::Message(1)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(1), Trace::default())
+                .is_ok()
+        );
         stash.request_unstash_all();
         stash.settle();
-        assert!(stash.request_stash(Incoming::Message(2)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(2), Trace::default())
+                .is_ok()
+        );
         stash.settle();
-        assert!(stash.request_stash(Incoming::Message(3)).is_ok());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(3), Trace::default())
+                .is_ok()
+        );
 
         assert_eq!(
-            stash.take_all(),
+            stash
+                .take_all()
+                .into_iter()
+                .map(|envelope| envelope.incoming)
+                .collect::<Vec<_>>(),
             [
                 Incoming::Message(1),
                 Incoming::Message(2),
                 Incoming::Message(3)
             ]
         );
-        assert_eq!(stash.pop_unstashed(), None);
+        assert_eq!(
+            stash.pop_unstashed().map(|envelope| envelope.incoming),
+            None
+        );
     }
 }

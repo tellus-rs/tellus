@@ -358,9 +358,10 @@ enum Admission {
     Drop,
 }
 
-/// What an admitted connection hands its reader: the peer's liveness and its place among the
-/// peer's inbound connections.
+/// What an admitted connection hands its reader: the negotiated protocol version, the peer's
+/// liveness and its place among the peer's inbound connections.
 struct Admitted {
+    version: u16,
     liveness: PeerLiveness,
     inbound: InboundSlot,
 }
@@ -506,7 +507,11 @@ where
                 frame_sender,
                 frame_receiver,
                 peer,
-                Admitted { liveness, inbound },
+                Admitted {
+                    version,
+                    liveness,
+                    inbound,
+                },
                 endpoint,
                 shutdown_rx,
             )
@@ -671,6 +676,7 @@ where
     C: Connection,
 {
     let Admitted {
+        version,
         liveness,
         mut inbound,
     } = admitted;
@@ -679,7 +685,13 @@ where
 
     let mut readers = JoinSet::new();
     let control = readers
-        .spawn(read_frames(control_rx, peer, liveness.clone(), endpoint))
+        .spawn(read_frames(
+            control_rx,
+            peer,
+            version,
+            liveness.clone(),
+            endpoint,
+        ))
         .id();
     let mut drain = InboundDrain::default();
     let mut open = true;
@@ -743,7 +755,7 @@ where
 
             accepted = connection.accept_data(), if open => match accepted {
                 Ok(Some(data_rx)) => {
-                    readers.spawn(read_frames(data_rx, peer, liveness.clone(), endpoint));
+                    readers.spawn(read_frames(data_rx, peer, version, liveness.clone(), endpoint));
                 }
 
                 Ok(None) => open = false,
@@ -831,7 +843,9 @@ where
                 let (lost_tx, mut lost_rx) = oneshot::channel();
                 let (drain_ack_tx, drain_ack_rx) = oneshot::channel();
                 let reader = task::spawn(async move {
-                    match read_frames(frame_receiver, peer, liveness, endpoint).await {
+                    match read_frames(frame_receiver, peer, greeting.version, liveness, endpoint)
+                        .await
+                    {
                         ReadEnd::DrainAcknowledged if endpoint.leaving() => {
                             let _ = drain_ack_tx.send(());
                         }
@@ -879,6 +893,7 @@ where
                     &quota,
                     addr,
                     frame_limit,
+                    greeting.version,
                     snapshot_rx.clone(),
                     LeaveSignals {
                         node: endpoint.node(),
@@ -1091,6 +1106,7 @@ async fn write_streams<S, I>(
     quota: &Quota,
     addr: SocketAddr,
     max_frame_size: usize,
+    version: u16,
     snapshot_rx: tokio::sync::watch::Receiver<Option<Arc<Snapshot>>>,
     leave: LeaveSignals,
     interrupted: I,
@@ -1123,6 +1139,7 @@ where
             quota.clone(),
             addr,
             max_frame_size,
+            version,
             snapshot_rx,
         );
         writers.spawn(async move {
@@ -1229,6 +1246,7 @@ async fn write_frames<S>(
     quota: Quota,
     addr: SocketAddr,
     max_frame_size: usize,
+    version: u16,
     mut snapshot_rx: Option<tokio::sync::watch::Receiver<Option<Arc<Snapshot>>>>,
 ) -> Result<S, WriterEnd>
 where
@@ -1282,7 +1300,11 @@ where
                 encoded.push(Vec::new());
             }
             let slot = used;
-            match in_flight.frame().encode_into(mem::take(&mut encoded[slot])) {
+            match in_flight.frame().encode_for(
+                mem::take(&mut encoded[slot]),
+                version,
+                max_frame_size,
+            ) {
                 Ok(bytes) => {
                     // An oversize frame must never reach the transport: the receiver's refusal
                     // kills the connection!
@@ -1404,6 +1426,7 @@ async fn backoff_or_give_up(endpoint: &EndpointInner, addr: SocketAddr, attempts
 async fn read_frames<R>(
     mut frame_receiver: R,
     peer: NodeId,
+    version: u16,
     liveness: PeerLiveness,
     endpoint: &'static EndpointInner,
 ) -> ReadEnd
@@ -1429,7 +1452,7 @@ where
             }
         };
 
-        let frame = match Frame::from_bytes(bytes) {
+        let frame = match Frame::decode_for(bytes, version) {
             Ok(frame) => frame,
             Err(error) => {
                 warn!(%peer, %error, "closing connection, cannot decode frame");
@@ -1475,12 +1498,15 @@ where
                 reply_tags,
                 schema_version,
                 payload,
+                trace,
             } => {
-                if let Err(error) =
-                    endpoint
-                        .registry()
-                        .deliver(target, schema_version, &payload, endpoint.codec())
-                {
+                if let Err(error) = endpoint.registry().deliver(
+                    target,
+                    schema_version,
+                    &payload,
+                    endpoint.codec(),
+                    trace,
+                ) {
                     warn!(%peer, actor_id = %target, %error, source = error.source(), "dead letter");
                     reply::on_undeliverable(endpoint, peer, &reply_tags);
                 }
@@ -1490,6 +1516,7 @@ where
                 targets,
                 schema_version,
                 payload,
+                trace,
             } => {
                 if targets.is_empty() {
                     warn!(%peer, "skipping a multicast without targets");
@@ -1500,6 +1527,7 @@ where
                         schema_version,
                         &payload,
                         endpoint.codec(),
+                        trace.clone(),
                     ) {
                         warn!(%peer, actor_id = %target, %error, source = error.source(), "dead letter");
                     }
@@ -1523,6 +1551,7 @@ where
                 reply_tags,
                 schema_version,
                 payload,
+                trace,
             } => reply::on_reply(
                 endpoint,
                 peer,
@@ -1531,6 +1560,7 @@ where
                 &reply_tags,
                 schema_version,
                 &payload,
+                trace,
             ),
 
             Frame::ReplyDropped {
@@ -2071,6 +2101,8 @@ impl Drop for InFlightFrame {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "traces")]
+    use crate::traces::TRAILER_LEN;
     use crate::{
         ActorId, Backoff, Incoming, MailboxCapacity, ReplyTo, SchemaVersion,
         actor_ref::SelfRef,
@@ -2084,7 +2116,7 @@ mod tests {
             frame::{
                 Frame, Handshake, HandshakeEnvelope, HandshakeError, HandshakeIntent, HandshakeV2,
                 MIN_FRAME_SIZE, RefusalReason,
-                synthetic::{self, Body, HandshakeV3},
+                synthetic::{self, Body, HandshakeV4},
             },
             membership::{self, JoinRound, Member, MemberState, Membership},
             node::{ClusterId, NodeId},
@@ -2104,9 +2136,10 @@ mod tests {
                 TransportError,
             },
         },
-        mailbox::Mailbox,
+        mailbox::{Envelope, Mailbox},
         quota::Quota,
         sync::lock,
+        traces::Trace,
         watch::WatcherRegistration,
     };
     use semver::Version;
@@ -2198,10 +2231,11 @@ mod tests {
         let peer = peer();
         let liveness = endpoint.track_liveness(peer);
 
-        let finished = read_frames(FakeReceiver::new([]), peer, liveness.clone(), endpoint).await;
+        let finished =
+            read_frames(FakeReceiver::new([]), peer, 3, liveness.clone(), endpoint).await;
         assert!(matches!(finished, ReadEnd::Closed));
 
-        let failed = read_frames(FailingReceiver, peer, liveness, endpoint).await;
+        let failed = read_frames(FailingReceiver, peer, 3, liveness, endpoint).await;
         assert!(matches!(failed, ReadEnd::Poisoned));
     }
 
@@ -2230,16 +2264,19 @@ mod tests {
                 ],
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&payload),
+                trace: Trace::default(),
             },
             Frame::Multicast {
                 targets: Vec::new(),
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&payload),
+                trace: Trace::default(),
             },
             Frame::Multicast {
                 targets: vec![second.actor_ref().actor_id()],
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&payload),
+                trace: Trace::default(),
             },
         ]
         .map(|frame| frame.encode_into(Vec::new()).expect("frame encodes"));
@@ -2247,6 +2284,7 @@ mod tests {
         let end = read_frames(
             FakeReceiver::new(frames),
             peer,
+            3,
             endpoint.track_liveness(peer),
             endpoint,
         )
@@ -2258,6 +2296,7 @@ mod tests {
                 .split()
                 .0
                 .close_and_drain()
+                .map(|envelope| envelope.incoming)
                 .filter_map(|incoming| match incoming {
                     Incoming::Message(message) => Some(message),
                     Incoming::Terminated(_) => None,
@@ -2297,6 +2336,7 @@ mod tests {
             let end = read_frames(
                 FakeReceiver::new(frames),
                 peer,
+                3,
                 endpoint.track_liveness(peer),
                 endpoint,
             )
@@ -2332,6 +2372,7 @@ mod tests {
         let end = read_frames(
             FakeReceiver::new(frames),
             peer,
+            3,
             endpoint.track_liveness(peer),
             endpoint,
         )
@@ -2343,6 +2384,7 @@ mod tests {
             .split()
             .0
             .close_and_drain()
+            .map(|envelope| envelope.incoming)
             .filter_map(|incoming| match incoming {
                 Incoming::Message(message) => Some(message),
                 Incoming::Terminated(_) => None,
@@ -2368,7 +2410,7 @@ mod tests {
         let (endpoint, _dial_requests, _join_requests) = EndpointInner::for_tests(
             EndpointConfig::new("127.0.0.1:1".parse().expect("valid address")),
         );
-        let reply_to = ReplyTo::<u64>::new(|_| ());
+        let reply_to = ReplyTo::<u64>::new(|_, _| ());
         let (payload, reply_tags) = endpoint::with_current(endpoint, || {
             reply::record_minted(|| endpoint.codec().encode(&reply_to))
         });
@@ -2383,6 +2425,7 @@ mod tests {
                     reply_tags,
                     schema_version: SchemaVersion::new(0),
                     payload: Cow::Owned(payload.expect("the destination is serialized")),
+                    trace: Trace::default(),
                 },
                 "127.0.0.1:2".parse().expect("valid address"),
                 "node unreachable",
@@ -2402,6 +2445,7 @@ mod tests {
                 targets: targets.to_vec(),
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&[]),
+                trace: Trace::default(),
             },
             "127.0.0.1:1234".parse().expect("valid address"),
             "node unreachable",
@@ -2784,7 +2828,7 @@ mod tests {
         .await
         .expect("handshakes are exchanged");
 
-        assert_eq!(greeting.version, 2);
+        assert_eq!(greeting.version, 3);
         assert_eq!(greeting.node, announced);
         assert_eq!(greeting.intent, HandshakeIntent::Member);
         assert_eq!(greeting.cluster, None);
@@ -2803,6 +2847,7 @@ mod tests {
                 reply_tags: Vec::new(),
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Owned(vec![0; 64]),
+                trace: Trace::default(),
             })
             .expect("the queue is open");
         outbound_tx
@@ -2821,6 +2866,7 @@ mod tests {
             Quota::unbounded(),
             addr,
             32,
+            3,
             None,
         )
         .await;
@@ -2837,6 +2883,78 @@ mod tests {
             .encode_into(Vec::new())
             .expect("gossip encodes")
         );
+    }
+
+    /// The writer appends a trace trailer only on a connection of version 3 and only where frame
+    /// and trailer fit the frame limit; a frame at the limit is written without its trailer.
+    #[cfg(feature = "traces")]
+    #[tokio::test]
+    async fn the_writer_appends_a_trailer_only_at_version_3_and_where_it_fits() {
+        let traced = |len| Frame::Message {
+            target: ActorId::new(),
+            reply_tags: Vec::new(),
+            schema_version: SchemaVersion::new(0),
+            payload: Cow::Owned(vec![0; len]),
+            trace: Trace::from_trailer(&[1; TRAILER_LEN]),
+        };
+        let written = async |frame: Frame<'static>, version| {
+            let untraced = frame.encode_into(Vec::new()).expect("frame encodes");
+            let (outbound_tx, outbound_rx) = channel::make_channel();
+            outbound_tx.send(frame).expect("the queue is open");
+            drop(outbound_tx);
+            let (sent_tx, sent_rx) = mpsc::channel();
+            let end = write_frames(
+                RecordingSender(sent_tx),
+                Arc::new(tokio::sync::Mutex::new(outbound_rx)),
+                Quota::unbounded(),
+                "127.0.0.1:1234".parse().expect("valid address"),
+                64,
+                version,
+                None,
+            )
+            .await;
+            assert!(end.is_ok());
+            let sent = sent_rx.try_iter().collect::<Vec<_>>();
+            assert_eq!(sent.len(), 1, "the frame is written");
+            sent[0].len() - untraced.len()
+        };
+
+        assert_eq!(written(traced(8), 2).await, 0);
+        assert_eq!(written(traced(8), 3).await, TRAILER_LEN);
+        let at_limit = 64
+            - traced(0)
+                .encode_into(Vec::new())
+                .expect("frame encodes")
+                .len();
+        assert_eq!(written(traced(at_limit), 3).await, 0);
+    }
+
+    /// A frame followed by a malformed trailer closes a version 3 connection as undecodable,
+    /// while a version 2 connection reads past what follows a frame, as it always has.
+    #[tokio::test]
+    async fn a_malformed_trailer_closes_a_version_3_connection() {
+        let (endpoint, _dial_requests, _join_requests) = EndpointInner::for_tests(
+            EndpointConfig::new("127.0.0.1:1".parse().expect("valid address")),
+        );
+        let peer = peer();
+        let liveness = endpoint.track_liveness(peer);
+        let bytes = message(endpoint, ActorId::new(), 42)
+            .encode_into(Vec::new())
+            .expect("frame encodes");
+        let bytes = [bytes.as_slice(), &[1, 2, 3]].concat();
+
+        let end = read_frames(
+            FakeReceiver::new([bytes.clone()]),
+            peer,
+            3,
+            liveness.clone(),
+            endpoint,
+        )
+        .await;
+        assert!(matches!(end, ReadEnd::Poisoned));
+
+        let end = read_frames(FakeReceiver::new([bytes]), peer, 2, liveness, endpoint).await;
+        assert!(matches!(end, ReadEnd::Closed));
     }
 
     /// Leaving, every data stream is finished before the control stream carries this node's
@@ -2885,6 +3003,7 @@ mod tests {
                     &Quota::unbounded(),
                     "127.0.0.1:1234".parse().expect("valid address"),
                     1024,
+                    3,
                     tokio::sync::watch::channel(None).1,
                     leave,
                     pending(),
@@ -2933,6 +3052,7 @@ mod tests {
                 reply_tags: Vec::new(),
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Borrowed(&[]),
+                trace: Trace::default(),
             })
             .expect("blocked queue is open");
         let (failed_tx, failed_rx) = channel::make_channel();
@@ -2954,6 +3074,7 @@ mod tests {
             &Quota::unbounded(),
             "127.0.0.1:1234".parse().expect("valid address"),
             1024,
+            3,
             tokio::sync::watch::channel(None).1,
             leave_signals(NodeId::new(addr(1)), &NOT_LEAVING).1,
             pending(),
@@ -2995,6 +3116,7 @@ mod tests {
             Quota::unbounded(),
             "127.0.0.1:1234".parse().expect("valid address"),
             1024,
+            3,
             Some(snapshot_rx),
         ));
         let latest = snapshot_of(3);
@@ -3063,6 +3185,7 @@ mod tests {
                 reply_tags: Vec::new(),
                 schema_version: SchemaVersion::new(0),
                 payload: Cow::Owned(vec![0; peer_limit]),
+                trace: Trace::default(),
             })
             .expect("queue is open");
         control_tx
@@ -3097,6 +3220,7 @@ mod tests {
             Quota::unbounded(),
             "127.0.0.1:1234".parse().expect("valid address"),
             peer_limit,
+            3,
             Some(snapshot_rx),
         ));
         drop(control_tx);
@@ -4510,7 +4634,7 @@ mod tests {
         endpoint
     }
 
-    /// A version 3 dialer sends its newest body; this build reads its version 2 prefix, admits
+    /// A version 4 dialer sends its newest body; this build reads its version 3 prefix, admits
     /// the joiner and answers with the body of the version negotiated, which the dialer decodes
     /// with that version's schema.
     #[tokio::test]
@@ -4520,8 +4644,8 @@ mod tests {
         let mut dialer = Dialer::accepted_by(endpoint);
 
         dialer.send(synthetic::encode(
-            synthetic::envelope(2, 3),
-            Body::V3(HandshakeV3 {
+            synthetic::envelope(2, 4),
+            Body::V4(HandshakeV4 {
                 node: joiner,
                 intent: HandshakeIntent::Join,
                 cluster: None,
@@ -4537,20 +4661,20 @@ mod tests {
             .expect("an envelope")
             .expect("a handshake");
         assert_eq!(envelope, HandshakeEnvelope::this_build());
-        let version = synthetic::envelope(2, 3)
+        let version = synthetic::envelope(2, 4)
             .negotiate(envelope)
             .expect("a version in common");
-        assert_eq!(version, 2);
+        assert_eq!(version, 3);
         let Body::V2(body) = synthetic::decode(&reply, version) else {
-            panic!("not a version 2 body");
+            panic!("not a version 3 body");
         };
         assert_eq!(body.node, endpoint.node());
         assert_eq!(body.cluster, endpoint.committed_cluster());
         assert!(endpoint.membership().is_up(joiner));
     }
 
-    /// This build sends its newest body to a version 3 acceptor, which reads it as version 2
-    /// and answers in version 2, so the join completes and adopts the acceptor's cluster.
+    /// This build sends its newest body to a version 4 acceptor, which reads it as version 3
+    /// and answers in version 3, so the join completes and adopts the acceptor's cluster.
     #[tokio::test]
     async fn a_newer_acceptor_answers_in_the_negotiated_version() {
         let mut joining = joining(1);
@@ -4567,19 +4691,87 @@ mod tests {
         let envelope = HandshakeEnvelope::decode(&bytes)
             .expect("an envelope")
             .expect("a handshake");
-        let version = synthetic::envelope(2, 3)
+        let version = synthetic::envelope(2, 4)
             .negotiate(envelope)
             .expect("a version in common");
-        assert_eq!(version, 2);
+        assert_eq!(version, 3);
         let Body::V2(handshake) = synthetic::decode(&bytes, version) else {
-            panic!("not a version 2 body");
+            panic!("not a version 3 body");
         };
         assert_eq!(handshake.node, endpoint.node());
         assert_eq!(handshake.intent, HandshakeIntent::Join);
         assert_eq!(handshake.codec, "postcard");
 
         acceptor.send_bytes(synthetic::encode(
-            synthetic::envelope(2, 3),
+            synthetic::envelope(2, 4),
+            Body::V2(v2(
+                NodeId::new(seed),
+                HandshakeIntent::Member,
+                Some(acceptor.cluster),
+            )),
+        ));
+        acceptor.gossip(vec![Member::new(NodeId::new(seed), MemberState::Up)], false);
+
+        assert!(matches!(
+            round.await.expect("the round completes"),
+            JoinRound::Joined
+        ));
+        assert_eq!(endpoint.committed_cluster(), Some(acceptor.cluster));
+    }
+
+    /// A version 2 dialer, a node of 0.6, is answered in version 2, so a rolling upgrade from it
+    /// keeps working, and the connection never carries a trace trailer.
+    #[tokio::test]
+    async fn a_version_2_dialer_is_answered_in_version_2() {
+        let endpoint = formed(1);
+        let joiner = NodeId::new(addr(2));
+        let mut dialer = Dialer::accepted_by(endpoint);
+
+        dialer.send(synthetic::encode(
+            synthetic::envelope(2, 2),
+            Body::V2(v2(joiner, HandshakeIntent::Join, None)),
+        ));
+
+        let reply = dialer.recv().await;
+        let envelope = HandshakeEnvelope::decode(&reply)
+            .expect("an envelope")
+            .expect("a handshake");
+        let version = synthetic::envelope(2, 2)
+            .negotiate(envelope)
+            .expect("a version in common");
+        assert_eq!(version, 2);
+        let Body::V2(body) = synthetic::decode(&reply, version) else {
+            panic!("not a version 2 body");
+        };
+        assert_eq!(body.node, endpoint.node());
+        assert!(endpoint.membership().is_up(joiner));
+    }
+
+    /// This build joins through a version 2 acceptor, a node of 0.6, which answers in version 2,
+    /// so the join completes in the version both speak.
+    #[tokio::test]
+    async fn a_version_2_acceptor_answers_in_version_2() {
+        let mut joining = joining(1);
+        let endpoint = joining.endpoint;
+        let seed = addr(2);
+
+        let round =
+            task::spawn(async move { membership::join_round(endpoint, &[seed], None).await });
+        let dial = joining.dials.recv().await.expect("a dial");
+        let (connected, mut acceptor) = Acceptor::connected();
+        assert!(dial.answer.send(connected).is_ok());
+
+        let bytes = acceptor.joiner_bytes().await;
+        let envelope = HandshakeEnvelope::decode(&bytes)
+            .expect("an envelope")
+            .expect("a handshake");
+        let version = synthetic::envelope(2, 2)
+            .negotiate(envelope)
+            .expect("a version in common");
+        assert_eq!(version, 2);
+
+        acceptor.send_bytes(synthetic::encode(
+            synthetic::envelope(2, 2),
             Body::V2(v2(
                 NodeId::new(seed),
                 HandshakeIntent::Member,
@@ -4603,8 +4795,8 @@ mod tests {
         let joiner = NodeId::new(addr(2));
         let mut dialer = Dialer::accepted_by(endpoint);
         dialer.send(synthetic::encode(
-            synthetic::envelope(3, 4),
-            Body::V3(HandshakeV3 {
+            synthetic::envelope(4, 5),
+            Body::V4(HandshakeV4 {
                 node: joiner,
                 intent: HandshakeIntent::Join,
                 cluster: None,
@@ -4626,7 +4818,7 @@ mod tests {
             .expect("an envelope")
             .expect("a handshake");
         assert!(matches!(
-            synthetic::envelope(3, 4).negotiate(envelope),
+            synthetic::envelope(4, 5).negotiate(envelope),
             Err(HandshakeError::Incompatible { .. })
         ));
         dialer.close().await;
@@ -4645,7 +4837,7 @@ mod tests {
         assert!(dial.answer.send(connected).is_ok());
         acceptor.joiner_bytes().await;
         acceptor.send_bytes(
-            synthetic::envelope(3, 4)
+            synthetic::envelope(4, 5)
                 .encode()
                 .expect("envelope encodes"),
         );
@@ -4657,7 +4849,7 @@ mod tests {
         assert!(matches!(
             result,
             Err(ConnectError::Handshake(HandshakeError::Incompatible { ours, theirs }))
-                if ours == (2..=2) && theirs == (3..=4)
+                if ours == (2..=3) && theirs == (4..=5)
         ));
         assert_eq!(joining.endpoint.pinned_cluster(), None);
     }
@@ -5483,7 +5675,7 @@ mod tests {
     /// A local actor which a peer's frames are delivered to, watching one of the peer's actors.
     struct Recipient {
         self_ref: SelfRef<u64>,
-        incoming_rx: channel::Receiver<Incoming<u64>>,
+        incoming_rx: channel::Receiver<Envelope<u64>>,
         _watcher_registration: WatcherRegistration,
         received: Vec<Incoming<u64>>,
     }
@@ -5510,7 +5702,11 @@ mod tests {
         }
 
         fn poll(&mut self) -> usize {
-            self.received.extend(self.incoming_rx.try_iter());
+            self.received.extend(
+                self.incoming_rx
+                    .try_iter()
+                    .map(|envelope| envelope.incoming),
+            );
             self.received.len()
         }
 
@@ -5567,6 +5763,7 @@ mod tests {
             reply_tags: Vec::new(),
             schema_version: SchemaVersion::new(0),
             payload: Cow::Owned(endpoint.codec().encode(&value).expect("encodes")),
+            trace: Trace::default(),
         }
     }
 
@@ -7125,7 +7322,7 @@ mod tests {
             .expect("the lane opens");
         let _acceptor = accepted_lane(endpoint, &mut dials, member).await;
         let mut recipient = Recipient::watching(endpoint, member, ActorId::new());
-        let reply_to = ReplyTo::<u64>::new(|_| ());
+        let reply_to = ReplyTo::<u64>::new(|_, _| ());
         let (request, reply_tags) = endpoint::with_current(endpoint, || {
             reply::record_minted(|| endpoint.codec().encode(&reply_to))
         });
@@ -7384,6 +7581,7 @@ mod tests {
         let reader = task::spawn(read_frames(
             FakeReceiver::new([frame]),
             peer,
+            3,
             endpoint.track_liveness(peer),
             endpoint,
         ));
@@ -7402,6 +7600,7 @@ mod tests {
             .split()
             .0
             .close_and_drain()
+            .map(|envelope| envelope.incoming)
             .map(|incoming| match incoming {
                 Incoming::Message(BlocksWhenDecoded(value)) => format!("Message({value})"),
                 Incoming::Terminated(_) => "Terminated".to_string(),
@@ -7652,7 +7851,7 @@ mod tests {
                 },
             )
             .expect("the lane opens");
-        let reply_to = ReplyTo::<u64>::new(|_| ());
+        let reply_to = ReplyTo::<u64>::new(|_, _| ());
         let (request, reply_tags) = endpoint::with_current(endpoint, || {
             reply::record_minted(|| endpoint.codec().encode(&reply_to))
         });
@@ -7853,6 +8052,7 @@ mod tests {
                     reply_tags: Vec::new(),
                     schema_version: SchemaVersion::new(0),
                     payload: Cow::Borrowed(&[]),
+                    trace: Trace::default(),
                 })
                 .expect("blocked queue is open");
         }
@@ -7876,6 +8076,7 @@ mod tests {
             &Quota::unbounded(),
             "127.0.0.1:1234".parse().expect("valid address"),
             1024,
+            3,
             tokio::sync::watch::channel(None).1,
             leave_signals(NodeId::new(addr(1)), &NOT_LEAVING).1,
             pending(),
@@ -7891,6 +8092,7 @@ mod tests {
             Quota::unbounded(),
             "127.0.0.1:1234".parse().expect("valid address"),
             1024,
+            3,
             None,
         )
         .await;
@@ -8170,7 +8372,11 @@ mod tests {
                         frame_sender,
                         control_rx,
                         leaver,
-                        Admitted { liveness, inbound },
+                        Admitted {
+                            liveness,
+                            inbound,
+                            version: 3,
+                        },
                         endpoint,
                         shutdown_rx,
                     ));

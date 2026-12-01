@@ -1,5 +1,6 @@
 use crate::{
-    ActorId, Incoming,
+    ActorId,
+    mailbox::Envelope,
     sync::CachePadded,
     watch::{ActorTerminated, TerminatedHandler},
 };
@@ -86,13 +87,13 @@ where
     }
 }
 
-impl<M, Q> TerminatedHandler for CountedSender<Incoming<M>, Q>
+impl<M, Q> TerminatedHandler for CountedSender<Envelope<M>, Q>
 where
     M: Send + 'static,
-    Q: Queue<Incoming<M>> + Send + Sync + 'static,
+    Q: Queue<Envelope<M>> + Send + Sync + 'static,
 {
     fn handle_terminated(&self, actor_id: ActorId) -> Result<(), ActorTerminated> {
-        self.try_send_uncounted(Incoming::Terminated(actor_id))
+        self.try_send_uncounted(Envelope::terminated(actor_id))
             .map_err(|_| ActorTerminated)
     }
 }

@@ -144,7 +144,9 @@ where
     /// the mailbox. The stash requests made so far take effect first, as once an item is settled.
     pub fn take_unstashed(&mut self) -> Vec<Incoming<M>> {
         self.context.settle_stash_at_start();
-        iter::from_fn(|| self.context.take_unstashed()).collect()
+        iter::from_fn(|| self.context.take_unstashed())
+            .map(|envelope| envelope.incoming)
+            .collect()
     }
 }
 
@@ -216,7 +218,9 @@ where
     /// Everything enqueued in the mailbox since the last call, in the order it arrived. Does not
     /// wait for more.
     pub fn take_incoming(&mut self) -> Vec<Incoming<M>> {
-        iter::from_fn(|| self.mailbox.try_recv()).collect()
+        iter::from_fn(|| self.mailbox.try_recv())
+            .map(|envelope| envelope.incoming)
+            .collect()
     }
 }
 
@@ -236,13 +240,13 @@ where
         iter::from_fn(|| {
             loop {
                 if self.context.timer_deliverable() {
-                    if let Some(message) = self.context.take_due_timer() {
+                    if let Some((message, _)) = self.context.take_due_timer() {
                         return Some(Incoming::Message(message));
                     }
                 } else {
-                    let incoming = self.mailbox.try_recv()?;
+                    let envelope = self.mailbox.try_recv()?;
                     self.context.count_received();
-                    return Some(incoming);
+                    return Some(envelope.incoming);
                 }
             }
         })

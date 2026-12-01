@@ -9,6 +9,7 @@ use crate::{
         schema::{self, Schema},
     },
     sync::{lock, read, write},
+    traces::Trace,
     watch::{ActorTerminated, Closed, TerminatedHandler, Watcher, WatcherRegistry},
 };
 use std::{
@@ -136,12 +137,13 @@ impl Registry {
         schema_version: SchemaVersion,
         payload: &[u8],
         codec: Codec,
+        trace: Trace,
     ) -> Result<(), DeliverError> {
         let route = read(&self.routes).get(&target).cloned();
 
         route
             .ok_or(DeliverError::UnknownTarget)?
-            .deliver(schema_version, payload, codec)?;
+            .deliver(schema_version, payload, codec, trace)?;
 
         Ok(())
     }
@@ -305,6 +307,7 @@ where
         schema_version: SchemaVersion,
         payload: &[u8],
         codec: Codec,
+        trace: Trace,
     ) -> Result<(), CodecError>;
 
     fn watcher_registry(&self) -> WatcherRegistry;
@@ -325,13 +328,14 @@ where
         schema_version: SchemaVersion,
         payload: &[u8],
         codec: Codec,
+        trace: Trace,
     ) -> Result<(), CodecError> {
         let message = schema::catch_panic_and_log::<M, _, _>(
             "message decode panicked",
             CodecError::make_decoding,
             || M::decode(codec, schema_version, payload),
         )?;
-        self.actor_ref.tell(message);
+        self.actor_ref.tell_with_trace(message, trace);
         Ok(())
     }
 
@@ -376,6 +380,7 @@ mod tests {
             schema::{Schema, UnsupportedSchemaVersion},
         },
         sync::lock,
+        traces::Trace,
     };
     use serde::{Deserialize, Serialize};
     use std::{
@@ -688,7 +693,7 @@ mod tests {
         let error = endpoint::with_current(endpoint, || {
             endpoint
                 .registry()
-                .deliver(target, Carrier::VERSION, &payload, codec)
+                .deliver(target, Carrier::VERSION, &payload, codec, Trace::default())
         })
         .expect_err("a reference to a terminated actor does not decode");
         assert!(matches!(error, DeliverError::Codec(CodecError::Decode(_))));
@@ -764,6 +769,7 @@ mod tests {
                 SchemaVersion::new(0),
                 &codec.encode(&7_u32).expect("encodes"),
                 codec,
+                Trace::default(),
             )
             .expect("version 0 is upcast");
         registry
@@ -772,10 +778,11 @@ mod tests {
                 SchemaVersion::new(1),
                 &codec.encode(&Upcast(8)).expect("encodes"),
                 codec,
+                Trace::default(),
             )
             .expect("version 1 is current");
         let error = registry
-            .deliver(id, SchemaVersion::new(2), &[], codec)
+            .deliver(id, SchemaVersion::new(2), &[], codec, Trace::default())
             .expect_err("version 2 is not decodable");
 
         let DeliverError::Codec(CodecError::Decode(source)) = &error else {
@@ -791,6 +798,7 @@ mod tests {
             .split()
             .0
             .close_and_drain()
+            .map(|envelope| envelope.incoming)
             .filter_map(|incoming| match incoming {
                 Incoming::Message(message) => Some(message),
                 Incoming::Terminated(_) => None,

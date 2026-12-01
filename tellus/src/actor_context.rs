@@ -3,9 +3,10 @@ use crate::cluster;
 use crate::{
     Actor, ActorConfig, ActorId, ActorRef, Control, Incoming, MailboxCapacity, SupervisionStrategy,
     actor_ref::{SelfRef, Sink},
-    mailbox::Mailbox,
+    mailbox::{Envelope, Mailbox},
     stash::{self, StashMode, Stashed, Unstashed},
     timers::{self, Delivery, TIMER_FAILED_TO_DROP, Timed, TimerMode, Untimed},
+    traces::Trace,
     watch::{Closed, WatcherRegistry},
 };
 use derive_more::Debug;
@@ -57,7 +58,7 @@ where
     stash: S::Table<M>,
 
     #[debug(skip)]
-    timers: T::Table<M>,
+    timers: T::Table<(M, Trace)>,
 }
 
 impl<M, T, S> ActorContext<M, T, S>
@@ -118,6 +119,7 @@ where
         M: Send + 'static,
     {
         let actor_ref = self.self_ref().clone();
+        let trace = Trace::current();
 
         task::spawn(async move {
             let actor_id = actor_ref.actor_id();
@@ -125,7 +127,7 @@ where
             if let Some(message) =
                 catch_panic_and_log_async(actor_id, "piped future failed", piped).await
             {
-                actor_ref.tell_forced(message);
+                actor_ref.tell_forced(message, trace);
             }
         });
     }
@@ -210,6 +212,10 @@ where
         self.watched.get_mut().remove(&other_id).is_some()
     }
 
+    pub(crate) fn note_trace(&mut self, trace: Trace) {
+        S::note_trace(stash::Token(()), &mut self.stash, trace);
+    }
+
     pub(crate) fn settle_stash(&mut self) {
         S::settle(stash::Token(()), &mut self.stash);
     }
@@ -283,7 +289,9 @@ where
     /// # Errors
     /// Fails if the stash is full, returning the incoming.
     pub fn stash(&self, incoming: Incoming<M>) -> Result<(), Incoming<M>> {
-        self.stash.borrow_mut().request_stash(incoming)
+        let mut stash = self.stash.borrow_mut();
+        let trace = stash.trace();
+        stash.request_stash(incoming, trace)
     }
 
     /// Hand every stashed item back to the run loop, which receives them one [Actor::receive] per
@@ -305,7 +313,7 @@ where
         self.stash.get_mut().has_unstashed()
     }
 
-    pub(crate) fn take_unstashed(&mut self) -> Option<Incoming<M>> {
+    pub(crate) fn take_unstashed(&mut self) -> Option<Envelope<M>> {
         self.stash.get_mut().pop_unstashed()
     }
 
@@ -340,10 +348,10 @@ where
     /// Panics if the Tokio runtime has no time driver; the actor then fails under its supervision
     /// as for any other panic in its own code. `#[tokio::main]` enables the driver.
     pub fn start_timer(&self, key: &'static str, message: M, delay: Duration) {
-        let replaced = self
-            .timers
-            .borrow_mut()
-            .start(key, message, delay, Instant::now());
+        let replaced =
+            self.timers
+                .borrow_mut()
+                .start(key, (message, Trace::current()), delay, Instant::now());
         drop_containing_panic(self.self_ref().actor_id(), TIMER_FAILED_TO_DROP, replaced);
     }
 
@@ -374,9 +382,9 @@ where
             .fire_due_timers(Instant::now, || self_ref.actor_ref().queued());
     }
 
-    pub(crate) fn take_due_timer(&mut self) -> Option<M> {
+    pub(crate) fn take_due_timer(&mut self) -> Option<(M, Trace)> {
         match self.timers.get_mut().take_deliverable()? {
-            Delivery::Message(message) => Some(message),
+            Delivery::Message(timed) => Some(timed),
 
             Delivery::Stale(id) => {
                 debug!(
@@ -478,7 +486,7 @@ macro_rules! next_incoming {
                 $stopped_by_parent
             );
 
-            let incoming = tokio::select! {
+            let envelope = tokio::select! {
                 biased;
 
                 _ = &mut $stopped_by_parent => {
@@ -489,12 +497,12 @@ macro_rules! next_incoming {
                     break 'next_incoming None;
                 }
 
-                incoming = $mailbox.recv() => {
-                    incoming.expect("self_ref keeps a mailbox handle alive")
+                envelope = $mailbox.recv() => {
+                    envelope.expect("self_ref keeps a mailbox handle alive")
                 }
             };
 
-            if let crate::Incoming::Terminated(other) = &incoming
+            if let crate::Incoming::Terminated(other) = &envelope.incoming
                 && !$context.take_watched_for(*other)
             {
                 tracing::debug!(
@@ -505,7 +513,7 @@ macro_rules! next_incoming {
                 continue 'next_incoming;
             }
 
-            break 'next_incoming Some(incoming);
+            break 'next_incoming Some(envelope);
         }
     };
 }
@@ -527,7 +535,7 @@ macro_rules! next_incoming_timed {
             let armed = $context.timer_armed();
             let deliverable = $context.timer_deliverable();
 
-            let incoming = tokio::select! {
+            let envelope = tokio::select! {
                 biased;
 
                 _ = &mut $stopped_by_parent => {
@@ -552,22 +560,22 @@ macro_rules! next_incoming_timed {
                 // Before the mailbox, else a timer would land behind items queued after it.
                 _ = std::future::ready(()), if deliverable => {
                     match $context.take_due_timer() {
-                        Some(message) => {
+                        Some((message, trace)) => {
                             $context.note_timer_item();
-                            break 'next_incoming Some(crate::Incoming::Message(message));
+                            break 'next_incoming Some(crate::mailbox::Envelope::message(message, trace));
                         }
 
                         None => continue 'next_incoming,
                     }
                 }
 
-                incoming = $mailbox.recv() => {
+                envelope = $mailbox.recv() => {
                     $context.count_received();
-                    incoming.expect("self_ref keeps a mailbox handle alive")
+                    envelope.expect("self_ref keeps a mailbox handle alive")
                 }
             };
 
-            if let crate::Incoming::Terminated(other) = &incoming
+            if let crate::Incoming::Terminated(other) = &envelope.incoming
                 && !$context.take_watched_for(*other)
             {
                 tracing::debug!(
@@ -578,7 +586,7 @@ macro_rules! next_incoming_timed {
                 continue 'next_incoming;
             }
 
-            break 'next_incoming Some(incoming);
+            break 'next_incoming Some(envelope);
         }
     };
 }
@@ -628,12 +636,21 @@ macro_rules! run_actor {
                     up_since = Some(Instant::now());
 
                     loop {
-                        let incoming =
+                        let envelope =
                             $next_incoming!($stash, actor_id, mailbox, context, stopped_by_parent);
-                        let Some(incoming) = incoming else {
+                        let Some(Envelope { incoming, trace }) = envelope else {
                             drop_containing_panic(actor_id, STATE_FAILED_TO_DROP, state);
                             break 'run;
                         };
+                        #[cfg(feature = "traces")]
+                        let _span = crate::traces::receive_span(
+                            actor_id,
+                            &$actor,
+                            &trace,
+                            $config.trace_relation,
+                        )
+                        .entered();
+                        context.note_trace(trace);
 
                         match receive_incoming(actor_id, &$actor, &context, incoming, state) {
                             Some(Control::Continue(next_state)) => {
@@ -1123,7 +1140,8 @@ mod tests {
     fn an_unstashed_context_has_no_stash_state() {
         assert_eq!(
             size_of::<ActorContext<u32, Untimed, Stashed>>(),
-            size_of::<ActorContext<u32>>() + size_of::<RefCell<Stash<u32>>>()
+            (size_of::<ActorContext<u32>>() + size_of::<RefCell<Stash<u32>>>())
+                .next_multiple_of(align_of::<ActorContext<u32, Untimed, Stashed>>())
         );
     }
 
@@ -1146,7 +1164,10 @@ mod tests {
         let (mut incoming_rx, _watcher_registration) = mailbox.split();
         let terminated_id = terminated.actor_ref().actor_id();
         assert!(
-            matches!(incoming_rx.try_recv(), Some(Incoming::Terminated(id)) if id == terminated_id),
+            matches!(
+                incoming_rx.try_recv().map(|envelope| envelope.incoming),
+                Some(Incoming::Terminated(id)) if id == terminated_id
+            ),
             "the first signal is not the terminated actor's"
         );
         assert!(

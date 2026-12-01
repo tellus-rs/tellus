@@ -125,9 +125,10 @@ termination below). A root whose system is stopped before the root ran skips `in
 | ---------------------- | ----------- | ----------------------------------------------------------------------------- |
 | `mailbox_capacity`     | `Unbounded` | Mailbox capacity; excess messages become dead letters, with exceptions below   |
 | `supervision_strategy` | `Stop`      | What happens when the actor fails: `Stop` or `Restart` with a `RestartPolicy`  |
+| `trace_relation`       | `Parent`    | With `traces`, how the span for a message relates to the sender's span         |
 
-`ActorConfig::default()` holds both defaults, and `with_mailbox_capacity` and
-`with_supervision_strategy` each replace one field. `RestartPolicy::new(max_restarts)` paces the
+`ActorConfig::default()` holds the defaults, and `with_mailbox_capacity`,
+`with_supervision_strategy` and `with_trace_relation` each replace one field. `RestartPolicy::new(max_restarts)` paces the
 restarts by `Backoff::default()`, which starts at 250 ms (`Backoff::DEFAULT_MIN`) and is capped at
 4 s (`Backoff::DEFAULT_MAX`). It resets the restart count after 30 s without failure
 (`RestartPolicy::DEFAULT_RESET_AFTER`). `with_backoff` and `with_reset_after` replace either.
@@ -473,6 +474,14 @@ cooperative budget (`consume_budget`). The mailbox's receive is not part of that
 this a mailbox which never runs empty would keep the actor's task ready forever. Once the budget is
 used up, the actor yields its worker. Other tasks, timers and its own stop signal then get to run,
 also on a current-thread runtime.
+
+## Tracing
+
+With the `traces` feature, the run loop handles each message inside a `receive` span, and each item
+in the mailbox carries the trace of the span which sent it, timers, piped futures, a host's buffer
+and the stash included. A terminated signal carries no trace. Without the feature the trace is a
+zero-sized value and the run loop enters no span. The spans, the relation to the sender and the
+setup are in [observability.md](observability.md#tracing).
 
 ## Stopping and termination
 

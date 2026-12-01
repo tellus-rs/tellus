@@ -22,6 +22,10 @@ pub struct ActorConfig {
     /// The strategy deciding what happens if the actor has failed. Defaults to
     /// [SupervisionStrategy::Stop].
     pub supervision_strategy: SupervisionStrategy,
+
+    /// How the span for a message relates to the span which sent it. Effective only with the
+    /// `traces` feature. Defaults to [TraceRelation::Parent].
+    pub trace_relation: TraceRelation,
 }
 
 impl ActorConfig {
@@ -38,6 +42,15 @@ impl ActorConfig {
     pub fn with_supervision_strategy(self, supervision_strategy: SupervisionStrategy) -> Self {
         Self {
             supervision_strategy,
+            ..self
+        }
+    }
+
+    /// This config, relating the span for each message to the span which sent it by the given
+    /// [TraceRelation].
+    pub fn with_trace_relation(self, trace_relation: TraceRelation) -> Self {
+        Self {
+            trace_relation,
             ..self
         }
     }
@@ -158,6 +171,23 @@ impl RestartPolicy {
     }
 }
 
+/// How the span for a message relates to the span which sent it, with the `traces` feature.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize),
+    serde(rename_all = "snake_case")
+)]
+pub enum TraceRelation {
+    /// The span for a message is a child of the span which sent it, so it continues the sender's
+    /// trace.
+    #[default]
+    Parent,
+
+    /// The span for a message starts a new trace and links to the span which sent it.
+    Link,
+}
+
 #[cfg(feature = "serde")]
 fn default_reset_after() -> Duration {
     RestartPolicy::DEFAULT_RESET_AFTER
@@ -165,7 +195,9 @@ fn default_reset_after() -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use crate::{ActorConfig, Backoff, MailboxCapacity, RestartPolicy, SupervisionStrategy};
+    use crate::{
+        ActorConfig, Backoff, MailboxCapacity, RestartPolicy, SupervisionStrategy, TraceRelation,
+    };
     use std::{
         num::{NonZeroU32, NonZeroUsize},
         time::Duration,
@@ -196,8 +228,10 @@ mod tests {
         for config in [
             ActorConfig::default()
                 .with_mailbox_capacity(mailbox_capacity)
-                .with_supervision_strategy(supervision_strategy),
+                .with_supervision_strategy(supervision_strategy)
+                .with_trace_relation(TraceRelation::Link),
             ActorConfig::default()
+                .with_trace_relation(TraceRelation::Link)
                 .with_supervision_strategy(supervision_strategy)
                 .with_mailbox_capacity(mailbox_capacity),
         ] {
@@ -209,6 +243,7 @@ mod tests {
                 config.supervision_strategy,
                 SupervisionStrategy::Restart(policy) if policy.max_restarts == NonZeroU32::MIN
             ));
+            assert_eq!(config.trace_relation, TraceRelation::Link);
         }
     }
 
@@ -241,7 +276,8 @@ mod tests {
         let config = serde_json::from_str::<ActorConfig>(
             r#"{
                 "mailbox_capacity": { "bounded": 42 },
-                "supervision_strategy": { "restart": { "max_restarts": 3, "reset_after": "1m" } }
+                "supervision_strategy": { "restart": { "max_restarts": 3, "reset_after": "1m" } },
+                "trace_relation": "link"
             }"#,
         )
         .expect("the documented config form deserializes");
@@ -258,6 +294,7 @@ mod tests {
         assert_eq!(policy.reset_after, Duration::from_secs(60));
         assert_eq!(policy.backoff.min(), Backoff::DEFAULT_MIN);
         assert_eq!(policy.backoff.max(), Backoff::DEFAULT_MAX);
+        assert_eq!(config.trace_relation, TraceRelation::Link);
     }
 
     /// A restart policy without `reset_after` deserializes with the default [RestartPolicy::new]

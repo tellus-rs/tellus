@@ -2,6 +2,7 @@ use crate::{
     ActorId, Incoming, MailboxCapacity,
     channel::{self, Receiver, Sender},
     quota::{CountedSendError, CountedSender, Full, Quota},
+    traces::Trace,
     watch::{ActorTerminated, TerminatedHandler, WatcherRegistration, WatcherRegistry},
 };
 use std::sync::Arc;
@@ -9,21 +10,25 @@ use thiserror::Error;
 
 /// Sending mailbox half.
 pub(crate) struct MailboxHandle<M> {
-    incoming_tx: CountedSender<Incoming<M>, Sender<Incoming<M>>>,
+    incoming_tx: CountedSender<Envelope<M>, Sender<Envelope<M>>>,
     watcher_registry: WatcherRegistry,
 }
 
 impl<M> MailboxHandle<M> {
-    pub(crate) fn try_send_message(&self, message: M) -> Result<(), SendError> {
+    pub(crate) fn try_send_message(&self, message: M, trace: Trace) -> Result<(), SendError> {
         self.incoming_tx
-            .try_send_counted(Incoming::Message(message))?;
+            .try_send_counted(Envelope::message(message, trace))?;
 
         Ok(())
     }
 
-    pub(crate) fn try_send_forced_message(&self, message: M) -> Result<(), SendError> {
+    pub(crate) fn try_send_forced_message(
+        &self,
+        message: M,
+        trace: Trace,
+    ) -> Result<(), SendError> {
         self.incoming_tx
-            .try_send_forced(Incoming::Message(message))
+            .try_send_forced(Envelope::message(message, trace))
             .map_err(|_| ActorTerminated)?;
 
         Ok(())
@@ -57,7 +62,7 @@ impl<M> Clone for MailboxHandle<M> {
 
 /// Receiving mailbox half.
 pub(crate) struct Mailbox<M> {
-    incoming_rx: Receiver<Incoming<M>>,
+    incoming_rx: Receiver<Envelope<M>>,
     watcher_registration: WatcherRegistration,
     quota: Quota,
 }
@@ -65,25 +70,47 @@ pub(crate) struct Mailbox<M> {
 impl<M> Mailbox<M> {
     /// `&mut self` to enforce one consumer per mailbox.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
-    pub(crate) async fn recv(&mut self) -> Option<Incoming<M>> {
-        let incoming = self.incoming_rx.recv().await?;
-        if matches!(incoming, Incoming::Message(_)) {
+    pub(crate) async fn recv(&mut self) -> Option<Envelope<M>> {
+        let envelope = self.incoming_rx.recv().await?;
+        if matches!(envelope.incoming, Incoming::Message(_)) {
             self.quota.unreserve();
         }
-        Some(incoming)
+        Some(envelope)
     }
 
     #[cfg(feature = "test-util")]
-    pub(crate) fn try_recv(&mut self) -> Option<Incoming<M>> {
-        let incoming = self.incoming_rx.try_recv()?;
-        if matches!(incoming, Incoming::Message(_)) {
+    pub(crate) fn try_recv(&mut self) -> Option<Envelope<M>> {
+        let envelope = self.incoming_rx.try_recv()?;
+        if matches!(envelope.incoming, Incoming::Message(_)) {
             self.quota.unreserve();
         }
-        Some(incoming)
+        Some(envelope)
     }
 
-    pub(crate) fn split(self) -> (Receiver<Incoming<M>>, WatcherRegistration) {
+    pub(crate) fn split(self) -> (Receiver<Envelope<M>>, WatcherRegistration) {
         (self.incoming_rx, self.watcher_registration)
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct Envelope<M> {
+    pub(crate) incoming: Incoming<M>,
+    pub(crate) trace: Trace,
+}
+
+impl<M> Envelope<M> {
+    pub(crate) fn message(message: M, trace: Trace) -> Self {
+        Self {
+            incoming: Incoming::Message(message),
+            trace,
+        }
+    }
+
+    pub(crate) fn terminated(actor_id: ActorId) -> Self {
+        Self {
+            incoming: Incoming::Terminated(actor_id),
+            trace: Trace::default(),
+        }
     }
 }
 
@@ -135,6 +162,7 @@ mod tests {
     use crate::{
         ActorId, Incoming, MailboxCapacity,
         mailbox::{SendError, make_mailbox},
+        traces::Trace,
         watch::Watcher,
     };
     use std::{num::NonZeroUsize, time::Duration};
@@ -145,9 +173,13 @@ mod tests {
         let (mailbox_handle, _mailbox) =
             make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
 
-        assert!(mailbox_handle.try_send_message(()).is_ok());
+        assert!(
+            mailbox_handle
+                .try_send_message((), Trace::default())
+                .is_ok()
+        );
         assert!(matches!(
-            mailbox_handle.try_send_message(()),
+            mailbox_handle.try_send_message((), Trace::default()),
             Err(SendError::MailboxFull(_))
         ));
     }
@@ -159,11 +191,15 @@ mod tests {
         let (mailbox_handle, mailbox) =
             make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
 
-        assert!(mailbox_handle.try_send_message(()).is_ok());
+        assert!(
+            mailbox_handle
+                .try_send_message((), Trace::default())
+                .is_ok()
+        );
         drop(mailbox);
 
         assert!(matches!(
-            mailbox_handle.try_send_message(()),
+            mailbox_handle.try_send_message((), Trace::default()),
             Err(SendError::ActorTerminated(_))
         ));
     }
@@ -174,13 +210,17 @@ mod tests {
     fn splitting_disconnects_senders_but_keeps_registration_open() {
         let (mailbox_handle, mailbox) =
             make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
-        assert!(mailbox_handle.try_send_message(()).is_ok());
+        assert!(
+            mailbox_handle
+                .try_send_message((), Trace::default())
+                .is_ok()
+        );
 
         let (incoming_rx, watcher_registration) = mailbox.split();
         drop(incoming_rx);
 
         assert!(matches!(
-            mailbox_handle.try_send_message(()),
+            mailbox_handle.try_send_message((), Trace::default()),
             Err(SendError::ActorTerminated(_))
         ));
 
@@ -194,9 +234,17 @@ mod tests {
         let (mailbox_handle, mut mailbox) =
             make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
 
-        assert!(mailbox_handle.try_send_message(()).is_ok());
+        assert!(
+            mailbox_handle
+                .try_send_message((), Trace::default())
+                .is_ok()
+        );
         assert!(mailbox.recv().await.is_some());
-        assert!(mailbox_handle.try_send_message(()).is_ok());
+        assert!(
+            mailbox_handle
+                .try_send_message((), Trace::default())
+                .is_ok()
+        );
     }
 
     #[test]
@@ -204,7 +252,11 @@ mod tests {
         let (mailbox_handle, _mailbox) =
             make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
 
-        assert!(mailbox_handle.try_send_message(()).is_ok());
+        assert!(
+            mailbox_handle
+                .try_send_message((), Trace::default())
+                .is_ok()
+        );
 
         let watcher = Watcher::new(ActorId::new(), mailbox_handle.terminated_handler());
         assert!(mailbox_handle.watcher_registry().add(watcher).is_ok());
@@ -215,12 +267,18 @@ mod tests {
         let (mailbox_handle, mut mailbox) =
             make_mailbox::<u32>(ActorId::new(), MailboxCapacity::Unbounded);
 
-        assert!(mailbox_handle.try_send_message(1).is_ok());
-        assert!(mailbox_handle.try_send_message(2).is_ok());
+        assert!(mailbox_handle.try_send_message(1, Trace::default()).is_ok());
+        assert!(mailbox_handle.try_send_message(2, Trace::default()).is_ok());
         drop(mailbox_handle);
 
-        assert!(matches!(mailbox.recv().await, Some(Incoming::Message(1))));
-        assert!(matches!(mailbox.recv().await, Some(Incoming::Message(2))));
+        assert!(matches!(
+            mailbox.recv().await.map(|envelope| envelope.incoming),
+            Some(Incoming::Message(1))
+        ));
+        assert!(matches!(
+            mailbox.recv().await.map(|envelope| envelope.incoming),
+            Some(Incoming::Message(2))
+        ));
         assert!(mailbox.recv().await.is_none());
     }
 
@@ -247,9 +305,13 @@ mod tests {
             make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
         let clone = mailbox_handle.clone();
 
-        assert!(mailbox_handle.try_send_message(()).is_ok());
+        assert!(
+            mailbox_handle
+                .try_send_message((), Trace::default())
+                .is_ok()
+        );
         assert!(matches!(
-            clone.try_send_message(()),
+            clone.try_send_message((), Trace::default()),
             Err(SendError::MailboxFull(_))
         ));
     }
@@ -281,7 +343,7 @@ mod tests {
 
         for _ in 0..2 * capacity.get() {
             assert!(matches!(
-                mailbox_handle.try_send_message(()),
+                mailbox_handle.try_send_message((), Trace::default()),
                 Err(SendError::ActorTerminated(_))
             ));
         }
@@ -293,18 +355,29 @@ mod tests {
             make_mailbox::<()>(ActorId::new(), MailboxCapacity::Bounded(NonZeroUsize::MIN));
         let terminated_handler = mailbox_handle.terminated_handler();
 
-        assert!(mailbox_handle.try_send_message(()).is_ok());
+        assert!(
+            mailbox_handle
+                .try_send_message((), Trace::default())
+                .is_ok()
+        );
         assert!(terminated_handler.handle_terminated(ActorId::new()).is_ok());
 
-        assert!(matches!(mailbox.recv().await, Some(Incoming::Message(_))));
         assert!(matches!(
-            mailbox.recv().await,
+            mailbox.recv().await.map(|envelope| envelope.incoming),
+            Some(Incoming::Message(_))
+        ));
+        assert!(matches!(
+            mailbox.recv().await.map(|envelope| envelope.incoming),
             Some(Incoming::Terminated(_))
         ));
 
-        assert!(mailbox_handle.try_send_message(()).is_ok());
+        assert!(
+            mailbox_handle
+                .try_send_message((), Trace::default())
+                .is_ok()
+        );
         assert!(matches!(
-            mailbox_handle.try_send_message(()),
+            mailbox_handle.try_send_message((), Trace::default()),
             Err(SendError::MailboxFull(_))
         ));
     }
@@ -320,7 +393,7 @@ mod tests {
         let actor_id = ActorId::new();
         assert!(watcher.handle_terminated(actor_id).is_ok());
         assert!(matches!(
-            mailbox.recv().await,
+            mailbox.recv().await.map(|envelope| envelope.incoming),
             Some(Incoming::Terminated(other)) if other == actor_id
         ));
 
@@ -336,8 +409,16 @@ mod tests {
             make_mailbox::<()>(ActorId::new(), MailboxCapacity::Unbounded);
         assert_eq!(mailbox_handle.queued(), 0);
 
-        assert!(mailbox_handle.try_send_message(()).is_ok());
-        assert!(mailbox_handle.try_send_forced_message(()).is_ok());
+        assert!(
+            mailbox_handle
+                .try_send_message((), Trace::default())
+                .is_ok()
+        );
+        assert!(
+            mailbox_handle
+                .try_send_forced_message((), Trace::default())
+                .is_ok()
+        );
         assert!(
             mailbox_handle
                 .terminated_handler()

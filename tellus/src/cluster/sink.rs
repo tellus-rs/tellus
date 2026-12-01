@@ -9,6 +9,7 @@ use crate::{
         reply::{self, ReplyTag},
         schema::{Peer, Schema},
     },
+    traces::Trace,
 };
 use derive_more::Debug;
 use std::borrow::Cow;
@@ -43,6 +44,7 @@ impl<M> RemoteSink<M> {
         &self,
         target: ActorId,
         message: M,
+        trace: Trace,
     ) -> Result<Vec<ReplyTag>, RemoteSendError> {
         let endpoint = endpoint::get().ok_or(RemoteSendError::EndpointNotStarted)?;
         let peer = endpoint.peer(self.node);
@@ -57,6 +59,7 @@ impl<M> RemoteSink<M> {
                 reply_tags: reply_tags.to_vec(),
                 schema_version,
                 payload: Cow::Owned(payload),
+                trace,
             },
         )
     }
@@ -192,6 +195,7 @@ mod tests {
             schema::Schema,
             sink::{RemoteSendError, RemoteSink, admit_frame},
         },
+        traces::Trace,
     };
     use serde::{Deserialize, Serialize, Serializer, ser};
     use std::{
@@ -248,6 +252,43 @@ mod tests {
         ));
     }
 
+    /// A request toward another node carries the trace of the span its ask is polled in, and no
+    /// trace outside a span.
+    #[cfg(feature = "traces")]
+    #[tokio::test]
+    async fn a_remote_ask_carries_the_trace_of_its_span() {
+        use opentelemetry::trace::TracerProvider;
+        use opentelemetry_sdk::trace::SdkTracerProvider;
+        use tracing::info_span;
+        use tracing_subscriber::{Registry, layer::SubscriberExt};
+
+        let (endpoint, mut dial_requests, _join_requests) = EndpointInner::for_tests(
+            EndpointConfig::new("127.0.0.1:1".parse().expect("valid address")),
+        );
+        let responder =
+            remote_ref::<Request>(NodeId::new("127.0.0.1:2".parse().expect("valid address")));
+        let provider = SdkTracerProvider::builder().build();
+        let layer = tracing_opentelemetry::layer().with_tracer(provider.tracer("tellus-tests"));
+        let _subscriber = tracing::subscriber::set_default(Registry::default().with(layer));
+        let client = info_span!("client");
+        let trailer = client.in_scope(Trace::current).trailer();
+        assert!(trailer.is_some(), "the client span has a trace");
+
+        assert!(client.in_scope(|| asked(endpoint, &responder)).is_pending());
+        assert!(asked(endpoint, &responder).is_pending());
+
+        let mut lane = dial_requests.try_recv().expect("a dial request");
+        let trailers = lane
+            .control_rx
+            .try_iter()
+            .filter_map(|frame| match frame {
+                Frame::Message { trace, .. } => Some(trace.trailer()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(trailers, [trailer, None]);
+    }
+
     /// Admission measures the whole frame, envelope included, not just the payload.
     #[test]
     fn admission_uses_the_exact_encoded_frame_size() {
@@ -256,6 +297,7 @@ mod tests {
             reply_tags: Vec::new(),
             schema_version: SchemaVersion::new(0),
             payload: Cow::Owned(vec![0; 31]),
+            trace: Trace::default(),
         };
         let len = frame().encoded_len().expect("frame size");
 

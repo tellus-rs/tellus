@@ -12,18 +12,22 @@ export RUST_VERSION := rust_version
 bench_regression_threshold := "0.15"
 
 # The feature powerset for `tellus`, minus what cargo-hack cannot know: `hotpath` is orthogonal
-# instrumentation. Do not exclude a feature against one which implies it, neither
+# instrumentation, and so is `traces`, checked by explicit runs alone and with `persistence` and
+# `cluster`, whose code it also changes, instead of doubling the powerset. Do not exclude a feature against one which implies it, neither
 # `persistence`/`persistence-tests` nor `cluster`/`cluster-dev`: cargo-hack resolves a group, so
 # that also drops `persistence-tests,persistence-in-memory`, the one combination which compiles
 # tests/persistence_tests.rs. Implications need no group anyway, since cargo-hack drops a
 # combination whose features resolve to the same set. `__internal` implies nothing and gates only
 # items which also need `cluster`, so one explicit run covers it.
-powerset := "--feature-powerset --exclude-features __internal,hotpath,hotpath-alloc,hotpath-callgrind,hotpath-cloud"
+powerset := "--feature-powerset --exclude-features __internal,hotpath,hotpath-alloc,hotpath-callgrind,hotpath-cloud,traces"
 
 check:
     cargo hack check -p tellus                      --all-targets {{ powerset }}
     cargo check      -p tellus                      --all-targets --features hotpath
     cargo check      -p tellus                      --all-targets --features cluster,__internal
+    cargo check      -p tellus                      --all-targets --features traces
+    cargo check      -p tellus                      --all-targets --features traces,persistence
+    cargo check      -p tellus                      --all-targets --features traces,cluster
     cargo check      -p tellus                      --all-targets --all-features
     cargo hack check -p tellus-bootstrap-dns        --all-targets --feature-powerset
     cargo hack check -p tellus-bootstrap-k8s        --all-targets --feature-powerset
@@ -47,6 +51,9 @@ lint:
     cargo hack clippy -p tellus                      --all-targets --no-deps {{ powerset }}                -- -D warnings
     cargo clippy      -p tellus                      --all-targets --no-deps --features hotpath            -- -D warnings
     cargo clippy      -p tellus                      --all-targets --no-deps --features cluster,__internal -- -D warnings
+    cargo clippy      -p tellus                      --all-targets --no-deps --features traces             -- -D warnings
+    cargo clippy      -p tellus                      --all-targets --no-deps --features traces,persistence -- -D warnings
+    cargo clippy      -p tellus                      --all-targets --no-deps --features traces,cluster     -- -D warnings
     cargo clippy      -p tellus                      --all-targets --no-deps --all-features                -- -D warnings
     cargo hack clippy -p tellus-bootstrap-dns        --all-targets --no-deps --feature-powerset            -- -D warnings
     cargo hack clippy -p tellus-bootstrap-k8s        --all-targets --no-deps --feature-powerset            -- -D warnings
@@ -60,7 +67,10 @@ lint-fix:
 
 test: _nightly
     cargo test                     -p tellus
-    cargo test                     -p tellus                      --features persistence-tests,persistence-in-memory,cluster-dev,serde,test-util,__internal
+    cargo test                     -p tellus                      --features traces
+    cargo test                     -p tellus                      --lib --features cluster trailer
+    cargo test                     -p tellus                      --features persistence-tests,persistence-in-memory,test-util
+    cargo test                     -p tellus                      --features persistence-tests,persistence-in-memory,cluster-dev,serde,test-util,__internal,traces
     cargo +{{ nightly }} hack test -p tellus                      --doc {{ powerset }}
     cargo test                     -p tellus-bootstrap-dns        --all-features
     cargo test                     -p tellus-bootstrap-k8s        --all-features

@@ -2657,6 +2657,7 @@ mod tests {
             sink::{self, RemoteSendError},
             state::{BrokenLink, Change, ForeignCluster},
         },
+        traces::Trace,
     };
     use semver::Version;
     use std::{
@@ -3360,6 +3361,7 @@ mod tests {
                 reply_tags: Vec::new(),
                 schema_version,
                 payload: Cow::Owned(payload),
+                trace: Trace::default(),
             },
         );
         assert!(matches!(

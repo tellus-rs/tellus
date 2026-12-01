@@ -1,0 +1,158 @@
+# Observability
+
+This document explains what tellus tells about a running system: traces which follow a request
+from actor to actor and from node to node, the events it logs, the cluster state a node observes and
+the profiling instrumentation of its hot paths. tellus emits all of it through
+[`tracing`](https://crates.io/crates/tracing) and installs no subscriber of its own, so what is
+recorded, filtered and exported is the application's choice. Everything builds on the mechanics of
+[actors.md](actors.md), [persistence.md](persistence.md) and [cluster.md](cluster.md).
+
+## Tracing
+
+With the `traces` feature, tellus handles each message inside a span and carries the trace of the
+span which sent it, so the work one request causes across actors, and with `cluster` across nodes,
+forms one trace. The trace is an OpenTelemetry span context, read from the current span through
+[`tracing-opentelemetry`](https://crates.io/crates/tracing-opentelemetry), and the feature is off
+by default.
+
+### Setup
+
+The trace travels only when the application installs the OpenTelemetry layer, here with an exporter
+printing every finished span to stdout, as in
+[`how_to_trace_messages`](../tellus/examples/how_to/trace_messages.rs):
+
+```rust
+let provider = SdkTracerProvider::builder()
+    .with_simple_exporter(opentelemetry_stdout::SpanExporter::default())
+    .build();
+tracing_subscriber::registry()
+    .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("how-to")))
+    .init();
+```
+
+tellus reads the span context through `tracing-opentelemetry` 0.34 and `opentelemetry` 0.33, so
+the application's layer has to come from the same versions. A layer of another version carries no
+trace, and tellus logs nothing about it.
+
+Without the layer the spans exist, and events logged while handling a message belong to them, but
+they carry nothing from one actor to the next. The spans are at info level with the target
+`tellus::traces`, so a filter can turn them off or keep them apart from tellus's other output, for
+example `info,tellus::traces=off`. A filter
+which drops them drops the trace with them: the next actor's span starts a trace of its own.
+
+### Spans
+
+The run loop handles each message inside a span named `receive`, with the fields `actor_id` and
+`actor`, the actor's type name. The span covers `receive` alone, so its duration is the handling
+time, and every event logged while handling the message belongs to it.
+
+An event-sourced actor's command gets a `handle` span covering `handle`. Once the events are
+durable, its `then` continuations run in a `then` span whose parent is the `handle` span, so a reply
+sent from a continuation continues the command's trace. The append between the two is in no span,
+and a command without continuations has no `then` span.
+
+### Causality
+
+Each item in the mailbox carries the trace of the span which sent it, captured by `tell`, `ask` and
+a reply through `ReplyTo`. The span for a message hence continues the sender's trace. How it
+relates to the sender's span is the actor's `trace_relation` in its
+[`ActorConfig`](../tellus/src/actor_config.rs). With `TraceRelation::Parent`, the default, the span
+is a child of the sender's span. With `TraceRelation::Link` it starts a trace of its own and links
+to the sender's span, which suits an actor whose work outlives the request that triggered it.
+
+Where a message does not leave the sender's span directly, tellus carries the trace explicitly. A
+timer's message continues the span which started the timer, and the output of a piped future the
+span which piped it. The piped future itself runs outside any span, so a message it sends starts a
+trace of its own. A span of its own, given with `Instrument`, makes it part of the trace;
+`in_current_span` would do so too, but keeps the `receive` span open until the future's last poll.
+A message a host buffered continues the host's span which buffered it, and an unstashed item the
+span which originally sent it. A terminated signal has no sender and carries no
+trace.
+
+An `ask` sends its request when its future is first polled. So the future, not its creation, must
+run inside the sending span, for example via `Instrument`:
+
+```rust
+let total = system
+    .root()
+    .ask(Duration::from_secs(1), |reply_to| Price { items, reply_to })
+    .instrument(info_span!("checkout"))
+    .await?;
+```
+
+### Across nodes
+
+With `cluster`, a message, a reply or a multicast sent from a traced span carries the trace ID, the
+span ID and the trace flags of that span on the wire, in a trailer of protocol version 3. The
+receiving node continues the trace, its span's parent marked remote, and a forwarded `ReplyTo`
+passes the trace on. A node of tellus 0.6 speaks version 2 only, so a connection to it carries no
+traces. A frame which would no longer fit `max_frame_size` with the trailer goes out without it.
+The trailer carries no trace state: within a node an actor's span keeps the sender's trace state,
+including vendor entries, but the span which receives a remote message starts with an empty one.
+The wire format is in the wire model of [cluster.md](cluster.md#the-wire-model).
+
+### Cost
+
+Without the feature, tellus has no spans, and the trace each item carries is a zero-sized value,
+so neither the mailbox nor the run loop does anything for it. In the stack sweeps of the messaging,
+persistence and cluster benchmarks, every row stayed within 3% of a build before tracing.
+
+With the feature, every message enters a span and captures a trace. On the messaging benchmarks,
+whose actors do next to nothing per message, that took 12 to 76% longer without the OpenTelemetry
+layer installed and 6 to 22 times as long with it. Persisting commands took 9 to 21% longer without
+the layer and 4 to 5 times as long with it, and remote messaging up to 4% longer without it. An actor
+doing real work per message pays the same absolute cost per message, hence a smaller share.
+
+## Logging
+
+tellus logs through `tracing` events, each naming the actor it concerns in the field `actor_id`.
+At error level it logs what an actor's supervision has to handle: an error returned or a panic
+raised by `init`, `receive`, `handle` or a continuation, and a stop because the restart limit is
+exceeded. At warn level it logs dead letters, messages which were not delivered because the
+recipient has stopped or its bounded mailbox is full, locally as well as across nodes. The cluster
+logs at info level what changes this node's membership, such as a departed node or a held-back join,
+and the details of connections and handshakes at debug level.
+
+The cluster logs at warn level a member which another member reports directly unreachable, every
+minute while the link stays broken, and at error level a foreign cluster found at a discovered
+address. Both are also part of the cluster state below.
+
+The examples which set up logging use `tracing-subscriber` with the level taken from `RUST_LOG`,
+for example `RUST_LOG=tellus=debug`.
+
+## Cluster observation
+
+With `cluster`, a node observes the cluster through three calls, described in the cluster state
+section of [cluster.md](cluster.md#cluster-state). `cluster::lifecycle` answers where this node stands:
+`Unformed`, `Formed` or `Downed`. `cluster::cluster_state` subscribes to the current versioned
+`ClusterState`: the members, the unreachable ones, the broken links and the foreign clusters.
+`cluster::changes` streams every version with the receptionist's settled verdict, announcing a gap
+where a consumer fell behind. `ClusterState::diff` turns two values into the transitions between
+them. [`how_to_observe_a_cluster`](../tellus/examples/how_to/observe_a_cluster.rs) shows them in
+use.
+
+[`tellus-cluster-inspect`](../tellus-cluster-inspect) serves the same over HTTP: an axum `Router`,
+mounted by the application behind its own authentication, answering the current snapshot at
+`GET /cluster` and streaming every change as server-sent events at `GET /events`.
+
+## Profiling
+
+The `hotpath` features instrument the hot paths of messaging and persistence for the
+[`hotpath`](https://crates.io/crates/hotpath) profiler. `hotpath` measures time per call,
+`hotpath-alloc` allocations per call, and `hotpath-callgrind` instruction counts under Valgrind's
+Callgrind; `hotpath-cloud` uploads the reports. They are off by default, and without them the
+instrumentation compiles away.
+
+The instrumented functions are the send path (`tell`, `ask`, `reserve`, `try_send_counted`), the
+mailbox's `recv`, the run loop's `receive_incoming` and `terminate`, and for persistence the
+settlement and recovery of an event-sourced actor (`settle_or_log_failure`, `encode_events`,
+`append_events`, `apply_events`, `encode_snapshot`, `save_snapshot`, `recover_or_log_failure`,
+`read_page`, `replay_page`).
+
+Two examples drive them: [`profile`](../tellus/examples/profile.rs) floods one actor and then runs
+ask round trips, and [`profile_persistence`](../tellus/examples/profile_persistence.rs) settles and
+recovers commands against the in-memory store. In the repository, `just profile` and `just
+profile-alloc` run the first, `just profile-persistence` and `just profile-persistence-alloc` the
+second. Read a report as relative attribution rather than absolute cost: the instrumentation itself
+costs time at the scale of nanoseconds, and an async function is measured over its future's
+lifetime, waiting included. Criterion benchmarks stay the measure of absolute regressions.

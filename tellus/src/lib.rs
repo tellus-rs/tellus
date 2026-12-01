@@ -69,6 +69,13 @@
 //! parser of its own, see the README. It also makes `PersistenceId` and the cluster's observation
 //! types, such as `ClusterState`, `Change` and `Settlement`, serializable and deserializable.
 //!
+//! The `traces` feature handles each message inside a span and carries the sender's trace with it,
+//! within a node and with the `cluster` feature across nodes, so a trace follows a request from
+//! actor to actor. The trace is an OpenTelemetry span context, read through
+//! `tracing-opentelemetry`, hence carried only where the application installs that layer.
+//! [ActorConfig::trace_relation] chooses whether the span for a message is a child of the sender's
+//! span or links to it. See `docs/observability.md` in the repository.
+//!
 //! The `hotpath` features (`hotpath`, `hotpath-alloc`, `hotpath-callgrind` and `hotpath-cloud`)
 //! instrument the hot paths of messaging and persistence for profiling with the `hotpath` crate.
 //! They are off by default.
@@ -106,11 +113,14 @@ mod schema_version;
 mod stash;
 mod sync;
 mod timers;
+mod traces;
 mod watch;
 
 pub use crate::{
     actor::{Actor, Control, Incoming, Nothing},
-    actor_config::{ActorConfig, MailboxCapacity, RestartPolicy, SupervisionStrategy},
+    actor_config::{
+        ActorConfig, MailboxCapacity, RestartPolicy, SupervisionStrategy, TraceRelation,
+    },
     actor_context::ActorContext,
     actor_id::ActorId,
     actor_ref::ActorRef,
