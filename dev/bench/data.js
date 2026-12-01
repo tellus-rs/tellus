@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796148801749,
+  "lastUpdate": 1796148804194,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -42709,6 +42709,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 117242,
             "range": "± 3431",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c677d7155c046c94f0959c9120df228d24748a3b",
+          "message": "Merge pull request #589 from tellus-rs/feat/traces\n\nfeat!: trace messages across actors and nodes",
+          "timestamp": "2026-12-01T19:05:37+01:00",
+          "tree_id": "634b216d2c2d2c69bb7ff3b0621ca0592a5a5b4c",
+          "url": "https://github.com/tellus-rs/tellus/commit/c677d7155c046c94f0959c9120df228d24748a3b"
+        },
+        "date": 1796148803702,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 2507549,
+            "range": "± 147414",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 2468568,
+            "range": "± 106710",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 701352,
+            "range": "± 11507",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 88438,
+            "range": "± 2461",
             "unit": "ns/iter"
           }
         ]
