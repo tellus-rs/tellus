@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796152154971,
+  "lastUpdate": 1796155044188,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -29339,6 +29339,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 25301230,
             "range": "± 1048472",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6ab0eade3833c754847ee122fbd1f6ac84ba4121",
+          "message": "Merge pull request #606 from tellus-rs/chore/traces-review-leftovers\n\nchore: fix two leftovers of the traces review",
+          "timestamp": "2026-12-01T20:48:55+01:00",
+          "tree_id": "1863059b5c850d5f121563fd8ae484b31ddbdc42",
+          "url": "https://github.com/tellus-rs/tellus/commit/6ab0eade3833c754847ee122fbd1f6ac84ba4121"
+        },
+        "date": 1796155041887,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 8910570,
+            "range": "± 313464",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9219288,
+            "range": "± 554267",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 659474,
+            "range": "± 9644",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 559875,
+            "range": "± 6522",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4841017,
+            "range": "± 101929",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3375315,
+            "range": "± 31437",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18883326,
+            "range": "± 544160",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 19788718,
+            "range": "± 318228",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18851027,
+            "range": "± 635513",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 19879022,
+            "range": "± 468333",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 18392187,
+            "range": "± 506251",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 20490200,
+            "range": "± 408422",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 26457938,
+            "range": "± 796123",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 18230535,
+            "range": "± 502713",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 20147515,
+            "range": "± 367633",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 26395647,
+            "range": "± 839000",
             "unit": "ns/iter"
           }
         ]
