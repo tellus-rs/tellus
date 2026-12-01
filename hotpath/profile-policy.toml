@@ -25,12 +25,12 @@ metrics            = [ "avg", "total" ]
 min_calls          = 1
 
 [[functions.budgets]]
-match   = "tellus::actor_ref::tell"
+match   = "tellus::actor_ref::ActorRef::tell"
 alloc   = { total = "0 B" }
 message = "the steady-state messaging path must not allocate per message"
 
 [[functions.budgets]]
-match   = "tellus::quota::reserve"
+match   = "tellus::quota::Quota::reserve"
 alloc   = { total = "0 B" }
 message = "the steady-state messaging path must not allocate per message"
 
@@ -40,6 +40,6 @@ alloc   = { total = "0 B" }
 message = "the steady-state messaging path must not allocate per message"
 
 [[functions.budgets]]
-match   = "tellus::mailbox::recv"
+match   = "tellus::mailbox::Mailbox::recv"
 alloc   = { total = "0 B" }
 message = "the steady-state messaging path must not allocate per message"
