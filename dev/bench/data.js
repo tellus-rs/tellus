@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796205829376,
+  "lastUpdate": 1796205831603,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -43885,6 +43885,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 115273,
             "range": "± 5764",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b5e3cc8fd6870e2d3c24571d8a54f372befc0c87",
+          "message": "Merge pull request #607 from tellus-rs/feat/demo-traces\n\nfeat(demo): export traces over OTLP to Grafana",
+          "timestamp": "2026-12-02T10:55:41+01:00",
+          "tree_id": "f9f4037d01c11aa47edf631e90f5b501ae9fe86d",
+          "url": "https://github.com/tellus-rs/tellus/commit/b5e3cc8fd6870e2d3c24571d8a54f372befc0c87"
+        },
+        "date": 1796205831195,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3533417,
+            "range": "± 134923",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3598743,
+            "range": "± 165778",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1104742,
+            "range": "± 6628",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 138910,
+            "range": "± 4414",
             "unit": "ns/iter"
           }
         ]
