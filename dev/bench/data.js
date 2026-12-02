@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796249801421,
+  "lastUpdate": 1796249803334,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -44557,6 +44557,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 111942,
             "range": "± 8156",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c72a4b30f7ae49e81e75be9ab2bc170bfb6083ab",
+          "message": "Merge pull request #622 from tellus-rs/docs/actor-type-order\n\ndocs: list the actor's modes after its core types",
+          "timestamp": "2026-12-02T23:08:18+01:00",
+          "tree_id": "6c7e83b81f1bcee86bb901d5f9b9e97849164bc3",
+          "url": "https://github.com/tellus-rs/tellus/commit/c72a4b30f7ae49e81e75be9ab2bc170bfb6083ab"
+        },
+        "date": 1796249802934,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3859655,
+            "range": "± 233788",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3886611,
+            "range": "± 146983",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1131853,
+            "range": "± 13581",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 137574,
+            "range": "± 3218",
             "unit": "ns/iter"
           }
         ]
