@@ -40,6 +40,28 @@ they carry nothing from one actor to the next. The spans are at info level with 
 example `info,tellus::traces=off`. A filter
 which drops them drops the trace with them: the next actor's span starts a trace of its own.
 
+A single filter in front of the whole subscriber decides over log lines and spans alike, so set to
+`warn` it drops every tellus span and with them every trace. Give the OpenTelemetry layer a filter
+of its own instead, and the log filter decides over log lines only, as in the
+[cluster demo](../tellus-cluster-demo/src/telemetry.rs):
+
+```rust
+let traces_layer = tracing_opentelemetry::layer()
+    .with_tracer(provider.tracer("my-service"))
+    .with_filter(LevelFilter::INFO);
+tracing_subscriber::registry()
+    .with(fmt::layer().with_filter(EnvFilter::from_default_env()))
+    .with(traces_layer)
+    .init();
+```
+
+With a log filter at debug, a message can be sent inside a span which the log layer keeps and the
+OpenTelemetry layer drops. tellus then carries the trace of the closest ancestor of that span which
+the OpenTelemetry layer exported. That lookup needs a subscriber built on
+`tracing_subscriber::Registry`, as above. With another subscriber such a message starts a trace of
+its own. In a `traces` build without the OpenTelemetry layer, every send inside a span makes that
+lookup in vain, which costs about 25 ns.
+
 ### Spans
 
 The run loop handles each message inside a span named `receive`, with the fields `actor_id` and

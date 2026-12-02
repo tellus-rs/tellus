@@ -107,6 +107,15 @@ bench-stash-save baseline:
 bench-stash-compare baseline:
     cargo bench -p tellus --features "persistence,persistence-in-memory" --bench stash -- --baseline-lenient {{ baseline }}
 
+bench-traces:
+    cargo bench -p tellus --features traces --bench traces
+
+bench-traces-save baseline:
+    cargo bench -p tellus --features traces --bench traces -- --save-baseline {{ baseline }}
+
+bench-traces-compare baseline:
+    cargo bench -p tellus --features traces --bench traces -- --baseline-lenient {{ baseline }}
+
 bench-bencher:
     cargo bench -p tellus --bench messaging -- --output-format bencher
 

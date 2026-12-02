@@ -114,7 +114,7 @@ use tokio::{
     time::{sleep, timeout},
 };
 #[cfg(feature = "traces")]
-use tracing::Span;
+use tracing::{Instrument, Span, debug_span, level_filters::LevelFilter};
 #[cfg(feature = "traces")]
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
@@ -334,7 +334,7 @@ fn echo_node() -> anyhow::Result<()> {
 /// The tracer node: exports its spans to memory and reports the receive spans it finished.
 #[cfg(feature = "traces")]
 fn tracer_node() -> anyhow::Result<()> {
-    otel::install();
+    otel::install_with_log_layer(Some(LevelFilter::DEBUG));
     serve(TraceServer, TRACE_KEY)
 }
 
@@ -3010,9 +3010,12 @@ fn forwarded_reply_scenario(runtime: &Runtime, echo: &ActorRef<Request>) -> anyh
 
 /// A trace crosses nodes: a remote message, a multicast and a reply are each received in a span
 /// whose remote parent is the span which sent them, and a reply forwarded through a third node
-/// keeps the replying span as the parent of the span which receives it.
+/// keeps the replying span as the parent of the span which receives it. An ask polled inside a
+/// span which the log layer keeps and the OpenTelemetry layer drops continues the exported span
+/// around it.
 #[cfg(feature = "traces")]
 fn trace_scenario(runtime: &Runtime) -> anyhow::Result<()> {
+    otel::install_with_log_layer(Some(LevelFilter::DEBUG));
     let mut tracer_process = KillOnDrop(spawn_node(Role::Tracer)?);
     let tracer = resolve_ref::<TraceRequest>(&mut tracer_process)?;
 
@@ -3041,6 +3044,32 @@ fn trace_scenario(runtime: &Runtime) -> anyhow::Result<()> {
     let responder = ActorSystem::new(TraceServer);
     let (asker, replying) = ask_through(runtime, &tracer, Some(responder.root().clone()))?;
     expect_reply_received(runtime, asker, replying).context("a forwarded reply")?;
+
+    let (client, sender) = otel::client_span();
+    let filtered = client.in_scope(|| debug_span!("filtered"));
+    if filtered.is_disabled() || filtered.context().span().span_context().is_valid() {
+        bail!("the filtered span is not logged or is exported");
+    }
+    let receiving = runtime
+        .block_on(
+            tracer
+                .ask(TIMEOUT, |reply_to| TraceRequest::Ask { reply_to })
+                .instrument(filtered),
+        )
+        .context("an ask inside a filtered span")?;
+    let Spans(spans) = runtime
+        .block_on(tracer.ask(TIMEOUT, |reply_to| TraceRequest::Report { reply_to }))
+        .context("the tracer reports its spans")?;
+    let received = spans
+        .iter()
+        .find(|span| span.span_id == receiving.span_id)
+        .context("the tracer reports the span which received the ask")?;
+    if received.parent_span_id != sender.span_id().to_bytes()
+        || received.trace_id != sender.trace_id().to_bytes()
+        || !received.parent_is_remote
+    {
+        bail!("an ask inside a filtered span continues another parent: {received:?}");
+    }
 
     tracer.tell(TraceRequest::Stop);
     expect_exit(&mut tracer_process, "tracer")

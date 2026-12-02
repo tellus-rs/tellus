@@ -13,6 +13,8 @@ use std::any;
 use tracing::{Span, error, info_span};
 #[cfg(feature = "traces")]
 use tracing_opentelemetry::{OpenTelemetrySpanExt, SetParentError};
+#[cfg(feature = "traces")]
+use tracing_subscriber::{Registry, registry::LookupSpan};
 
 #[cfg(feature = "cluster")]
 pub(crate) const TRAILER_LEN: usize = 25;
@@ -29,14 +31,26 @@ impl Trace {
     pub(crate) fn current() -> Self {
         #[cfg(feature = "traces")]
         {
-            let context = Span::current().context();
-            let span = context.span();
-            Self {
-                context: span
-                    .span_context()
+            let trace = |context: &Context| {
+                let span = context.span();
+                span.span_context()
                     .is_valid()
-                    .then(|| Box::new(span.span_context().clone())),
-            }
+                    .then(|| Box::new(span.span_context().clone()))
+            };
+
+            let current = Span::current();
+            let context = trace(&current.context()).or_else(|| {
+                current
+                    .with_subscriber(|(id, dispatch)| {
+                        let registry = dispatch.downcast_ref::<Registry>()?;
+                        registry.span(id)?.scope().skip(1).find_map(|span| {
+                            tracing_opentelemetry::get_otel_context(&span.id(), dispatch)
+                                .and_then(|context| trace(&context))
+                        })
+                    })
+                    .flatten()
+            });
+            Self { context }
         }
 
         #[cfg(not(feature = "traces"))]
@@ -115,7 +129,13 @@ pub(crate) fn receive_span<A>(
     trace: &Trace,
     relation: TraceRelation,
 ) -> Span {
-    let span = info_span!(parent: None, "receive", %actor_id, actor = any::type_name::<A>());
+    let span = info_span!(
+        target: "tellus::traces",
+        parent: None,
+        "receive",
+        %actor_id,
+        actor = any::type_name::<A>(),
+    );
     trace.follow_from(&span, relation);
     span
 }
@@ -127,14 +147,26 @@ pub(crate) fn handle_span<A>(
     trace: &Trace,
     relation: TraceRelation,
 ) -> Span {
-    let span = info_span!(parent: None, "handle", %actor_id, actor = any::type_name::<A>());
+    let span = info_span!(
+        target: "tellus::traces",
+        parent: None,
+        "handle",
+        %actor_id,
+        actor = any::type_name::<A>(),
+    );
     trace.follow_from(&span, relation);
     span
 }
 
 #[cfg(all(feature = "traces", feature = "persistence"))]
 pub(crate) fn then_span<A>(actor_id: ActorId, _actor: &A, handle_trace: Trace) -> Span {
-    let span = info_span!(parent: None, "then", %actor_id, actor = any::type_name::<A>());
+    let span = info_span!(
+        target: "tellus::traces",
+        parent: None,
+        "then",
+        %actor_id,
+        actor = any::type_name::<A>(),
+    );
     handle_trace.follow_from(&span, TraceRelation::Parent);
     span
 }
