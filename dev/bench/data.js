@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796242291875,
+  "lastUpdate": 1796242294145,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -44053,6 +44053,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 138910,
             "range": "± 4414",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "85771d935a95c1fdab7d7287ebf85f4acf7ecebb",
+          "message": "Merge pull request #616 from tellus-rs/fix/traces-filtered-layer\n\nfix(traces): continue traces through spans the export layer drops",
+          "timestamp": "2026-12-02T21:03:13+01:00",
+          "tree_id": "632724b5fdad42ed68cf758ad555f6ce8b3cf2dc",
+          "url": "https://github.com/tellus-rs/tellus/commit/85771d935a95c1fdab7d7287ebf85f4acf7ecebb"
+        },
+        "date": 1796242293657,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3565033,
+            "range": "± 210988",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3547713,
+            "range": "± 102737",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1123978,
+            "range": "± 6675",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 146641,
+            "range": "± 21643",
             "unit": "ns/iter"
           }
         ]
