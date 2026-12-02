@@ -75,13 +75,13 @@ The [`Actor`](../tellus/src/actor.rs) trait separates the actor value from its s
 
 - `Message` is the type of the received messages; actors which react to nothing use the
   uninhabited `Nothing`.
+- `State` is rebuilt on every restart, while the actor value itself survives; stateless actors use
+  `()`.
+- `Error` is the failure type of `init` and `receive`; infallible actors use `!`, the never type.
 - `Timers` is the actor's timer mode, `Untimed` or `Timed` (see timers below); only a timed
   actor's context has `start_timer` and `cancel_timer`.
 - `Stash` is the actor's stash mode, `Unstashed` or `Stashed` (see stashing below); only a stashed
   actor's context has `stash` and `unstash_all`.
-- `State` is rebuilt on every restart, while the actor value itself survives; stateless actors use
-  `()`.
-- `Error` is the failure type of `init` and `receive`; infallible actors use `!`, the never type.
 
 `init` creates the initial state and may already spawn children or send messages. `receive` takes
 the state by value and returns [`Control`](../tellus/src/actor.rs): `Continue(next_state)`
