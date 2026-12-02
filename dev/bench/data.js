@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796248651354,
+  "lastUpdate": 1796248652970,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -44389,6 +44389,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 136719,
             "range": "± 3765",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1bedb8e30c0d670bc1cc77f6eea005fb2e68de5b",
+          "message": "Merge pull request #621 from tellus-rs/docs/traces-review-followups\n\ndocs(traces): name exported events and the walk cost per ancestor",
+          "timestamp": "2026-12-02T22:50:01+01:00",
+          "tree_id": "fca9146198fe3be8451967372d50e24477113994",
+          "url": "https://github.com/tellus-rs/tellus/commit/1bedb8e30c0d670bc1cc77f6eea005fb2e68de5b"
+        },
+        "date": 1796248652693,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 2882579,
+            "range": "± 22753",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 2845223,
+            "range": "± 7911",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 829255,
+            "range": "± 27705",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 111942,
+            "range": "± 8156",
             "unit": "ns/iter"
           }
         ]
