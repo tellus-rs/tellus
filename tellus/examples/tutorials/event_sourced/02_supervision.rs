@@ -54,12 +54,12 @@ struct Device;
 
 impl EventSourced for Device {
     type Command = Command;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = Recorded;
     type State = Option<f64>;
     type Snapshot = Nothing;
     type Error = InvalidReading;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         PersistenceId::new("device", "left").expect("the segments are valid")

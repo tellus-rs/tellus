@@ -101,10 +101,10 @@ struct WorkerPool;
 
 impl Actor for WorkerPool {
     type Message = Work;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -152,10 +152,10 @@ struct Worker;
 
 impl Actor for Worker {
     type Message = Compute;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -213,10 +213,10 @@ struct Gatherer {
 
 impl Actor for Gatherer {
     type Message = Partial;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Gathering;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         for shard in SHARDS {

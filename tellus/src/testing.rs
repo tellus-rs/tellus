@@ -50,10 +50,10 @@ use tokio::time::Instant;
 ///
 /// impl Actor for Countdown {
 ///     type Message = u32;
-///     type Timers = Untimed;
-///     type Stash = Unstashed;
 ///     type State = u32;
 ///     type Error = !;
+///     type Timers = Untimed;
+///     type Stash = Unstashed;
 ///
 ///     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
 ///         Ok(0)
@@ -348,12 +348,12 @@ pub struct Settlement<S> {
 ///
 /// impl EventSourced for Counter {
 ///     type Command = Command;
-///     type Timers = Untimed;
-///     type Stash = Unstashed;
 ///     type Event = Increased;
 ///     type State = u64;
 ///     type Snapshot = Nothing;
 ///     type Error = !;
+///     type Timers = Untimed;
+///     type Stash = Unstashed;
 ///
 ///     fn persistence_id(&self) -> PersistenceId {
 ///         PersistenceId::new("counter", "1").expect("the segments are valid")

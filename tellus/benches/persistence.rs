@@ -150,12 +150,12 @@ struct Counter {
 
 impl EventSourced for Counter {
     type Command = Increase;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = Increased;
     type State = u64;
     type Snapshot = Count;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         PersistenceId::new("counter", "bench").expect("the segments are valid")

@@ -42,10 +42,10 @@ system.terminated().await?;
 ```rust
 impl Actor for Greeter {
     type Message = Greet;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -755,10 +755,10 @@ struct Countdown;
 
 impl Actor for Countdown {
     type Message = u32;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = u32;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(0)

@@ -36,10 +36,10 @@ struct Device;
 
 impl Actor for Device {
     type Message = DeviceMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Option<f64>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(None)

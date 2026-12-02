@@ -269,10 +269,10 @@ enum Message {
 
 impl Actor for Filtering {
     type Message = Message;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message, Timed>) -> Result<Self::State, Self::Error> {
         Ok(())

@@ -91,10 +91,10 @@ enum Message {
 
 impl Actor for Asker {
     type Message = Message;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -122,12 +122,12 @@ enum Command {
 
 impl EventSourced for Counter {
     type Command = Command;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = Increased;
     type State = u64;
     type Snapshot = Nothing;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         PersistenceId::new("counter", "traced").expect("a valid ID")
@@ -187,12 +187,12 @@ enum Deferral {
 
 impl EventSourced for Deferring {
     type Command = Deferral;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type Event = Released;
     type State = bool;
     type Snapshot = Nothing;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Stashed;
 
     fn persistence_id(&self) -> PersistenceId {
         PersistenceId::new("deferring", "traced").expect("a valid ID")

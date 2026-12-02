@@ -90,10 +90,10 @@ struct Building {
 
 impl Actor for Building {
     type Message = Message;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = HashMap<&'static str, ActorRef<Command>>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(HashMap::new())
@@ -150,12 +150,12 @@ struct Device {
 
 impl EventSourced for Device {
     type Command = Command;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type Event = Event;
     type State = Vec<f64>;
     type Snapshot = Nothing;
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         PersistenceId::new("device", self.name).expect("the segments are valid")

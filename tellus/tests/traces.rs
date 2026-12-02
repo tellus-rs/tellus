@@ -287,10 +287,10 @@ enum Message {
 
 impl Actor for Plain {
     type Message = Message;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -328,10 +328,10 @@ enum StashingMessage {
 
 impl Actor for Stashing {
     type Message = StashingMessage;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type State = bool;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Stashed;
 
     fn init(
         &self,
@@ -376,10 +376,10 @@ enum RestartingMessage {
 
 impl Actor for Restarting {
     type Message = RestartingMessage;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Stashed;
 
     fn init(
         &self,
@@ -417,10 +417,10 @@ enum TimingMessage {
 
 impl Actor for Timing {
     type Message = TimingMessage;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message, Timed>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -466,10 +466,10 @@ impl EntityEvent {
 
 impl Actor for Entity {
     type Message = Hosted<EntityMessage>;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())

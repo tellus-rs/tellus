@@ -54,10 +54,10 @@ struct Directory;
 impl Actor for Directory {
     // ANCHOR: types
     type Message = Message;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type State = State;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Stashed;
     // ANCHOR_END: types
 
     // ANCHOR: init

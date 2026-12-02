@@ -156,10 +156,10 @@ impl Busy {
 
 impl Actor for Busy {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         context.self_ref().tell(());
@@ -199,10 +199,10 @@ enum FairMessage {
 
 impl Actor for FairLoop {
     type Message = FairMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         context.self_ref().tell(FairMessage::Tick);

@@ -66,12 +66,12 @@ struct ThermometerV1;
 
 impl EventSourced for ThermometerV1 {
     type Command = CommandV1;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = RecordedV1;
     type State = ();
     type Snapshot = Nothing;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         thermometer_id()
@@ -122,12 +122,12 @@ struct Thermometer;
 
 impl EventSourced for Thermometer {
     type Command = Command;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = Recorded;
     type State = Vec<f64>;
     type Snapshot = Nothing;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         thermometer_id()

@@ -318,10 +318,10 @@ struct Probe {
 
 impl Actor for Probe {
     type Message = ProbeMessage;
-    type Timers = Timed;
-    type Stash = Stashed;
     type State = Holding;
     type Error = Failed;
+    type Timers = Timed;
+    type Stash = Stashed;
 
     fn init(
         &self,
@@ -499,10 +499,10 @@ struct Primer(mpsc::UnboundedSender<u32>);
 
 impl Actor for Primer {
     type Message = u32;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Stashed;
 
     fn init(
         &self,
@@ -534,10 +534,10 @@ struct Hoarder(mpsc::UnboundedSender<()>);
 
 impl Actor for Hoarder {
     type Message = Bomb;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Stashed;
 
     fn init(
         &self,
@@ -575,10 +575,10 @@ struct Stopper;
 
 impl Actor for Stopper {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -602,10 +602,10 @@ struct Chain {
 
 impl Actor for Chain {
     type Message = ChainMessage;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type State = Steps;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Stashed;
 
     fn init(
         &self,
@@ -667,10 +667,10 @@ struct Drainer {
 
 impl Actor for Drainer {
     type Message = DrainerMessage;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type State = bool;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Stashed;
 
     fn init(
         &self,
@@ -776,10 +776,10 @@ struct Resource {
 
 impl Actor for Resource {
     type Message = Message;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type State = State;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Stashed;
 
     fn init(
         &self,
@@ -976,12 +976,12 @@ mod event_sourced {
 
     impl EventSourced for Journal {
         type Command = Command;
-        type Timers = Untimed;
-        type Stash = Stashed;
         type Event = Nothing;
         type State = ();
         type Snapshot = Nothing;
         type Error = Failed;
+        type Timers = Untimed;
+        type Stash = Stashed;
 
         fn persistence_id(&self) -> PersistenceId {
             PersistenceId::new("journal", "1").expect("the segments are valid")
@@ -1076,12 +1076,12 @@ mod event_sourced {
 
     impl EventSourced for Primer {
         type Command = Command;
-        type Timers = Untimed;
-        type Stash = Stashed;
         type Event = Nothing;
         type State = ();
         type Snapshot = Nothing;
         type Error = !;
+        type Timers = Untimed;
+        type Stash = Stashed;
 
         fn persistence_id(&self) -> PersistenceId {
             PersistenceId::new("primer", "1").expect("the segments are valid")

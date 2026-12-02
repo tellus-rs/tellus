@@ -68,10 +68,10 @@ struct Producer {
 
 impl Actor for Producer {
     type Message = ProducerMessage;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = Sending;
     type Error = JournalStopped;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,
@@ -216,10 +216,10 @@ struct Journal {
 
 impl Actor for Journal {
     type Message = JournalMessage;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = Buffer;
     type Error = WriteFailed;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,

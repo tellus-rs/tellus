@@ -80,10 +80,10 @@ struct Group;
 
 impl Actor for Group {
     type Message = GroupMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = HashMap<&'static str, ActorRef<DeviceMessage>>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(HashMap::new())
@@ -155,10 +155,10 @@ struct Query;
 
 impl Actor for Query {
     type Message = QueryMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = QueryState;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(QueryState::Starting)
@@ -271,10 +271,10 @@ struct Device;
 // ANCHOR: device
 impl Actor for Device {
     type Message = DeviceMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Option<f64>;
     type Error = InvalidReading;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(None)

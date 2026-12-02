@@ -83,10 +83,10 @@ pub(crate) const TIMER_FAILED_TO_DROP: &str = "timer message failed to drop";
 ///
 /// impl Actor for Quiet {
 ///     type Message = ();
-///     type Timers = Untimed;
-///     type Stash = Unstashed;
 ///     type State = ();
 ///     type Error = !;
+///     type Timers = Untimed;
+///     type Stash = Unstashed;
 ///
 ///     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
 ///         context.start_timer("t", (), Duration::from_secs(1));

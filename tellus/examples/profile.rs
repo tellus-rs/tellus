@@ -84,10 +84,10 @@ struct Countdown {
 
 impl Actor for Countdown {
     type Message = Tick;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = usize;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(self.messages)
@@ -118,10 +118,10 @@ struct Echo {
 
 impl Actor for Echo {
     type Message = Request;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = usize;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(self.requests)
