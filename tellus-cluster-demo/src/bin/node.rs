@@ -45,7 +45,10 @@ use tellus::{
 };
 use tellus_bootstrap_dns::{DnsSeeds, Query};
 use tellus_bootstrap_k8s::{K8sSeeds, Pods};
-use tellus_cluster_demo::{ClusterView, NodeEvent, Phase, Probe, ProbeOutcome, ProbeReport};
+use tellus_cluster_demo::{
+    ClusterView, NodeEvent, Phase, Probe, ProbeOutcome, ProbeReport,
+    telemetry::{self, Telemetry},
+};
 use tellus_cluster_inspect::{
     InspectConfig,
     events::{self, EventLog, now_millis},
@@ -58,8 +61,7 @@ use tokio::{
     task::JoinSet,
     time::{sleep, timeout},
 };
-use tracing::{debug, error, info, warn};
-use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
+use tracing::{Instrument, Span, debug, error, field::Empty, info, info_span, warn};
 
 /// The latest event's sequence number and arrival per publisher, shared by the listener writing
 /// it and the HTTP API reading it.
@@ -79,15 +81,20 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    init_tracing();
-    let mut shutdown = ShutdownSignals::new()?;
-
     let Config {
         node_name,
         seeds,
         bootstrap,
         endpoint,
+        otel,
     } = Config::load(LoadOptions::default()).context("load configuration")?;
+    let _telemetry = Telemetry::init(
+        "tellus-node",
+        &node_name,
+        otel.as_ref().map(|otel| otel.endpoint.as_str()),
+    )
+    .context("initialize telemetry")?;
+    let mut shutdown = ShutdownSignals::new()?;
     let app_version = endpoint
         .app_version
         .clone()
@@ -123,7 +130,8 @@ async fn main() -> anyhow::Result<()> {
 /// This node's configuration: `config/default.yaml` for everything the five nodes share, one of
 /// the `config/dns.yaml` and `config/k8s.yaml` overlays for `seeds`, the `CFG__NODE_NAME` and
 /// `CFG__ENDPOINT__ADVERTISED_ADDR` environment overrides for what differs per node, and
-/// `CFG__ENDPOINT__APP_VERSION` for the application a rolling upgrade moves the node to.
+/// `CFG__ENDPOINT__APP_VERSION` for the application a rolling upgrade moves the node to, and
+/// `CFG__OTEL__ENDPOINT` for where to export spans, without which none are exported.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Config {
@@ -131,6 +139,14 @@ struct Config {
     seeds: Seeds,
     bootstrap: BootstrapConfig,
     endpoint: EndpointConfig,
+    otel: Option<Otel>,
+}
+
+/// Where to export spans: the URL of an OTLP endpoint over gRPC.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Otel {
+    endpoint: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -520,13 +536,6 @@ impl Transport for BoundedConnect {
     }
 }
 
-fn init_tracing() {
-    tracing_subscriber::registry()
-        .with(EnvFilter::from_default_env())
-        .with(fmt::layer())
-        .init();
-}
-
 fn generation(app_version: &AppVersion) -> anyhow::Result<Generation> {
     match app_version.major {
         1 => Ok(Generation::Legacy),
@@ -671,11 +680,15 @@ async fn serve_http<J>(state: Arc<NodeState>, inspect: Router)
 where
     J: Probing,
 {
+    let traced = telemetry::traced(
+        Router::new()
+            .route("/cluster", get(cluster::<J>))
+            .route("/probe", get(probe::<J>)),
+    );
     let router = Router::new()
         .route("/health", get(health))
-        .route("/cluster", get(cluster::<J>))
-        .route("/probe", get(probe::<J>))
         .route("/events", get(events))
+        .merge(traced)
         .with_state(state)
         .nest("/inspect", inspect);
 
@@ -766,12 +779,21 @@ where
 {
     let mut tasks = JoinSet::new();
     for addr in up_addrs().into_iter().filter(|addr| *addr != state.addr) {
-        tasks.spawn(async move {
-            Probe {
-                addr,
-                outcome: probe_member::<J>(addr).await,
+        let span = info_span!(
+            "probe member",
+            peer = %addr,
+            outcome = Empty,
+            otel.status_code = Empty,
+            otel.status_description = Empty,
+        );
+        tasks.spawn(
+            async move {
+                let outcome = probe_member::<J>(addr).await;
+                record_outcome(&Span::current(), &outcome);
+                Probe { addr, outcome }
             }
-        });
+            .instrument(span),
+        );
     }
 
     let mut probes = tasks.join_all().await;
@@ -822,6 +844,20 @@ where
         Err(error) => ProbeOutcome::Failed {
             error: error.to_string(),
         },
+    }
+}
+
+fn record_outcome(span: &Span, outcome: &ProbeOutcome) {
+    match outcome {
+        ProbeOutcome::Ok { .. } => {
+            span.record("outcome", "ok");
+        }
+
+        ProbeOutcome::Failed { error } => {
+            span.record("outcome", "failed");
+            span.record("otel.status_code", "ERROR");
+            span.record("otel.status_description", error.as_str());
+        }
     }
 }
 
@@ -1033,6 +1069,7 @@ mod tests {
         assert_eq!(config.endpoint.advertised_addr, addr());
         assert_eq!(config.endpoint.app_version, Some(AppVersion::new(1, 0, 0)));
         assert_eq!(config.bootstrap.min_nodes.get(), 5);
+        assert!(config.otel.is_none(), "no spans are exported by default");
         let Seeds::Dns(query) = config.seeds else {
             panic!("the dns overlay yields DNS discovery")
         };
@@ -1046,11 +1083,16 @@ mod tests {
 
         unsafe {
             env::set_var("CFG__ENDPOINT__APP_VERSION", "2.0.0");
+            env::set_var("CFG__OTEL__ENDPOINT", "http://lgtm:4317");
         }
         let config =
             Config::load(options.clone().config_overlays(["k8s"])).expect("the k8s overlay loads");
 
         assert_eq!(config.endpoint.app_version, Some(AppVersion::new(2, 0, 0)));
+        assert_eq!(
+            config.otel.map(|otel| otel.endpoint).as_deref(),
+            Some("http://lgtm:4317")
+        );
         let Seeds::K8s(pods) = config.seeds else {
             panic!("the k8s overlay yields Kubernetes discovery")
         };

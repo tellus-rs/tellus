@@ -3,6 +3,11 @@
 }
 
 :80 {
+    # Only the verifier's availability check, so the event streams proxied here open no span.
+    tracing /cluster {
+        span "GET /cluster"
+    }
+
     reverse_proxy node1:8080 node2:8080 node3:8080 node4:8080 node5:8080 {
         lb_policy round_robin
         lb_try_duration 2s

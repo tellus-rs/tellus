@@ -64,6 +64,8 @@ spec:
               value: "30"
             - name: TELLUS_LB_OUTAGE_SECS
               value: "5"
+            - name: TELLUS_OTLP_ENDPOINT
+              value: http://tellus-lgtm:4317
           volumeMounts:
             - name: chaos
               mountPath: /chaos

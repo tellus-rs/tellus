@@ -1,7 +1,10 @@
-//! The JSON a demo node's and the verifier's HTTP APIs answer. Every node also mounts
-//! `tellus-cluster-inspect` at `/inspect`, which serves the cluster state as well.
+//! The JSON a demo node's and the verifier's HTTP APIs answer, and the [telemetry] both binaries
+//! install. Every node also mounts `tellus-cluster-inspect` at `/inspect`, which serves the
+//! cluster state as well.
 
 #![warn(missing_docs, clippy::missing_errors_doc)]
+
+pub mod telemetry;
 
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, net::SocketAddr};

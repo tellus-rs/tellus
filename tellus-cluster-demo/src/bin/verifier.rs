@@ -14,7 +14,7 @@
 
 use anyhow::{Context, bail};
 use axum::{Json, Router, extract::State, http::HeaderMap, response::IntoResponse, routing::get};
-use reqwest::Client;
+use reqwest::{Client, RequestBuilder, Response};
 use std::{
     collections::BTreeSet,
     env, future,
@@ -27,6 +27,7 @@ use std::{
 use tellus::cluster::AppVersion;
 use tellus_cluster_demo::{
     ClusterView, Phase, ProbeOutcome, ProbeReport, VerifierEvent, VerifierStatus, Violation,
+    telemetry::{self, Telemetry},
 };
 use tellus_cluster_inspect::events::{self, EventLog, Stamped, now_millis};
 use tokio::{
@@ -35,8 +36,7 @@ use tokio::{
     sync::Mutex,
     time::{Instant, sleep},
 };
-use tracing::{debug, error, info};
-use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
+use tracing::{Instrument, debug, error, info};
 
 const HTTP_PORT: u16 = 8080;
 const CHECK_INTERVAL: Duration = Duration::from_secs(2);
@@ -52,9 +52,13 @@ const UNKNOWN: &str = "unknown";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    init_tracing();
-
     let config = Arc::new(Config::from_env()?);
+    let _telemetry = Telemetry::init(
+        "tellus-verifier",
+        "verifier",
+        config.otlp_endpoint.as_deref(),
+    )
+    .context("initialize telemetry")?;
     let state = Arc::new(VerifierState::new(config.lb_outage));
     info!(nodes = ?config.nodes, lb = %config.lb, "verifying");
 
@@ -71,6 +75,7 @@ struct Config {
     chaos_state: PathBuf,
     settle: Duration,
     lb_outage: Duration,
+    otlp_endpoint: Option<String>,
 }
 
 impl Config {
@@ -80,6 +85,7 @@ impl Config {
         let chaos_state = var("TELLUS_CHAOS_STATE")?.into();
         let settle = seconds("TELLUS_SETTLE_SECS")?;
         let lb_outage = seconds("TELLUS_LB_OUTAGE_SECS")?;
+        let otlp_endpoint = optional_var("TELLUS_OTLP_ENDPOINT")?;
 
         Ok(Self {
             nodes,
@@ -87,6 +93,7 @@ impl Config {
             chaos_state,
             settle,
             lb_outage,
+            otlp_endpoint,
         })
     }
 }
@@ -281,13 +288,6 @@ impl Roll {
     }
 }
 
-fn init_tracing() {
-    tracing_subscriber::registry()
-        .with(EnvFilter::from_default_env())
-        .with(fmt::layer())
-        .init();
-}
-
 fn var(name: &str) -> anyhow::Result<String> {
     env::var(name).with_context(|| format!("{name} is not set"))
 }
@@ -310,6 +310,14 @@ fn seconds(name: &str) -> anyhow::Result<Duration> {
         .with_context(|| format!("{name} is not a number of seconds"))?;
 
     Ok(Duration::from_secs(seconds))
+}
+
+fn optional_var(name: &str) -> anyhow::Result<Option<String>> {
+    match env::var(name) {
+        Ok(value) => Ok(Some(value)),
+        Err(env::VarError::NotPresent) => Ok(None),
+        Err(error) => Err(error).with_context(|| format!("{name} is not valid")),
+    }
 }
 
 async fn serve_http(state: Arc<VerifierState>) {
@@ -364,9 +372,7 @@ async fn watch_lb(config: Arc<Config>, state: Arc<VerifierState>) {
     let url = format!("{}/cluster", config.lb);
 
     loop {
-        let available = client
-            .get(&url)
-            .send()
+        let available = send_traced(client.get(&url), "/cluster", &url)
             .await
             .is_ok_and(|response| response.status().is_success());
         state.lb_observed(available).await;
@@ -721,16 +727,33 @@ fn differences(
 }
 
 async fn probe_report(client: &Client, node: &str) -> anyhow::Result<ProbeReport> {
-    let report = client
-        .get(format!("{node}/probe"))
-        .timeout(PROBE_TIMEOUT)
-        .send()
+    let url = format!("{node}/probe");
+    let report = send_traced(client.get(&url).timeout(PROBE_TIMEOUT), "/probe", &url)
         .await?
         .error_for_status()?
         .json()
         .await?;
 
     Ok(report)
+}
+
+/// Sends a GET request in a client span which starts a trace of its own, carrying the span's
+/// trace context in its headers.
+async fn send_traced(request: RequestBuilder, route: &str, url: &str) -> reqwest::Result<Response> {
+    let span = telemetry::client_span("GET", route, url);
+    let mut headers = HeaderMap::new();
+    telemetry::inject(&span, &mut headers);
+
+    let response = request
+        .headers(headers)
+        .send()
+        .instrument(span.clone())
+        .await;
+    match &response {
+        Ok(response) => telemetry::record_status(&span, response.status()),
+        Err(error) => telemetry::record_failure(&span, &error.to_string()),
+    }
+    response
 }
 
 /// What one node's probes fall short of: every other advertised address must have been probed, and
@@ -781,9 +804,11 @@ fn millis(duration: Duration) -> u64 {
 mod tests {
     use crate::{
         LbState, Roll, VERDICT_ATTEMPTS, VerifierState, client, cluster_view, lb_transition, nodes,
-        probe_violations, roll_transition, split_brain, view_violations,
+        probe_violations, roll_transition, send_traced, split_brain, view_violations,
     };
     use axum::{Json, Router, extract::State, routing::get};
+    use opentelemetry::trace::{SpanKind, TracerProvider};
+    use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
     use serde_json::{Value, json};
     use std::{
         collections::BTreeSet,
@@ -795,12 +820,13 @@ mod tests {
         time::Duration,
     };
     use tellus_cluster_demo::{
-        ClusterView, Phase, Probe, ProbeOutcome, ProbeReport, VerifierEvent,
+        ClusterView, Phase, Probe, ProbeOutcome, ProbeReport, VerifierEvent, telemetry,
     };
     use tokio::{
         net::TcpListener,
         time::{self, Instant},
     };
+    use tracing_subscriber::{Registry, layer::SubscriberExt};
 
     const LB_OUTAGE: Duration = Duration::from_secs(5);
     const CLUSTER: &str = "019a0000-0000-7000-8000-0000000000c1";
@@ -986,6 +1012,55 @@ mod tests {
                 "node1's receptionist is not settled at version 2: Settlement { version: 1, settled: true }"
             ]
         );
+    }
+
+    /// A request sent through `send_traced` is handled in the server span of a traced route, which
+    /// continues the trace of the request's client span.
+    #[tokio::test]
+    async fn a_traced_request_is_handled_in_the_clients_trace() {
+        let exporter = InMemorySpanExporter::default();
+        let provider = SdkTracerProvider::builder()
+            .with_simple_exporter(exporter.clone())
+            .build();
+        let _default = tracing::subscriber::set_default(
+            Registry::default()
+                .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("tellus-test"))),
+        );
+        let router = telemetry::traced(Router::new().route("/probe", get(|| async { "probed" })));
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let url = format!(
+            "http://{}/probe",
+            listener.local_addr().expect("local address")
+        );
+        tokio::spawn(async move { axum::serve(listener, router).await });
+
+        let response = send_traced(client().get(&url), "/probe", &url)
+            .await
+            .expect("a response");
+        assert_eq!(response.text().await.expect("a body"), "probed");
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let spans = loop {
+            let spans = exporter
+                .get_finished_spans()
+                .expect("the finished spans are readable");
+            if spans.len() == 2 || Instant::now() > deadline {
+                break spans;
+            }
+            time::sleep(Duration::from_millis(10)).await;
+        };
+        let span = |kind| {
+            spans
+                .iter()
+                .find(|span| span.span_kind == kind)
+                .expect("a span of each kind")
+        };
+        let (sent, handled) = (span(SpanKind::Client), span(SpanKind::Server));
+        assert_eq!(
+            handled.span_context.trace_id(),
+            sent.span_context.trace_id()
+        );
+        assert_eq!(handled.parent_span_id, sent.span_context.span_id());
     }
 
     /// Two members which do not see each other are two clusters.

@@ -72,6 +72,8 @@ spec:
           env:
             - name: RUST_LOG
               value: info
+            - name: CFG__OTEL__ENDPOINT
+              value: http://tellus-lgtm:4317
             # The application version the chaos agent's roll replaces, so its read of the
             # template finds one.
             - name: CFG__ENDPOINT__APP_VERSION

@@ -10,8 +10,11 @@ x-node: &node
   environment: &node-env
     RUST_LOG: ${RUST_LOG:-info}
     CONFIG_OVERLAYS: dns
+    CFG__OTEL__ENDPOINT: http://lgtm:4317
   volumes:
     - chaos:/chaos:ro
+  depends_on:
+    - lgtm
 
 services:
   node1:
@@ -103,6 +106,10 @@ services:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     container_name: tellus-demo-lb
     restart: unless-stopped
+    environment:
+      # Caddy exports over OTLP/HTTP, not gRPC.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      OTEL_SERVICE_NAME: tellus-lb
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
@@ -110,6 +117,7 @@ services:
     networks:
       - edge
     depends_on:
+      - lgtm
       - node1
       - node2
       - node3
@@ -128,6 +136,7 @@ services:
       TELLUS_CHAOS_STATE: /chaos/state
       TELLUS_SETTLE_SECS: "30"
       TELLUS_LB_OUTAGE_SECS: "5"
+      TELLUS_OTLP_ENDPOINT: http://lgtm:4317
     volumes:
       - chaos:/chaos:ro
     ports:
@@ -136,6 +145,18 @@ services:
       - edge
     depends_on:
       - lb
+      - lgtm
+
+  # Grafana with Tempo behind an OpenTelemetry Collector, receiving the spans of the nodes, the
+  # verifier and the load balancer over OTLP.
+  lgtm:
+    image: grafana/otel-lgtm:0.41.2@sha256:79dbbe04d810bfe93fd0310610a1643ba4ed420e7432143a810e71e9cba2541e
+    container_name: tellus-demo-lgtm
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    networks:
+      - edge
 
   chaos:
     image: docker:29.10.0-cli@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d
