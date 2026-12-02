@@ -248,8 +248,8 @@ The relevant settings are:
 - `otel.endpoint` (node, set by both stacks through `CFG__OTEL__ENDPOINT`) and
   `TELLUS_OTLP_ENDPOINT` (verifier): the URL of the OTLP endpoint over gRPC to export spans to.
   Without it a binary exports nothing. `RUST_LOG` selects the log lines only; every span at
-  `info` or above is exported, whatever `RUST_LOG` says. A failed export is
-  logged. A node flushes its last spans for at most three seconds when it exits, so a departure
+  `info` or above is exported with its events at `info` or above, whatever `RUST_LOG` says. A
+  failed export is logged. A node flushes its last spans for at most three seconds when it exits, so a departure
   stays within Kubernetes's grace period even with the endpoint down.
 - The chaos agents' remaining variables name what they act on, and their defaults match the
   stacks: `NODE_COUNT`, `STATE_FILE`, `OLD_VERSION` and `NEW_VERSION` in both;

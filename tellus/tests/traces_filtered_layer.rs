@@ -49,6 +49,24 @@ async fn a_tell_inside_a_filtered_span_continues_the_nearest_exported_ancestor()
     assert_eq!(received.span_context.trace_id(), sender.trace_id());
 }
 
+/// A message told inside a filtered span whose parent is filtered too is received in a span whose
+/// parent is the exported span around both.
+#[tokio::test]
+async fn a_tell_inside_nested_filtered_spans_continues_the_exported_ancestor() {
+    install();
+    let (system, _) = filtering();
+    let (client, sender) = client_span();
+    let outer = client.in_scope(|| debug_span!("outer"));
+    assert_filtered(&outer);
+    let inner = outer.in_scope(|| debug_span!("inner"));
+    assert_filtered(&inner);
+
+    inner.in_scope(|| system.root().tell(Message::Note));
+
+    let received = received_span(system.root().actor_id(), |_| true).await;
+    assert_eq!(received.parent_span_id, sender.span_id());
+}
+
 /// A message told from `receive` inside a filtered span entered by hand is received in a span
 /// whose parent is the teller's `receive` span.
 #[tokio::test]
