@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796245448662,
+  "lastUpdate": 1796245450635,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -44221,6 +44221,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 146641,
             "range": "± 21643",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e92afb6024f19f159be0c68eaa70b4c48383e776",
+          "message": "Merge pull request #619 from tellus-rs/refactor/mode-types-after-core-types\n\nrefactor: declare the timer and stash modes after the core types",
+          "timestamp": "2026-12-02T21:55:36+01:00",
+          "tree_id": "8b005628e64c7912c7ad2221ae33a4600daadcfd",
+          "url": "https://github.com/tellus-rs/tellus/commit/e92afb6024f19f159be0c68eaa70b4c48383e776"
+        },
+        "date": 1796245450250,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3670074,
+            "range": "± 201904",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3649394,
+            "range": "± 158335",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1118758,
+            "range": "± 9343",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 136719,
+            "range": "± 3765",
             "unit": "ns/iter"
           }
         ]
