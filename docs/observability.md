@@ -55,12 +55,16 @@ tracing_subscriber::registry()
     .init();
 ```
 
+The OpenTelemetry layer's filter also selects the events it attaches to the exported spans: with
+the filter above, they carry the events at info or above, whatever the log filter says.
+
 With a log filter at debug, a message can be sent inside a span which the log layer keeps and the
 OpenTelemetry layer drops. tellus then carries the trace of the closest ancestor of that span which
 the OpenTelemetry layer exported. That lookup needs a subscriber built on
 `tracing_subscriber::Registry`, as above. With another subscriber such a message starts a trace of
 its own. In a `traces` build without the OpenTelemetry layer, every send inside a span makes that
-lookup in vain, which costs about 25 ns.
+lookup in vain, which costs about 25 ns from a span with one ancestor and about 10 ns more for each
+further one.
 
 ### Spans
 

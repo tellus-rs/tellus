@@ -38,9 +38,9 @@ pub struct Telemetry {
 
 impl Telemetry {
     /// Installs the global subscriber: log lines filtered by `RUST_LOG`, and with an OTLP endpoint
-    /// also every span at info or above, whatever `RUST_LOG` says, exported over gRPC as the
-    /// service of the given name and instance. Must be called within a Tokio runtime. A failed
-    /// export is logged.
+    /// also every span at info or above with its events at info or above, whatever `RUST_LOG`
+    /// says, exported over gRPC as the service of the given name and instance. Must be called
+    /// within a Tokio runtime. A failed export is logged.
     ///
     /// # Errors
     ///
