@@ -105,12 +105,12 @@ mod tests {
 
     impl EventSourced for Counter {
         type Command = ();
-        type Timers = Untimed;
-        type Stash = Unstashed;
         type Event = Increased;
         type State = ();
         type Snapshot = Nothing;
         type Error = !;
+        type Timers = Untimed;
+        type Stash = Unstashed;
 
         fn persistence_id(&self) -> PersistenceId {
             PersistenceId::new("counter", "1").expect("the segments are valid")

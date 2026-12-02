@@ -16,6 +16,13 @@ pub trait Actor {
     /// The type of the received messages.
     type Message;
 
+    /// The type of the state. For stateless actors use `()`.
+    type State;
+
+    /// The type of the failures returned by [Actor::init] and [Actor::receive]. For infallible
+    /// actors use [`!`](prim@never).
+    type Error: Error;
+
     /// Whether this actor uses timers: [Untimed](crate::Untimed), for an actor without timers, or
     /// [Timed](crate::Timed), which provides `start_timer` and `cancel_timer` on the context.
     type Timers: TimerMode;
@@ -23,13 +30,6 @@ pub trait Actor {
     /// Whether this actor stashes: [Unstashed](crate::Unstashed), for an actor without a stash, or
     /// [Stashed](crate::Stashed), which provides `stash` and `unstash_all` on the context.
     type Stash: StashMode;
-
-    /// The type of the state. For stateless actors use `()`.
-    type State;
-
-    /// The type of the failures returned by [Actor::init] and [Actor::receive]. For infallible
-    /// actors use [`!`](prim@never).
-    type Error: Error;
 
     /// Create the initial state, possibly spawning child actors or sending messages.
     ///

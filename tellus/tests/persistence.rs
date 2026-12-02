@@ -2411,12 +2411,12 @@ impl Counter {
 
 impl EventSourced for Counter {
     type Command = Command;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type Event = Increased;
     type State = u64;
     type Snapshot = Count;
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Stashed;
 
     fn persistence_id(&self) -> PersistenceId {
         persistence_id(self.entity_id)
@@ -2515,12 +2515,12 @@ impl TimedCounter {
 
 impl EventSourced for TimedCounter {
     type Command = Command;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type Event = Increased;
     type State = u64;
     type Snapshot = Count;
     type Error = Boom;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         self.counter.persistence_id()
@@ -2593,12 +2593,12 @@ impl Fragile {
 
 impl EventSourced for Fragile {
     type Command = Command;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = Increased;
     type State = u64;
     type Snapshot = Count;
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         persistence_id(self.entity_id)
@@ -2721,12 +2721,12 @@ where
     T: Clone + Default + Serialize + DeserializeOwned + Send + Sync + 'static,
 {
     type Command = HolderCommand<T>;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = Held<T>;
     type State = T;
     type Snapshot = Held<T>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         persistence_id(self.entity_id)
@@ -2899,12 +2899,12 @@ struct Watcher {
 
 impl EventSourced for Watcher {
     type Command = WatcherCommand;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = Nothing;
     type State = Option<ActorRef<()>>;
     type Snapshot = Nothing;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         persistence_id("watcher")
@@ -2980,10 +2980,10 @@ struct Child {
 
 impl Actor for Child {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -3015,10 +3015,10 @@ struct Parent {
 
 impl Actor for Parent {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         context.spawn_event_sourced(
@@ -3050,10 +3050,10 @@ struct HastyParent {
 
 impl Actor for HastyParent {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -3082,10 +3082,10 @@ struct UntimedParent {
 
 impl Actor for UntimedParent {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let child = context.spawn_event_sourced(
@@ -3121,10 +3121,10 @@ struct TimedParent {
 
 impl Actor for TimedParent {
     type Message = ();
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,

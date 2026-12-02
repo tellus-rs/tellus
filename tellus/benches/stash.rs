@@ -164,10 +164,10 @@ struct StashingState {
 
 impl Actor for Stashing {
     type Message = Tick;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type State = StashingState;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Stashed;
 
     fn init(
         &self,
@@ -239,12 +239,12 @@ struct StashingCounter {
 
 impl EventSourced for StashingCounter {
     type Command = IncreaseAt;
-    type Timers = Untimed;
-    type Stash = Stashed;
     type Event = Increased;
     type State = u64;
     type Snapshot = Count;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Stashed;
 
     fn persistence_id(&self) -> PersistenceId {
         PersistenceId::new("counter", "stashing").expect("the segments are valid")

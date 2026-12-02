@@ -42,10 +42,10 @@ struct Journal;
 
 impl Actor for Journal {
     type Message = Message;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Buffer;
     type Error = WriteFailed;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(Buffer {

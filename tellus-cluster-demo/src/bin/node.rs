@@ -267,10 +267,10 @@ struct Worker {
 
 impl Actor for Worker {
     type Message = Job;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         subscribe_listener(context, &self.heard);
@@ -392,10 +392,10 @@ struct LegacyWorker {
 
 impl Actor for LegacyWorker {
     type Message = LegacyJob;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         subscribe_listener(context, &self.heard);
@@ -473,10 +473,10 @@ struct Listener {
 
 impl Actor for Listener {
     type Message = Event;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())

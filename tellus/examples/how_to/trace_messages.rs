@@ -48,10 +48,10 @@ struct Cart;
 
 impl Actor for Cart {
     type Message = Price;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ActorRef<Price>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(context.spawn(Pricer))
@@ -75,10 +75,10 @@ struct Pricer;
 
 impl Actor for Pricer {
     type Message = Price;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())

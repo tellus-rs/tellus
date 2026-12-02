@@ -628,10 +628,10 @@ struct Clock {
 
 impl Actor for Clock {
     type Message = Message;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = u32;
     type Error = Failed;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,
@@ -693,10 +693,10 @@ struct UntimedParent {
 
 impl Actor for UntimedParent {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let child = context.spawn(Clock {
@@ -729,10 +729,10 @@ struct TimedParent {
 
 impl Actor for TimedParent {
     type Message = ();
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,
@@ -761,10 +761,10 @@ struct Echo(mpsc::UnboundedSender<u32>);
 
 impl Actor for Echo {
     type Message = u32;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -817,10 +817,10 @@ struct PanickingTimer(Arc<AtomicBool>, mpsc::UnboundedSender<()>);
 
 impl Actor for PanickingTimer {
     type Message = PanickingMessage;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,
@@ -864,10 +864,10 @@ struct Discarder {
 
 impl Actor for Discarder {
     type Message = Discard;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,
@@ -919,10 +919,10 @@ struct Rearmer {
 
 impl Actor for Rearmer {
     type Message = Rearm;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = ();
     type Error = Failed;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,
@@ -967,10 +967,10 @@ struct Holder(mpsc::UnboundedSender<()>);
 
 impl Actor for Holder {
     type Message = ReplyTo<u32>;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message, Timed>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -996,10 +996,10 @@ struct Flooder(mpsc::UnboundedSender<u32>);
 
 impl Actor for Flooder {
     type Message = Flood;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = u32;
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,
@@ -1048,10 +1048,10 @@ struct Replacer(mpsc::UnboundedSender<()>);
 
 impl Actor for Replacer {
     type Message = Backlog;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = u32;
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,
@@ -1108,10 +1108,10 @@ struct VendingMachine;
 
 impl Actor for VendingMachine {
     type Message = VendingMessage;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = Phase;
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message, Timed>) -> Result<Self::State, Self::Error> {
         Ok(Phase::Idle)
@@ -1264,10 +1264,10 @@ struct Customer(mpsc::UnboundedSender<CustomerMessage>);
 
 impl Actor for Customer {
     type Message = CustomerMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())

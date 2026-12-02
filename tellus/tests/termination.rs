@@ -475,10 +475,10 @@ struct Root(Terminated, mpsc::Sender<()>);
 
 impl Actor for Root {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         context.spawn(Child(self.0.child("child"), self.1.clone()));
@@ -500,10 +500,10 @@ struct Enduring(Terminated, mpsc::Sender<()>);
 
 impl Actor for Enduring {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         context.spawn(Child(self.0.child("child"), self.1.clone()));
@@ -541,10 +541,10 @@ where
     S: StashMode + 'static,
 {
     type Message = ActorRef<()>;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let parent = context.spawn(HastyParent::<T, S> {
@@ -587,10 +587,10 @@ where
     S: StashMode + 'static,
 {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -636,10 +636,10 @@ where
     S: StashMode + 'static,
 {
     type Message = ();
-    type Timers = T;
-    type Stash = S;
     type State = ();
     type Error = !;
+    type Timers = T;
+    type Stash = S;
 
     fn init(&self, _: &ActorContext<Self::Message, T, S>) -> Result<Self::State, Self::Error> {
         let _ = self.events.send(Event::UnbornInitialized);
@@ -677,10 +677,10 @@ struct Witness(mpsc::UnboundedSender<Witnessed>);
 
 impl Actor for Witness {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let subject = context.spawn(Subject(context.self_ref().clone()));
@@ -714,10 +714,10 @@ struct Subject(ActorRef<()>);
 
 impl Actor for Subject {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -750,10 +750,10 @@ struct StatefulParent(mpsc::UnboundedSender<Lifecycle>);
 
 impl Actor for StatefulParent {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ReportingState;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         context.spawn(ReportingChild(self.0.clone()));
@@ -784,10 +784,10 @@ struct ReportingChild(mpsc::UnboundedSender<Lifecycle>);
 
 impl Actor for ReportingChild {
     type Message = Nothing;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -821,10 +821,10 @@ struct Hoarder;
 
 impl Actor for Hoarder {
     type Message = Hoarded;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -867,10 +867,10 @@ struct Blocking {
 
 impl Actor for Blocking {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -894,10 +894,10 @@ struct Child(Terminated, mpsc::Sender<()>);
 
 impl Actor for Child {
     type Message = Nothing;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let grand_child = GrandChild {
@@ -925,10 +925,10 @@ struct GrandChild {
 
 impl Actor for GrandChild {
     type Message = Nothing;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let _ = self.started.try_send(());
@@ -950,10 +950,10 @@ struct Echo(mpsc::Sender<()>);
 
 impl Actor for Echo {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -976,10 +976,10 @@ struct SelfSender {
 
 impl Actor for SelfSender {
     type Message = SelfSend;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = usize;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     /// The mailbox is FIFO, hence `Done` arrives behind every `Tick` and the count it reports is
     /// the number of ticks which survived.
@@ -1029,10 +1029,10 @@ impl Drop for PanickingActor {
 
 impl Actor for PanickingActor {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -1066,10 +1066,10 @@ struct PanickingStateRoot(mpsc::Sender<ActorRef<Nothing>>);
 
 impl Actor for PanickingStateRoot {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let _ = self.0.try_send(context.spawn(PanickingStateChild));
@@ -1090,10 +1090,10 @@ struct PanickingStateChild;
 
 impl Actor for PanickingStateChild {
     type Message = Nothing;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = PanickingState;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(PanickingState)
@@ -1121,10 +1121,10 @@ struct FailingWithPanickingState;
 
 impl Actor for FailingWithPanickingState {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = PanickingState;
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(PanickingState)
@@ -1149,10 +1149,10 @@ struct Observer(mpsc::Sender<Observed>);
 
 impl Actor for Observer {
     type Message = ActorRef<Nothing>;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -1206,10 +1206,10 @@ struct HostileFailure {
 
 impl Actor for HostileFailure {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = HostileError;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         match self.failing {

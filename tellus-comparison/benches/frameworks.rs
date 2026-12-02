@@ -305,10 +305,10 @@ mod tellus_bench {
 
     impl Actor for Countdown {
         type Message = Tick;
-        type Timers = Untimed;
-        type Stash = Unstashed;
         type State = usize;
         type Error = !;
+        type Timers = Untimed;
+        type Stash = Unstashed;
 
         fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
             self.started.send(()).expect("tellus startup is awaited");
@@ -341,10 +341,10 @@ mod tellus_bench {
 
     impl Actor for Pinger {
         type Message = PingerMessage;
-        type Timers = Untimed;
-        type Stash = Unstashed;
         type State = Pinging;
         type Error = !;
+        type Timers = Untimed;
+        type Stash = Unstashed;
 
         fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
             let ponger = context.spawn(Ponger {
@@ -399,10 +399,10 @@ mod tellus_bench {
 
     impl Actor for Ponger {
         type Message = Ping;
-        type Timers = Untimed;
-        type Stash = Unstashed;
         type State = ();
         type Error = !;
+        type Timers = Untimed;
+        type Stash = Unstashed;
 
         fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
             self.started.send(()).expect("tellus startup is awaited");

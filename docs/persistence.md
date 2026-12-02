@@ -338,12 +338,12 @@ impl Versioned for Increased {
 
 impl EventSourced for Counter {
     type Command = Command;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = Increased;
     type State = u64;
     type Snapshot = Nothing;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         PersistenceId::new("counter", "1").expect("the segments are valid")

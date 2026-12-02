@@ -402,10 +402,10 @@ struct Responder;
 
 impl Actor for Responder {
     type Message = Request;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -457,10 +457,10 @@ struct BlockedResponder {
 
 impl Actor for BlockedResponder {
     type Message = BlockedRequest;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -507,10 +507,10 @@ struct Asker(mpsc::Sender<u64>);
 
 impl Actor for Asker {
     type Message = AskerMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let responder = context.spawn(Responder);
@@ -549,10 +549,10 @@ struct Coordinator(mpsc::Sender<u64>);
 
 impl Actor for Coordinator {
     type Message = CoordinatorMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ActorRef<KeeperMessage>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let keeper = context.spawn(Keeper);
@@ -595,10 +595,10 @@ struct ShortAsker(ActorRef<KeeperMessage>);
 
 impl Actor for ShortAsker {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.0.tell(KeeperMessage::Keep(context.reply_to(|_| ())));
@@ -622,10 +622,10 @@ struct PanickingAsker(mpsc::Sender<Option<u64>>);
 
 impl Actor for PanickingAsker {
     type Message = u64;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let keeper = context.spawn(Keeper);
@@ -657,10 +657,10 @@ struct Keeper;
 
 impl Actor for Keeper {
     type Message = KeeperMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Option<ReplyTo<u64>>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(None)
@@ -709,10 +709,10 @@ struct FragileResponder;
 
 impl Actor for FragileResponder {
     type Message = FragileRequest;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -762,10 +762,10 @@ struct BlockedAsker {
 
 impl Actor for BlockedAsker {
     type Message = BlockedAskerMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let _ = self

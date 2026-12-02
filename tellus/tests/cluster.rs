@@ -876,10 +876,10 @@ struct TraceServer;
 #[cfg(feature = "traces")]
 impl Actor for TraceServer {
     type Message = TraceRequest;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -1007,10 +1007,10 @@ struct TraceSubscriber;
 #[cfg(feature = "traces")]
 impl Actor for TraceSubscriber {
     type Message = TraceNote;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -1038,10 +1038,10 @@ struct TraceAsker {
 #[cfg(feature = "traces")]
 impl Actor for TraceAsker {
     type Message = SpanIds;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let reply_to = context.reply_to(|replying| replying);
@@ -1072,10 +1072,10 @@ struct EchoServer;
 
 impl Actor for EchoServer {
     type Message = Request;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = EchoState;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(EchoState::default())
@@ -1251,10 +1251,10 @@ struct Recorder {
 
 impl Actor for Recorder {
     type Message = Note;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -1602,10 +1602,10 @@ struct Computer;
 
 impl Actor for Computer {
     type Message = Job;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -1662,10 +1662,10 @@ struct LegacyComputer;
 
 impl Actor for LegacyComputer {
     type Message = LegacyJob;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -1785,10 +1785,10 @@ struct Keeper;
 
 impl Actor for Keeper {
     type Message = KeeperMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -1859,10 +1859,10 @@ struct Streamer;
 
 impl Actor for Streamer {
     type Message = StreamerMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -4881,10 +4881,10 @@ struct EchoClient {
 
 impl Actor for EchoClient {
     type Message = Reply;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = u32;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         for seq in 0..PINGS {
@@ -4932,10 +4932,10 @@ struct AskThenTellClient {
 
 impl Actor for AskThenTellClient {
     type Message = AskerMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = bool;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.server.tell(Request::AskThenTell {
@@ -4983,10 +4983,10 @@ struct Responder;
 
 impl Actor for Responder {
     type Message = ForwardedRequest;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -5017,10 +5017,10 @@ struct SerdeRoundTrip {
 
 impl Actor for SerdeRoundTrip {
     type Message = AskerMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let fail = |message: String| {
@@ -5083,10 +5083,10 @@ struct OrderedWatch {
 
 impl Actor for OrderedWatch {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = OrderedWatchState;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.keeper.tell(KeeperMessage::Spawn {
@@ -5161,10 +5161,10 @@ struct TerminateChild {
 
 impl Actor for TerminateChild {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Option<ActorRef<StreamerMessage>>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.keeper.tell(KeeperMessage::Spawn {
@@ -5219,10 +5219,10 @@ struct WatchTerminated {
 
 impl Actor for WatchTerminated {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         context.watch(&self.child);
@@ -5256,10 +5256,10 @@ struct UnwatchClient {
 
 impl Actor for UnwatchClient {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = u32;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.keeper.tell(KeeperMessage::Spawn {
@@ -5321,10 +5321,10 @@ struct TwoWatchers {
 
 impl Actor for TwoWatchers {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = usize;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.keeper.tell(KeeperMessage::Spawn {
@@ -5377,10 +5377,10 @@ struct ChildWatcher {
 
 impl Actor for ChildWatcher {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         context.watch(&self.child);
@@ -5416,10 +5416,10 @@ struct HeadOfLine {
 
 impl Actor for HeadOfLine {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = HeadOfLineState;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         for _ in 0..BULK_TARGETS {
@@ -5527,10 +5527,10 @@ struct Oversize {
 
 impl Actor for Oversize {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.keeper.tell(KeeperMessage::Spawn {
@@ -5603,10 +5603,10 @@ impl BenchEcho {
 
 impl Actor for BenchEcho {
     type Message = Reply;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = BenchState;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let sent = self.window.min(self.total);
@@ -5663,10 +5663,10 @@ struct BenchBulk {
 
 impl Actor for BenchBulk {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Option<BenchBulkState>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.keeper.tell(KeeperMessage::Spawn {
@@ -5735,10 +5735,10 @@ struct SeverFifo {
 
 impl Actor for SeverFifo {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Option<SeverFifoState>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.keeper.tell(KeeperMessage::Spawn {
@@ -5818,10 +5818,10 @@ struct SeverTerminated {
 
 impl Actor for SeverTerminated {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Option<SeverTerminatedState>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.keeper.tell(KeeperMessage::Spawn {
@@ -5901,10 +5901,10 @@ struct LostTerminated {
 
 impl Actor for LostTerminated {
     type Message = ClientEvent;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = Option<ActorRef<StreamerMessage>>;
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,
@@ -5981,10 +5981,10 @@ where
     N: Send + 'static,
 {
     type Message = ClientEvent;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         context.watch(&self.subject);
@@ -6021,10 +6021,10 @@ struct DepartureWatch {
 
 impl Actor for DepartureWatch {
     type Message = Reply;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = u32;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         context.watch(&self.subject);
@@ -6077,10 +6077,10 @@ struct PingOnce {
 
 impl Actor for PingOnce {
     type Message = Reply;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.server.tell(Request::Ping {

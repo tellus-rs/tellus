@@ -204,10 +204,10 @@ where
     S: Fn(&K, &ActorContext<HostEnvelope<K, M>>) -> ActorRef<Hosted<M>> + Send + 'static,
 {
     type Message = HostEnvelope<K, M>;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = State<K, M>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let mut state = State::default();
@@ -369,10 +369,10 @@ struct Ticker {
 
 impl Actor for Ticker {
     type Message = Tick;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = AbortSleeping;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let ticker = context.self_ref().clone();

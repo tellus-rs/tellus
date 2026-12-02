@@ -121,12 +121,12 @@ impl Versioned for Deposited {
 
 impl EventSourced for Ledger {
     type Command = Command;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = Deposited;
     type State = Vec<u64>;
     type Snapshot = Nothing;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         PersistenceId::new("ledger", "1").expect("the segments are valid")

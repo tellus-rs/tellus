@@ -84,10 +84,10 @@ struct Overseer {
 
 impl Actor for Overseer {
     type Message = Nothing;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let loader = context.spawn_event_sourced_with_config(
@@ -121,12 +121,12 @@ struct Loader;
 
 impl EventSourced for Loader {
     type Command = Command;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = Loaded;
     type State = u64;
     type Snapshot = Nothing;
     type Error = ToxicValue;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         PersistenceId::new("loader", "example").expect("the segments are valid")

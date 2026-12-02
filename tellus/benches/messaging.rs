@@ -256,10 +256,10 @@ struct Countdown {
 
 impl Actor for Countdown {
     type Message = Tick;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = usize;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(self.messages)
@@ -296,10 +296,10 @@ struct Probing {
 
 impl Actor for Probing {
     type Message = Tick;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = usize;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(self.messages)
@@ -337,10 +337,10 @@ struct IdleTimeout {
 
 impl Actor for IdleTimeout {
     type Message = Tick;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = usize;
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,
@@ -378,10 +378,10 @@ struct PingPongRoot {
 
 impl Actor for PingPongRoot {
     type Message = Go;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = usize;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(self.pairs)
@@ -417,10 +417,10 @@ struct Pinger {
 
 impl Actor for Pinger {
     type Message = Pong;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Pinging;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let ponger = context.spawn(Ponger {
@@ -464,10 +464,10 @@ struct Ponger {
 
 impl Actor for Ponger {
     type Message = Ping;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -492,10 +492,10 @@ struct FanOutRoot {
 
 impl Actor for FanOutRoot {
     type Message = Go;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = FanningOut;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let workers = (0..self.workers)

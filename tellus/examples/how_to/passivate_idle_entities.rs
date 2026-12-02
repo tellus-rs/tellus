@@ -54,10 +54,10 @@ struct Session {
 
 impl Actor for Session {
     type Message = Hosted<Visit>;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = u64;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         println!("Session of {} started", self.visitor);

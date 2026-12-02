@@ -80,12 +80,12 @@ struct Counter {
 
 impl EventSourced for Counter {
     type Command = Hosted<Command>;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type Event = Increased;
     type State = u64;
     type Snapshot = Nothing;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn persistence_id(&self) -> PersistenceId {
         PersistenceId::new("counter", self.key.to_string()).expect("a number is a valid ID segment")

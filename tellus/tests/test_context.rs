@@ -329,10 +329,10 @@ struct Summer;
 
 impl Actor for Summer {
     type Message = u32;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = u32;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(0)
@@ -361,10 +361,10 @@ enum Chat {
 
 impl Actor for Chatter {
     type Message = Chat;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -390,10 +390,10 @@ struct BlockingChild {
 
 impl Actor for BlockingChild {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Barrier;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(self
@@ -436,10 +436,10 @@ struct Reporter {
 
 impl Actor for Reporter {
     type Message = u32;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -480,10 +480,10 @@ impl Drop for NotifyOnDrop {
 
 impl Actor for Notifier {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = NotifyOnDrop;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let _ = self.dropped_tx.send(Event::Initialized);

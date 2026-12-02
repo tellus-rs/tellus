@@ -59,10 +59,10 @@ struct Manager;
 
 impl Actor for Manager {
     type Message = RequestJob;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Managing;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         // ANCHOR: spawn
@@ -131,10 +131,10 @@ struct Worker {
 
 impl Actor for Worker {
     type Message = Next;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     // ANCHOR: init
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {

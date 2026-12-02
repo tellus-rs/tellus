@@ -537,10 +537,10 @@ struct Counter {
 
 impl Actor for Counter {
     type Message = CounterMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = u32;
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(0)
@@ -580,10 +580,10 @@ struct FailOnReinitialization {
 
 impl Actor for FailOnReinitialization {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         if self.inits.fetch_add(1, SeqCst) > 0 {
@@ -611,10 +611,10 @@ struct FailInit {
 
 impl Actor for FailInit {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.inits.fetch_add(1, SeqCst);
@@ -640,10 +640,10 @@ struct BackoffParent {
 
 impl Actor for BackoffParent {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let policy = backoff_strategy(
@@ -679,10 +679,10 @@ struct StoppingRoot {
 
 impl Actor for StoppingRoot {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         if let Some(middle) = self
@@ -722,10 +722,10 @@ struct Sibling(mpsc::Sender<()>);
 
 impl Actor for Sibling {
     type Message = Nothing;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -758,10 +758,10 @@ struct RestartingMiddle {
 
 impl Actor for RestartingMiddle {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         self.inits.fetch_add(1, SeqCst);
@@ -799,10 +799,10 @@ struct BlockedInInit {
 
 impl Actor for BlockedInInit {
     type Message = Nothing;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let _ = self.blocked_tx.try_send(());
@@ -827,10 +827,10 @@ struct Parent {
 
 impl Actor for Parent {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let child = Child {
@@ -858,10 +858,10 @@ struct Child {
 
 impl Actor for Child {
     type Message = Nothing;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = Alive;
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let alive = Alive::new(self.alive.clone());
@@ -903,10 +903,10 @@ struct WatchingParent {
 
 impl Actor for WatchingParent {
     type Message = ();
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         if self.inits.fetch_add(1, SeqCst) == 0 {
@@ -937,10 +937,10 @@ struct Idle;
 
 impl Actor for Idle {
     type Message = Nothing;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = Boom;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())

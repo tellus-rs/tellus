@@ -19,14 +19,6 @@ where
     /// The type of the received commands.
     type Command;
 
-    /// Whether this actor uses timers: [Untimed](crate::Untimed), for an actor without timers, or
-    /// [Timed](crate::Timed), which provides `start_timer` and `cancel_timer` on the context.
-    type Timers: TimerMode;
-
-    /// Whether this actor stashes: [Unstashed](crate::Unstashed), for an actor without a stash, or
-    /// [Stashed](crate::Stashed), which provides `stash` and `unstash_all` on the context.
-    type Stash: StashMode;
-
     /// The type of the persisted events.
     type Event: Versioned;
 
@@ -39,6 +31,14 @@ where
     /// The type of the failures returned by the fallible methods. For infallible actors use
     /// [`!`](prim@never).
     type Error: Error;
+
+    /// Whether this actor uses timers: [Untimed](crate::Untimed), for an actor without timers, or
+    /// [Timed](crate::Timed), which provides `start_timer` and `cancel_timer` on the context.
+    type Timers: TimerMode;
+
+    /// Whether this actor stashes: [Unstashed](crate::Unstashed), for an actor without a stash, or
+    /// [Stashed](crate::Stashed), which provides `stash` and `unstash_all` on the context.
+    type Stash: StashMode;
 
     /// The stable identity of this actor's event stream, chosen by the application and unchanged
     /// across incarnations; unrelated to [ActorId](crate::ActorId), which is fresh per spawn.

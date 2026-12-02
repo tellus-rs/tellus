@@ -497,10 +497,10 @@ struct Root {
 
 impl Actor for Root {
     type Message = RootMessage;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ActorRef<HostEnvelope<u8, Message>>;
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let entities = self.entities.clone();
@@ -548,10 +548,10 @@ struct Entity {
 
 impl Actor for Entity {
     type Message = Hosted<Message>;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
@@ -615,10 +615,10 @@ struct Busy(mpsc::UnboundedSender<(u32, u32)>);
 
 impl Actor for Busy {
     type Message = Hosted<BusyMessage>;
-    type Timers = Timed;
-    type Stash = Unstashed;
     type State = (u32, u32);
     type Error = !;
+    type Timers = Timed;
+    type Stash = Unstashed;
 
     fn init(
         &self,
@@ -668,10 +668,10 @@ struct Lingering {
 
 impl Actor for Lingering {
     type Message = Hosted<LingerMessage>;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, context: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         let release = self
@@ -721,10 +721,10 @@ struct Clinging {
 
 impl Actor for Clinging {
     type Message = Nothing;
-    type Timers = Untimed;
-    type Stash = Unstashed;
     type State = ();
     type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
 
     fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
         Ok(())
