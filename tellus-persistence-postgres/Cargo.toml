@@ -24,7 +24,7 @@ composed               = { workspace = true }
 serde                  = { workspace = true, features = [ "derive" ] }
 testcontainers-modules = { workspace = true, features = [ "postgres" ] }
 tokio                  = { workspace = true, features = [ "macros", "rt-multi-thread" ] }
-tracing-subscriber     = { workspace = true, features = [ "env-filter", "fmt", "json" ] }
+tracing-subscriber     = { workspace = true, features = [ "ansi", "env-filter", "fmt", "json", "smallvec", "tracing-log" ] }
 tellus                 = { workspace = true, features = [ "persistence-tests" ] }
 
 [[example]]

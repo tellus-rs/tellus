@@ -82,11 +82,11 @@ Tasks are defined in the [justfile](justfile):
   `fairness.rs`, `host.rs`, `host_persistence.rs`, `how_to_unit_test.rs`, `how_to_unit_test_event_sourced.rs`,
   `persistence_tests.rs`, `pipe_to_self.rs`, `queued.rs`, `stash.rs`, `supervision.rs`, `termination.rs`,
   `test_context.rs`, `test_context_persistence.rs`, `timers.rs`, `traces.rs`,
-  `traces_persistence.rs`, `traces_without_layer.rs`, `watch.rs`, plus `cluster.rs`,
+  `traces_filtered_layer.rs`, `traces_persistence.rs`, `traces_without_layer.rs`, `watch.rs`, plus `cluster.rs`,
   which needs `--features cluster-dev,__internal`, has no test harness and runs its scenarios from `main`,
   spawning itself as further nodes. `test_context.rs` and `how_to_unit_test.rs` need `--features
   test-util`, and `test_context_persistence.rs` and `how_to_unit_test_event_sourced.rs` also
-  `persistence`; the three trace targets need `traces`, `traces_persistence.rs` also
+  `persistence`; the four trace targets need `traces`, `traces_persistence.rs` also
   `persistence-in-memory`, and `cluster.rs` runs its trace scenario only with `traces`; each target declares these as `required-features` in `tellus/Cargo.toml`. `timers.rs` holds one scheduler-sensitive test,
   `stale_timers_do_not_delay_a_stop`, which is `#[ignore]`d and runs only with `-- --ignored`.
 - Examples: `cargo run --quiet -p tellus --example getting_started_01_hello` and so on. The
@@ -187,6 +187,10 @@ Benchmarks:
 - `just bench-gossip <size>`: the gossip bytes per second of an idle cluster of `size` nodes
   (default 5), this process and `size - 1` spawned ones, after a warm-up, from the `__internal` counter `cluster::gossip_bytes`;
   not part of CI.
+- `just bench-traces`, plus `bench-traces-save <baseline>` / `bench-traces-compare <baseline>`:
+  the throughput of `tell` in a `traces` build (`tellus/benches/traces.rs`) from an exported span,
+  from a debug span which a log layer keeps and the OpenTelemetry layer drops, and from a span with
+  only a log layer installed, timing the sends alone; not part of CI or the sweeps.
 - `just bench-streams <streams>`: bulk throughput from one node to one actor and ask latency p50,
   p99 and p99.9 towards echo actors on the target's node and on a third node during the transfer,
   with `max_streams_per_peer` set to `streams` (default 16) on every node; not part of CI.
@@ -417,7 +421,7 @@ Item order within a file:
   `EventLog`. Both stacks also run `grafana/otel-lgtm`, Grafana at port 3000: the nodes, built
   with tellus's `traces`, the verifier and, on Compose, Caddy (tracing `/cluster` only) export spans
   to it over OTLP. The demo lib's `telemetry` module installs the export, off without an endpoint
-  and filtered by `RUST_LOG` like the logs, carries the W3C trace context across the verifier's
+  exporting every span at info whatever `RUST_LOG` says, which filters the log lines only, carries the W3C trace context across the verifier's
   `GET /probe` and its load balancer check `GET /cluster` (not the per-node views), and bounds
   the flush at exit by `FLUSH_DEADLINE`, so a departure fits Kubernetes's grace period. The crate is
   a default workspace member gated by `just all`; only running a stack is manual. Read its README and `k8s/README.md` before changing either stack.

@@ -41,7 +41,7 @@ persistence-in-memory = [ "persistence" ]
 persistence-tests     = [ "persistence" ]
 serde                 = [ "dep:jiff", "dep:serde" ]
 test-util             = [  ]
-traces                = [ "dep:opentelemetry", "dep:tracing-opentelemetry" ]
+traces                = [ "dep:opentelemetry", "dep:tracing-opentelemetry", "dep:tracing-subscriber" ]
 
 [dependencies]
 ciborium              = { workspace = true, optional = true }
@@ -60,6 +60,7 @@ thiserror             = { workspace = true }
 tokio                 = { version = "1", features = [ "macros", "rt", "sync", "time" ] }
 tracing               = { workspace = true }
 tracing-opentelemetry = { workspace = true, optional = true }
+tracing-subscriber    = { workspace = true, features = [ "registry" ], optional = true }
 trait-variant         = { workspace = true, optional = true }
 uuid                  = { version = "1.24", features = [ "v7" ] }
 x509-parser           = { workspace = true, optional = true }
@@ -81,7 +82,7 @@ serde_json           = { workspace = true }
 serde_with           = { workspace = true }
 tempfile             = { workspace = true }
 tokio                = { workspace = true, features = [ "fs", "macros", "net", "process", "rt-multi-thread", "signal", "test-util", "time" ] }
-tracing-subscriber   = { workspace = true, features = [ "env-filter", "fmt", "json" ] }
+tracing-subscriber   = { workspace = true, features = [ "ansi", "env-filter", "fmt", "json", "smallvec", "tracing-log" ] }
 
 [[example]]
 name = "getting_started_01_hello"
@@ -272,6 +273,11 @@ name              = "stash"
 harness           = false
 required-features = [ "persistence-in-memory" ]
 
+[[bench]]
+name              = "traces"
+harness           = false
+required-features = [ "traces" ]
+
 [[test]]
 name              = "cluster"
 harness           = false
@@ -307,6 +313,10 @@ required-features = [ "persistence", "test-util" ]
 
 [[test]]
 name              = "traces"
+required-features = [ "traces" ]
+
+[[test]]
+name              = "traces_filtered_layer"
 required-features = [ "traces" ]
 
 [[test]]

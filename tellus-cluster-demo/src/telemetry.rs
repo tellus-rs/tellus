@@ -18,7 +18,9 @@ use std::time::Duration;
 use tower_http::trace::TraceLayer;
 use tracing::{Span, field::Empty, info_span, warn};
 use tracing_opentelemetry::{OpenTelemetrySpanExt, SetParentError};
-use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
+use tracing_subscriber::{
+    EnvFilter, Layer, filter::LevelFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt,
+};
 
 /// How long one export to the OTLP endpoint may take.
 const EXPORT_TIMEOUT: Duration = Duration::from_secs(2);
@@ -36,9 +38,9 @@ pub struct Telemetry {
 
 impl Telemetry {
     /// Installs the global subscriber: log lines filtered by `RUST_LOG`, and with an OTLP endpoint
-    /// also every span, exported over gRPC as the service of the given name and instance. Must be
-    /// called within a Tokio runtime. `RUST_LOG` selects the exported spans too, so below `info`
-    /// none are exported. A failed export is logged.
+    /// also every span at info or above, whatever `RUST_LOG` says, exported over gRPC as the
+    /// service of the given name and instance. Must be called within a Tokio runtime. A failed
+    /// export is logged.
     ///
     /// # Errors
     ///
@@ -58,14 +60,15 @@ impl Telemetry {
             })
             .transpose()?
             .map(|exporter| provider(exporter, service_name, instance));
-        let layer = provider.as_ref().map(|provider| {
-            tracing_opentelemetry::layer().with_tracer(provider.tracer(service_name))
+        let traces_layer = provider.as_ref().map(|provider| {
+            tracing_opentelemetry::layer()
+                .with_tracer(provider.tracer(service_name))
+                .with_filter(LevelFilter::INFO)
         });
 
         tracing_subscriber::registry()
-            .with(EnvFilter::from_default_env())
-            .with(fmt::layer())
-            .with(layer)
+            .with(fmt::layer().with_filter(EnvFilter::from_default_env()))
+            .with(traces_layer)
             .init();
         Ok(Self { provider })
     }

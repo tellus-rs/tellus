@@ -52,7 +52,7 @@ tower-http             = { version = "0.6", default-features = false }
 tower-test             = { version = "0.4" }
 tracing                = { version = "0.1" }
 tracing-opentelemetry  = { version = "0.34", default-features = false }
-tracing-subscriber     = { version = "0.3" }
+tracing-subscriber     = { version = "0.3", default-features = false }
 trait-variant          = { version = "0.1" }
 x509-parser            = { version = "0.18" }
 tellus                 = { path = "tellus", version = "0.6.0" }
