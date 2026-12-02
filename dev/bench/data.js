@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796205047150,
+  "lastUpdate": 1796205048629,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -50865,6 +50865,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4670943,
             "range": "± 317001",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c83ffabdc307a3db23a40635994fdcd570b042fd",
+          "message": "Merge pull request #601 from tellus-rs/dependabot/cargo/cargo-major-5d98fa5e41\n\nbuild(deps): Bump hotpath from 0.32.1 to 0.33.0 in the cargo-major group across 1 directory",
+          "timestamp": "2026-12-02T10:43:00+01:00",
+          "tree_id": "b7fa6d5bd8e070a5a1038c12598730dca33b9838",
+          "url": "https://github.com/tellus-rs/tellus/commit/c83ffabdc307a3db23a40635994fdcd570b042fd"
+        },
+        "date": 1796205048406,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 25374631,
+            "range": "± 641298",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 26689521,
+            "range": "± 252486",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 3956845,
+            "range": "± 24383",
             "unit": "ns/iter"
           }
         ]
