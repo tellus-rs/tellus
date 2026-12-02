@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796242296367,
+  "lastUpdate": 1796245448662,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -30179,6 +30179,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 24844276,
             "range": "± 626070",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e92afb6024f19f159be0c68eaa70b4c48383e776",
+          "message": "Merge pull request #619 from tellus-rs/refactor/mode-types-after-core-types\n\nrefactor: declare the timer and stash modes after the core types",
+          "timestamp": "2026-12-02T21:55:36+01:00",
+          "tree_id": "8b005628e64c7912c7ad2221ae33a4600daadcfd",
+          "url": "https://github.com/tellus-rs/tellus/commit/e92afb6024f19f159be0c68eaa70b4c48383e776"
+        },
+        "date": 1796245446175,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 9532125,
+            "range": "± 1430440",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9651545,
+            "range": "± 573104",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 784130,
+            "range": "± 20208",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 564511,
+            "range": "± 9976",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4717161,
+            "range": "± 89503",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3315040,
+            "range": "± 63755",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18457112,
+            "range": "± 754958",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 19273096,
+            "range": "± 632538",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18292851,
+            "range": "± 505487",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 18996516,
+            "range": "± 799055",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 17860189,
+            "range": "± 802005",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 19507129,
+            "range": "± 895344",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 25188544,
+            "range": "± 1341226",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 17992329,
+            "range": "± 470524",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 19084815,
+            "range": "± 528157",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 25218286,
+            "range": "± 843482",
             "unit": "ns/iter"
           }
         ]
