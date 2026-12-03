@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796249805163,
+  "lastUpdate": 1796325822983,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -30539,6 +30539,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 26321033,
             "range": "± 764731",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "60825b8ed5916939753fb9622c3d8ad639848b02",
+          "message": "Merge pull request #623 from tellus-rs/docs/stash-order-after-a-restart\n\ndocs: say which order a restart hands the stash back in",
+          "timestamp": "2026-12-03T20:14:13+01:00",
+          "tree_id": "f60f6eb2b32bc336af5a2306e5c0a420d99ddb02",
+          "url": "https://github.com/tellus-rs/tellus/commit/60825b8ed5916939753fb9622c3d8ad639848b02"
+        },
+        "date": 1796325820643,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 8742305,
+            "range": "± 931635",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9072896,
+            "range": "± 740914",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 674914,
+            "range": "± 16233",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 554362,
+            "range": "± 9429",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4672084,
+            "range": "± 86051",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3269835,
+            "range": "± 34467",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18137112,
+            "range": "± 562916",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 19346984,
+            "range": "± 691097",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 17824692,
+            "range": "± 534488",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 19306410,
+            "range": "± 652850",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 17625039,
+            "range": "± 725679",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 19072778,
+            "range": "± 421429",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 25067715,
+            "range": "± 862134",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 17242134,
+            "range": "± 456448",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 19357939,
+            "range": "± 514365",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 25148407,
+            "range": "± 778777",
             "unit": "ns/iter"
           }
         ]
