@@ -948,6 +948,168 @@ mod tests {
         );
     }
 
+    /// A restart in a drain hands an item which the drain stashed again back after the rest of the
+    /// drain. Of 1, 2 and 3 the drain stashes 1 again and fails on 2. The new state receives 3
+    /// ahead of 1.
+    #[test]
+    fn a_restart_in_a_drain_hands_an_item_stashed_again_back_after_the_rest() {
+        let mut stash = Stash::new(MailboxCapacity::Unbounded);
+        for item in [1, 2, 3] {
+            stash_settled(&mut stash, Incoming::Message(item));
+        }
+        stash.request_unstash_all();
+        stash.settle();
+
+        assert_eq!(unstashed(&mut stash), Incoming::Message(1));
+        stash_settled(&mut stash, Incoming::Message(1));
+        assert_eq!(unstashed(&mut stash), Incoming::Message(2));
+        assert!(stash.hand_back_all().is_empty());
+
+        assert_eq!(
+            handed_back(&mut stash),
+            [Incoming::Message(3), Incoming::Message(1)]
+        );
+    }
+
+    /// A restart in a drain hands an item stashed behind the `unstash_all` which began the drain
+    /// back after the rest of the drain. With 2 and 1 stashed, one item calls `unstash_all` and
+    /// then stashes 9, and the drain fails on 2. The new state receives 1 ahead of 9.
+    #[test]
+    fn a_restart_in_a_drain_hands_an_item_stashed_behind_unstash_all_back_after_the_rest() {
+        let mut stash = Stash::new(MailboxCapacity::Unbounded);
+        for item in [2, 1] {
+            stash_settled(&mut stash, Incoming::Message(item));
+        }
+        stash.request_unstash_all();
+        stash_settled(&mut stash, Incoming::Message(9));
+
+        assert_eq!(unstashed(&mut stash), Incoming::Message(2));
+        assert!(stash.hand_back_all().is_empty());
+
+        assert_eq!(
+            handed_back(&mut stash),
+            [Incoming::Message(1), Incoming::Message(9)]
+        );
+    }
+
+    /// A restart in a drain hands a message which the drain stashed again back after a terminated
+    /// signal in the rest of the drain. Of the message 1, 2 and the signal the drain stashes 1
+    /// again and fails on 2. The new state receives the signal ahead of 1.
+    #[test]
+    fn a_restart_in_a_drain_hands_a_message_stashed_again_back_after_a_signal() {
+        let actor_id = ActorId::new();
+        let mut stash = Stash::new(MailboxCapacity::Unbounded);
+        for incoming in [
+            Incoming::Message(1),
+            Incoming::Message(2),
+            Incoming::Terminated(actor_id),
+        ] {
+            stash_settled(&mut stash, incoming);
+        }
+        stash.request_unstash_all();
+        stash.settle();
+
+        assert_eq!(unstashed(&mut stash), Incoming::Message(1));
+        stash_settled(&mut stash, Incoming::Message(1));
+        assert_eq!(unstashed(&mut stash), Incoming::Message(2));
+        assert!(stash.hand_back_all().is_empty());
+
+        assert_eq!(
+            handed_back(&mut stash),
+            [Incoming::Terminated(actor_id), Incoming::Message(1)]
+        );
+    }
+
+    /// A restart in a drain hands a terminated signal stashed behind the `unstash_all` which began
+    /// the drain back after the rest of the drain. With 2 and the message 1 stashed, the signal's
+    /// `receive` calls `unstash_all` and then stashes the signal, and the drain fails on 2. The new
+    /// state receives 1 ahead of the signal.
+    #[test]
+    fn a_restart_in_a_drain_hands_a_signal_stashed_behind_unstash_all_back_after_the_rest() {
+        let actor_id = ActorId::new();
+        let mut stash = Stash::new(MailboxCapacity::Unbounded);
+        for item in [2, 1] {
+            stash_settled(&mut stash, Incoming::Message(item));
+        }
+        stash.request_unstash_all();
+        stash_settled(&mut stash, Incoming::Terminated(actor_id));
+
+        assert_eq!(unstashed(&mut stash), Incoming::Message(2));
+        assert!(stash.hand_back_all().is_empty());
+
+        assert_eq!(
+            handed_back(&mut stash),
+            [Incoming::Message(1), Incoming::Terminated(actor_id)]
+        );
+    }
+
+    /// A restart in a second drain, begun by an `unstash_all` made during the first, hands the
+    /// stash back in the order of each item's last `stash`. With 0 and the message 1 stashed, the
+    /// signal's `receive` calls `unstash_all` and then stashes the signal. The first drain stashes
+    /// 0 again, and 1 calls `unstash_all` and stashes itself again. The second drain stashes the
+    /// signal again and fails on 0. The new state receives 1 ahead of the signal.
+    #[test]
+    fn a_restart_in_a_second_drain_hands_a_signal_back_after_a_message_stashed_before_it() {
+        let actor_id = ActorId::new();
+        let mut stash = Stash::new(MailboxCapacity::Unbounded);
+        for item in [0, 1] {
+            stash_settled(&mut stash, Incoming::Message(item));
+        }
+        stash.request_unstash_all();
+        stash_settled(&mut stash, Incoming::Terminated(actor_id));
+
+        assert_eq!(unstashed(&mut stash), Incoming::Message(0));
+        stash_settled(&mut stash, Incoming::Message(0));
+        assert_eq!(unstashed(&mut stash), Incoming::Message(1));
+        stash.request_unstash_all();
+        stash_settled(&mut stash, Incoming::Message(1));
+        assert!(!stash.has_unstashed());
+        stash.settle();
+
+        assert_eq!(unstashed(&mut stash), Incoming::Terminated(actor_id));
+        stash_settled(&mut stash, Incoming::Terminated(actor_id));
+        assert_eq!(unstashed(&mut stash), Incoming::Message(0));
+        assert!(stash.hand_back_all().is_empty());
+
+        assert_eq!(
+            handed_back(&mut stash),
+            [Incoming::Message(1), Incoming::Terminated(actor_id)]
+        );
+    }
+
+    /// An item which `init` stashed after a restart sits in the stash ahead of what the drain
+    /// stashes again, and a restart in that drain hands it back there. With 1, 2 and 3 handed back
+    /// by a restart, `init` stashes 9, and the drain stashes 1 again and fails on 2. The new state
+    /// receives 3, 9 and 1 in that order.
+    #[test]
+    fn a_restart_in_a_drain_hands_an_item_stashed_by_init_back_ahead_of_one_stashed_again() {
+        let mut stash = Stash::new(MailboxCapacity::Unbounded);
+        for item in [1, 2, 3] {
+            stash_settled(&mut stash, Incoming::Message(item));
+        }
+        assert!(stash.hand_back_all().is_empty());
+        assert!(
+            stash
+                .request_stash(Incoming::Message(9), Trace::default())
+                .is_ok()
+        );
+        stash.settle_at_start();
+
+        assert_eq!(unstashed(&mut stash), Incoming::Message(1));
+        stash_settled(&mut stash, Incoming::Message(1));
+        assert_eq!(unstashed(&mut stash), Incoming::Message(2));
+        assert!(stash.hand_back_all().is_empty());
+
+        assert_eq!(
+            handed_back(&mut stash),
+            [
+                Incoming::Message(3),
+                Incoming::Message(9),
+                Incoming::Message(1)
+            ]
+        );
+    }
+
     /// Dropping the signals of an actor removes them from the unstashed and stashed items and from
     /// the requests, and a pending release still hands back the rest.
     #[test]
@@ -1036,5 +1198,25 @@ mod tests {
             stash.pop_unstashed().map(|envelope| envelope.incoming),
             None
         );
+    }
+
+    fn stash_settled(stash: &mut Stash<u32>, incoming: Incoming<u32>) {
+        assert!(stash.request_stash(incoming, Trace::default()).is_ok());
+        stash.settle();
+    }
+
+    fn unstashed(stash: &mut Stash<u32>) -> Incoming<u32> {
+        stash
+            .pop_unstashed()
+            .expect("an item is unstashed")
+            .incoming
+    }
+
+    fn handed_back(stash: &mut Stash<u32>) -> Vec<Incoming<u32>> {
+        let mut incomings = Vec::new();
+        while let Some(envelope) = stash.pop_unstashed() {
+            incomings.push(envelope.incoming);
+        }
+        incomings
     }
 }

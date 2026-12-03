@@ -378,9 +378,12 @@ mailbox and frees its capacity, so a bounded actor holds at most twice its capac
 stash together. `queued` counts the mailbox only.
 
 The stash lives on the context ([`stash.rs`](../tellus/src/stash.rs)). A restart hands every stashed
-item back, as Akka classic's `preRestart` does, so the new state receives them first, in order. That
-is after `init`, or after recovery and `recovered` for an event-sourced actor, and the new state
-decides for itself. Termination drops the stashed items like the queued ones, under
+item back. After `init`, or after recovery and `recovered` for an event-sourced actor, the new state
+first receives the rest of a drain which the restart interrupted, and then the stashed items in the
+order of each item's last `stash`. Had nothing failed, the drain would have gone on with its rest,
+and the actor's next `unstash_all` would have handed back the stash in that order. An Akka Typed
+`StashBuffer` kept across the restart holds the items in the same order. The new state decides for
+itself what to do with them. Termination drops the stashed items like the queued ones, under
 `drop_containing_panic`, so a `ReplyTo` stashed inside a request resolves its `ask` as `NoReply`.
 `unwatch` drops every terminated signal of the unwatched actor from the stash. That includes the
 signals already unstashed but not received yet, and those stashed earlier in the same `receive`. A
@@ -853,8 +856,8 @@ has to wait for the actor, since `tell` returns before the message is handled.
   loop fires a due timer between two items, so it can also land behind messages which arrived
   while the actor was busy, e.g. in a long `receive` or an event-sourced settlement.
 - Stashed items are received after `unstash_all`, ahead of a due timer and of the mailbox but behind
-  a stop by the parent, in the order they were stashed. A drain cannot starve the mailbox. A restart
-  hands the stash back to the new state, and termination drops it like the mailbox.
+  a stop by the parent, in the order of each item's last `stash`. A drain cannot starve the mailbox.
+  A restart hands the stash back to the new state, and termination drops it like the mailbox.
 - A host has at most one incarnation of an entity at any time: a replacement is spawned only once
   the previous one's terminated signal has arrived.
 - A message for an entity which is stopping is enqueued to its next incarnation, in order, up to the

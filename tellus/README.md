@@ -235,7 +235,8 @@ by default) without failure resets that count. Failures are logged at error leve
 
 A restart keeps the actor value, its `ActorRef` and its mailbox with every queued message. It drops
 the state, which `init` rebuilds, and the timers, fired ones included. The children are stopped,
-and the stashed items are handed back, so the new state receives them first, in order.
+and the stashed items are handed back, so the new state receives them first, in the order the actor
+would have received them had nothing failed.
 
 ### Hosts
 
