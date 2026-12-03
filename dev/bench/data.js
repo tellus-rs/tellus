@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796325822983,
+  "lastUpdate": 1796325825008,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -44725,6 +44725,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 137574,
             "range": "± 3218",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "60825b8ed5916939753fb9622c3d8ad639848b02",
+          "message": "Merge pull request #623 from tellus-rs/docs/stash-order-after-a-restart\n\ndocs: say which order a restart hands the stash back in",
+          "timestamp": "2026-12-03T20:14:13+01:00",
+          "tree_id": "f60f6eb2b32bc336af5a2306e5c0a420d99ddb02",
+          "url": "https://github.com/tellus-rs/tellus/commit/60825b8ed5916939753fb9622c3d8ad639848b02"
+        },
+        "date": 1796325824677,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3758434,
+            "range": "± 186970",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3804532,
+            "range": "± 179390",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1109028,
+            "range": "± 15150",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 144953,
+            "range": "± 5203",
             "unit": "ns/iter"
           }
         ]
