@@ -9,6 +9,7 @@
 
 use anyhow::Context;
 use axum::{Router, extract::State, http::StatusCode, routing::get};
+use error_ext::StdErrorExt;
 use std::{
     env,
     future::IntoFuture,
@@ -127,7 +128,7 @@ async fn count(State(app): State<Arc<App>>) -> Result<String, StatusCode> {
         .await
         .map(|count| format!("{count}\n"))
         .map_err(|error| {
-            warn!(%error, "cannot ask the counter");
+            warn!(error = error.as_chain(), "cannot ask the counter");
             StatusCode::SERVICE_UNAVAILABLE
         })
 }

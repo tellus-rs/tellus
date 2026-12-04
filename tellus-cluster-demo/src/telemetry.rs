@@ -2,6 +2,7 @@
 //! also spans exported to it, the W3C trace context carried across HTTP requests.
 
 use axum::{Router, extract::MatchedPath};
+use error_ext::StdErrorExt;
 use http::{HeaderMap, HeaderName, HeaderValue, Request, Response, StatusCode};
 use opentelemetry::{
     Context, KeyValue,
@@ -79,7 +80,7 @@ impl Drop for Telemetry {
         if let Some(provider) = self.provider.take()
             && let Err(error) = provider.shutdown_with_timeout(FLUSH_DEADLINE)
         {
-            warn!(%error, "cannot flush the spans");
+            warn!(error = error.as_chain(), "cannot flush the spans");
         }
     }
 }
@@ -172,7 +173,10 @@ fn server_span<B>(request: &Request<B>) -> Span {
     );
     match span.set_parent(extract(request.headers())) {
         Ok(()) | Err(SetParentError::LayerNotFound | SetParentError::SpanDisabled) => {}
-        Err(error) => warn!(%error, "cannot continue the request's trace"),
+        Err(error) => warn!(
+            error = error.as_chain(),
+            "cannot continue the request's trace"
+        ),
     }
     span
 }
