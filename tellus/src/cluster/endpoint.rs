@@ -35,6 +35,7 @@ use crate::{
     timers,
 };
 use derive_more::Debug;
+use error_ext::StdErrorExt;
 #[cfg(feature = "serde")]
 use jiff::fmt::serde::unsigned_duration::friendly;
 use std::{
@@ -1288,7 +1289,7 @@ impl EndpointInner {
         for (target, watchers) in self.watchers.take_fenced(fence) {
             for watcher in watchers {
                 if let Err(error) = watcher.handle_terminated(target) {
-                    debug!(watcher_id = %watcher.watcher_id(), other_id = %target, %error, "cannot send synthesized terminated signal");
+                    debug!(watcher_id = %watcher.watcher_id(), other_id = %target, error = error.as_chain(), "cannot send synthesized terminated signal");
                 }
             }
         }
@@ -1428,7 +1429,7 @@ impl EndpointInner {
         for (node, superseded) in superseded_readers {
             let _ = superseded.shutdown_tx.send(());
             if let Err(error) = superseded.reader.await {
-                warn!(peer = %node, %error, "superseded inbound reader panicked");
+                warn!(peer = %node, error = error.as_chain(), "superseded inbound reader panicked");
             }
         }
 
@@ -1575,7 +1576,7 @@ impl EndpointInner {
                 .into_iter()
                 .try_for_each(|observations| self.send(peer, Frame::Reachability { observations }))
             {
-                debug!(%peer, %error, "cannot send reachability observations");
+                debug!(%peer, error = error.as_chain(), "cannot send reachability observations");
             }
         }
     }
@@ -1675,7 +1676,10 @@ impl EndpointInner {
                 Ok(departure) => Departed::Reported(departure),
 
                 Err(error) => {
-                    error!(%error, "departure failed, downing this node");
+                    error!(
+                        error = error.as_chain(),
+                        "departure failed, downing this node"
+                    );
                     self.fail_departure();
                     Departed::Incomplete
                 }
@@ -1743,7 +1747,7 @@ impl EndpointInner {
         for peer in self.membership.up_peers() {
             for frame in membership::snapshot_frames(members.clone(), self.frame_limit(peer)) {
                 if let Err(error) = self.send(peer, frame) {
-                    debug!(%peer, %error, "cannot announce the departure");
+                    debug!(%peer, error = error.as_chain(), "cannot announce the departure");
                 }
             }
         }
@@ -1817,7 +1821,7 @@ impl EndpointInner {
 
                 Ok(()) => {}
 
-                Err(error) => debug!(%peer, %error, "cannot send gossip"),
+                Err(error) => debug!(%peer, error = error.as_chain(), "cannot send gossip"),
             }
         }
     }
@@ -1862,7 +1866,7 @@ impl EndpointInner {
             Ok(len) => len as u64,
 
             Err(error) => {
-                warn!(%error, "cannot measure a gossip frame");
+                warn!(error = error.as_chain(), "cannot measure a gossip frame");
                 0
             }
         }
@@ -2616,7 +2620,7 @@ async fn watch_refresh_loop(endpoint: &'static EndpointInner) {
 
             for (target, watcher) in endpoint.watchers.watches(peer) {
                 if let Err(error) = endpoint.send(peer, Frame::Watch { target, watcher }) {
-                    debug!(%peer, actor_id = %target, %error, "cannot refresh remote watch");
+                    debug!(%peer, actor_id = %target, error = error.as_chain(), "cannot refresh remote watch");
                 }
             }
         }

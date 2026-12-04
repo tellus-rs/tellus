@@ -147,6 +147,9 @@ recipient has stopped or its bounded mailbox is full, locally as well as across 
 logs at info level what changes this node's membership, such as a departed node or a held-back join,
 and the details of connections and handshakes at debug level.
 
+An event about an error carries it in the field `error`: the error's message followed by the
+messages of all its sources, joined with ": ", in text and in JSON alike.
+
 The cluster logs at warn level a member which another member reports directly unreachable, every
 minute while the link stays broken, and at error level a foreign cluster found at a discovered
 address. Both are also part of the cluster state below.

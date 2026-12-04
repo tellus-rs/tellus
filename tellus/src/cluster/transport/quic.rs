@@ -4,6 +4,7 @@ use crate::cluster::transport::{
     ConnectedControl, Connection, FrameReceiver, FrameSender, PeerIdentity, Transport,
     TransportError,
 };
+use error_ext::StdErrorExt;
 use quinn::{
     ClientConfig, ConnectionError, Endpoint, IdleTimeout, ReadError, ReadExactError, RecvStream,
     SendStream, ServerConfig, TransportConfig, VarInt, VarIntBoundsExceeded,
@@ -350,9 +351,9 @@ impl Transport for QuicTransport {
                         });
                     }
 
-                    Ok(Err(error)) => debug!(%error, "cannot establish inbound connection"),
+                    Ok(Err(error)) => debug!(error = error.as_chain(), "cannot establish inbound connection"),
 
-                    Err(error) => warn!(%error, "inbound handshake task failed"),
+                    Err(error) => warn!(error = error.as_chain(), "inbound handshake task failed"),
                 },
             }
         }

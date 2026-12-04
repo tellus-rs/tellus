@@ -46,6 +46,7 @@ traces                = [ "dep:opentelemetry", "dep:tracing-opentelemetry", "dep
 [dependencies]
 ciborium              = { workspace = true, optional = true }
 derive_more           = { workspace = true, features = [ "debug", "display", "into" ] }
+error-ext             = { workspace = true }
 hotpath               = { workspace = true, optional = true }
 jiff                  = { workspace = true, features = [ "serde", "std" ], optional = true }
 opentelemetry         = { workspace = true, features = [ "trace" ], optional = true }

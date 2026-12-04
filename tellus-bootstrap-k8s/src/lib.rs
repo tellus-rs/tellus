@@ -25,6 +25,7 @@
 #![warn(missing_docs, clippy::missing_errors_doc)]
 
 use derive_more::Debug;
+use error_ext::StdErrorExt;
 #[cfg(feature = "serde")]
 use jiff::fmt::serde::unsigned_duration::friendly;
 use k8s_openapi::api::core::v1::Pod;
@@ -291,7 +292,12 @@ fn ip(pod: &Pod) -> Option<IpAddr> {
         Ok(ip) => Some(ip),
 
         Err(error) => {
-            warn!(pod = name(pod), ip, %error, "cannot parse the pod IP");
+            warn!(
+                pod = name(pod),
+                ip,
+                error = error.as_chain(),
+                "cannot parse the pod IP"
+            );
             None
         }
     }
