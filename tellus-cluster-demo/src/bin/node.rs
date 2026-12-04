@@ -827,7 +827,7 @@ where
 
         Err(error) => {
             return ProbeOutcome::Failed {
-                error: error.to_string(),
+                error: error.as_chain(),
             };
         }
     };
@@ -843,7 +843,7 @@ where
         }
 
         Err(error) => ProbeOutcome::Failed {
-            error: error.to_string(),
+            error: error.as_chain(),
         },
     }
 }

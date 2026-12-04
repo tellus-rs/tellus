@@ -549,7 +549,7 @@ async fn verify_cluster(client: &Client, nodes: &[String]) -> (Vec<String>, Opti
     for node in nodes {
         match cluster_view(client, node).await {
             Ok(view) => views.push(view),
-            Err(error) => violations.push(format!("{node} did not answer: {error}")),
+            Err(error) => violations.push(format!("{node} did not answer: {error:#}")),
         }
     }
     if views.len() < nodes.len() {
@@ -573,7 +573,7 @@ async fn verify_cluster(client: &Client, nodes: &[String]) -> (Vec<String>, Opti
     for (node, view) in nodes.iter().zip(&views) {
         match probe_report(client, node).await {
             Ok(report) => violations.extend(probe_violations(&report, view.addr(), &expected)),
-            Err(error) => violations.push(format!("{node} did not answer a probe: {error}")),
+            Err(error) => violations.push(format!("{node} did not answer a probe: {error:#}")),
         }
     }
 

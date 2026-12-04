@@ -3,19 +3,24 @@ mod otel;
 use crate::otel::{client_span, finished_span, finished_spans, is_span_of, received_span};
 use serde::{Deserialize, Serialize};
 use std::{
-    sync::atomic::{AtomicBool, Ordering},
+    collections::BTreeSet,
+    num::NonZeroUsize,
+    sync::{Arc, Mutex},
     time::Duration,
 };
 use tellus::{
-    Actor, ActorContext, ActorRef, ActorSystem, Control, Effect, EventSourced, InMemoryStore,
-    Incoming, Nothing, Persistence, PersistenceId, ReplyTo, SchemaVersion, Stashed, Unstashed,
-    Untimed, Versioned,
+    Actor, ActorContext, ActorId, ActorRef, ActorSystem, AppendError, Control, Effect,
+    EncodedEvent, EventSourced, EventStore, InMemoryStore, Incoming, Nothing, Persistence,
+    PersistenceId, ReplyTo, SchemaVersion, SeqNo, Stashed, StoredEvent, Unstashed, Untimed,
+    Versioned,
 };
 use tokio::time::{sleep, timeout};
+use tracing::Span;
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
-static HANDLE_EXPORTED_BEFORE_THEN: AtomicBool = AtomicBool::new(false);
+static COUNTERS_WITH_HANDLE_EXPORTED_BEFORE_THEN: Mutex<BTreeSet<ActorId>> =
+    Mutex::new(BTreeSet::new());
 
 /// A command is handled in a span whose parent is the span which sent it, and which ends when
 /// `handle` returns, so it is exported before the continuations run. Its continuations run in a
@@ -44,7 +49,11 @@ async fn a_reply_from_a_continuation_continues_the_commands_trace() {
         span.parent_span_id == handling.span_context.span_id()
     })
     .await;
-    assert!(HANDLE_EXPORTED_BEFORE_THEN.load(Ordering::Relaxed));
+    let handle_exported = COUNTERS_WITH_HANDLE_EXPORTED_BEFORE_THEN
+        .lock()
+        .expect("not poisoned")
+        .contains(&counter);
+    assert!(handle_exported);
     received_span(asker, |span| {
         span.parent_span_id == continuing.span_context.span_id()
     })
@@ -73,6 +82,24 @@ async fn a_command_without_continuations_has_no_then_span() {
         .filter(|span| is_span_of("then", counter, span))
         .count();
     assert_eq!(thens, 1);
+}
+
+/// The append between a command's `handle` and `then` spans runs in no span.
+#[tokio::test]
+async fn a_commands_append_runs_in_no_span() {
+    otel::install();
+    let store = SpanRecordingStore::default();
+    let counters = ActorSystem::event_sourced(Counter, Persistence::new(store.clone()));
+
+    let count = counters
+        .root()
+        .ask(TIMEOUT, Command::Increase)
+        .await
+        .expect("the counter replies");
+    assert_eq!(count, 1);
+
+    let span_names = store.span_names.lock().expect("not poisoned").clone();
+    assert_eq!(span_names, [None]);
 }
 
 /// A command an event-sourced actor stashes and unstashes again is handled both times in a span
@@ -181,7 +208,12 @@ impl EventSourced for Counter {
                     let handle_exported = finished_spans()
                         .iter()
                         .any(|span| is_span_of("handle", counter, span));
-                    HANDLE_EXPORTED_BEFORE_THEN.store(handle_exported, Ordering::Relaxed);
+                    if handle_exported {
+                        COUNTERS_WITH_HANDLE_EXPORTED_BEFORE_THEN
+                            .lock()
+                            .expect("not poisoned")
+                            .insert(counter);
+                    }
                     reply_to.reply(*count)
                 })
             }
@@ -268,4 +300,38 @@ struct Released;
 impl Versioned for Released {
     const MANIFEST: &'static str = "released";
     const VERSION: SchemaVersion = SchemaVersion::new(1);
+}
+
+/// An event store which keeps no events and records the name of the span each append runs in, if
+/// any.
+#[derive(Clone, Default)]
+struct SpanRecordingStore {
+    span_names: Arc<Mutex<Vec<Option<&'static str>>>>,
+}
+
+impl EventStore for SpanRecordingStore {
+    type Error = !;
+
+    async fn append(
+        &self,
+        _: &PersistenceId,
+        _: SeqNo,
+        _: Vec<EncodedEvent>,
+    ) -> Result<(), AppendError<Self::Error>> {
+        let span_name = Span::current().metadata().map(|metadata| metadata.name());
+        self.span_names
+            .lock()
+            .expect("not poisoned")
+            .push(span_name);
+        Ok(())
+    }
+
+    async fn read(
+        &self,
+        _: &PersistenceId,
+        _: SeqNo,
+        _: NonZeroUsize,
+    ) -> Result<Vec<StoredEvent>, Self::Error> {
+        Ok(Vec::new())
+    }
 }
