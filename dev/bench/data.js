@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796422589177,
+  "lastUpdate": 1796422590832,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -45229,6 +45229,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 111188,
             "range": "± 8703",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1b8231f3cfa4811ebd75191878ffeab044da9ca4",
+          "message": "Merge pull request #629 from tellus-rs/fix/error-chain-app-logs\n\nfix(demo): log errors with their whole source chain",
+          "timestamp": "2026-12-04T23:09:06+01:00",
+          "tree_id": "a37fdfd65f7d85c42aa798b351aee495cea6f709",
+          "url": "https://github.com/tellus-rs/tellus/commit/1b8231f3cfa4811ebd75191878ffeab044da9ca4"
+        },
+        "date": 1796422590558,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 2547258,
+            "range": "± 100018",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 2672033,
+            "range": "± 112503",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 720059,
+            "range": "± 24351",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 90335,
+            "range": "± 2792",
             "unit": "ns/iter"
           }
         ]
