@@ -4634,6 +4634,7 @@ dependencies = [
  "anyhow",
  "axum",
  "configured",
+ "error-ext",
  "http",
  "k8s-openapi",
  "opentelemetry",

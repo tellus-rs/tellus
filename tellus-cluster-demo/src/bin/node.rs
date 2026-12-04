@@ -22,6 +22,7 @@ use axum::{
     routing::get,
 };
 use configured::{Configured, LoadOptions};
+use error_ext::StdErrorExt;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -696,11 +697,11 @@ where
     match TcpListener::bind(addr).await {
         Ok(listener) => {
             if let Err(error) = axum::serve(listener, router).await {
-                error!(%error, "HTTP API stopped");
+                error!(error = error.as_chain(), "HTTP API stopped");
             }
         }
 
-        Err(error) => error!(%error, %addr, "cannot bind the HTTP API"),
+        Err(error) => error!(error = error.as_chain(), %addr, "cannot bind the HTTP API"),
     }
 }
 
@@ -749,9 +750,9 @@ where
         .unwrap_or_else(|error| {
             match error {
                 error @ ReceptionistError::NoLongerMember => {
-                    debug!(%error, "cannot resolve the workers");
+                    debug!(error = error.as_chain(), "cannot resolve the workers");
                 }
-                error => error!(%error, "cannot resolve the workers"),
+                error => error!(error = error.as_chain(), "cannot resolve the workers"),
             }
             0
         });
@@ -760,9 +761,9 @@ where
         .unwrap_or_else(|error| {
             match error {
                 error @ ReceptionistError::NoLongerMember => {
-                    debug!(%error, "cannot resolve the subscribers");
+                    debug!(error = error.as_chain(), "cannot resolve the subscribers");
                 }
-                error => error!(%error, "cannot resolve the subscribers"),
+                error => error!(error = error.as_chain(), "cannot resolve the subscribers"),
             }
             0
         });
@@ -921,9 +922,9 @@ async fn publish_events(addr: SocketAddr) {
         match pubsub::publish(&topic, Event { from: addr, seq }) {
             Ok(told) => debug!(seq, told, "published an event"),
             Err(error @ ReceptionistError::NoLongerMember) => {
-                debug!(%error, "cannot publish an event");
+                debug!(error = error.as_chain(), "cannot publish an event");
             }
-            Err(error) => error!(%error, "cannot publish an event"),
+            Err(error) => error!(error = error.as_chain(), "cannot publish an event"),
         }
     }
 }
@@ -959,9 +960,9 @@ where
                 match workers.current() {
                     Ok(_) => {}
                     Err(error @ ReceptionistError::NoLongerMember) => {
-                        debug!(%error, "cannot resolve the workers");
+                        debug!(error = error.as_chain(), "cannot resolve the workers");
                     }
-                    Err(error) => error!(%error, "cannot resolve the workers"),
+                    Err(error) => error!(error = error.as_chain(), "cannot resolve the workers"),
                 }
             }
 
@@ -969,9 +970,9 @@ where
                 match subscribers.current() {
                     Ok(_) => {}
                     Err(error @ ReceptionistError::NoLongerMember) => {
-                        debug!(%error, "cannot resolve the subscribers");
+                        debug!(error = error.as_chain(), "cannot resolve the subscribers");
                     }
-                    Err(error) => error!(%error, "cannot resolve the subscribers"),
+                    Err(error) => error!(error = error.as_chain(), "cannot resolve the subscribers"),
                 }
             }
         }

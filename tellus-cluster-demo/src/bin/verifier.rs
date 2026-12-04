@@ -14,6 +14,7 @@
 
 use anyhow::{Context, bail};
 use axum::{Json, Router, extract::State, http::HeaderMap, response::IntoResponse, routing::get};
+use error_ext::StdErrorExt;
 use reqwest::{Client, RequestBuilder, Response};
 use std::{
     collections::BTreeSet,
@@ -331,11 +332,11 @@ async fn serve_http(state: Arc<VerifierState>) {
     match TcpListener::bind(addr).await {
         Ok(listener) => {
             if let Err(error) = axum::serve(listener, router).await {
-                error!(%error, "HTTP API stopped");
+                error!(error = error.as_chain(), "HTTP API stopped");
             }
         }
 
-        Err(error) => error!(%error, %addr, "cannot bind the HTTP API"),
+        Err(error) => error!(error = error.as_chain(), %addr, "cannot bind the HTTP API"),
     }
 }
 
@@ -533,7 +534,7 @@ async fn chaos_state(path: &Path) -> String {
         Ok(state) => state.trim().to_string(),
 
         Err(error) => {
-            debug!(%error, "cannot read the chaos state");
+            debug!(error = error.as_chain(), "cannot read the chaos state");
             UNKNOWN.to_string()
         }
     }

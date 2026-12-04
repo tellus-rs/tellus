@@ -11,6 +11,7 @@ publish       = false
 
 [dependencies]
 anyhow                 = { workspace = true }
+error-ext              = { workspace = true }
 axum                   = { workspace = true, features = [ "http1", "json", "matched-path", "tokio" ] }
 configured             = { workspace = true }
 http                   = { workspace = true }

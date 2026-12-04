@@ -274,6 +274,13 @@ Writing style, everywhere (code, comments, docs, commit messages, PR description
 - No aphoristic sentence fragments as punchlines ("Failures are values."). Use a full sentence,
   often opened by a rhetorical question: "Why bother with an uninhabited type? Because ...".
 
+Logging:
+
+- Every log event (`trace!` to `error!`) is structured: its message is fixed text, and every value
+  is a field of its own, never interpolated into the message or into another field's string. An
+  error goes into the field `error` with its whole source chain: `error = error.as_chain()`
+  (error-ext) for a std error, `error = format!("{error:#}")` for an `anyhow::Error`.
+
 Comments in code:
 
 - A comment states a constraint the code cannot express: an ordering requirement, a type-system
