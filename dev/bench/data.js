@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796389359473,
+  "lastUpdate": 1796389362219,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -44893,6 +44893,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 144953,
             "range": "± 5203",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d140f012c6dd1935025e515c305e0f884a2f4dda",
+          "message": "Merge pull request #626 from tellus-rs/chore/pipe-bench\n\nchore(traces): bench pipe_to_self in the traces bench",
+          "timestamp": "2026-12-04T13:54:23+01:00",
+          "tree_id": "98c7453338948770678d39a812804da370eb3483",
+          "url": "https://github.com/tellus-rs/tellus/commit/d140f012c6dd1935025e515c305e0f884a2f4dda"
+        },
+        "date": 1796389361695,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 2902037,
+            "range": "± 29379",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 2862517,
+            "range": "± 12023",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 854143,
+            "range": "± 28044",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 113876,
+            "range": "± 8761",
             "unit": "ns/iter"
           }
         ]
