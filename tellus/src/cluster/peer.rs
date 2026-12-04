@@ -21,9 +21,9 @@ use crate::{
     },
     quota::Quota,
 };
+use error_ext::StdErrorExt;
 use semver::Version;
 use std::{
-    error::Error,
     future::pending,
     iter, mem,
     net::SocketAddr,
@@ -234,7 +234,10 @@ where
             }
 
             Err(error) => {
-                error!(%error, "remoting endpoint cannot accept connections");
+                error!(
+                    error = error.as_chain(),
+                    "remoting endpoint cannot accept connections"
+                );
                 break;
             }
         }
@@ -270,7 +273,7 @@ pub(crate) async fn join_loop<T>(
             endpoint,
         );
         if let Err(error) = task::spawn(join).await {
-            error!(seed_addr = %addr, %error, "join attempt failed unexpectedly");
+            error!(seed_addr = %addr, error = error.as_chain(), "join attempt failed unexpectedly");
             if admission_possible.load(Ordering::Acquire) {
                 endpoint.record_ambiguous_join(addr);
             }
@@ -376,7 +379,7 @@ where
         let (mut frame_sender, mut frame_receiver) = match connection.accept_control().await {
             Ok(halves) => halves,
             Err(error) => {
-                warn!(%error, "cannot open inbound connection");
+                warn!(error = error.as_chain(), "cannot open inbound connection");
                 return None;
             }
         };
@@ -396,7 +399,7 @@ where
             }
 
             Err(error) => {
-                warn!(%error, "cannot receive inbound handshake");
+                warn!(error = error.as_chain(), "cannot receive inbound handshake");
                 return None;
             }
         };
@@ -448,19 +451,19 @@ where
         )
         .await
         {
-            warn!(%peer, %error, "cannot send outbound handshake");
+            warn!(%peer, error = error.as_chain(), "cannot send outbound handshake");
             return None;
         }
         let members = endpoint.membership().handshake_snapshot();
         for frame in membership::snapshot_frames(members, frame_limit) {
             if let Err(error) = send_frame(&mut frame_sender, &frame).await {
-                warn!(%peer, %error, "cannot send member snapshot");
+                warn!(%peer, error = error.as_chain(), "cannot send member snapshot");
                 return None;
             }
         }
         for frame in endpoint.reachability_snapshot_frames(frame_limit) {
             if let Err(error) = send_frame(&mut frame_sender, &frame).await {
-                warn!(%peer, %error, "cannot send reachability snapshot");
+                warn!(%peer, error = error.as_chain(), "cannot send reachability snapshot");
                 return None;
             }
         }
@@ -469,7 +472,7 @@ where
             let registrations = receptionist::fit(&endpoint.registrations_snapshot(), frame_limit);
             for frame in &registrations.frames {
                 if let Err(error) = send_frame(&mut frame_sender, frame).await {
-                    warn!(%peer, %error, "cannot send registrations snapshot");
+                    warn!(%peer, error = error.as_chain(), "cannot send registrations snapshot");
                     return None;
                 }
             }
@@ -713,7 +716,7 @@ where
                     Some(Ok(ended)) => ended,
 
                     Some(Err(error)) => {
-                        error!(%peer, %error, "closing connection, stream reader failed");
+                        error!(%peer, error = error.as_chain(), "closing connection, stream reader failed");
                         break;
                     }
 
@@ -748,7 +751,7 @@ where
                     match send_frame(&mut frame_sender, &Frame::DrainAck).await {
                         Ok(()) => debug!(%peer, data_streams = drain.ended, "departure drained"),
 
-                        Err(error) => warn!(%peer, %error, "cannot acknowledge the departure's drain"),
+                        Err(error) => warn!(%peer, error = error.as_chain(), "cannot acknowledge the departure's drain"),
                     }
                 }
             },
@@ -761,7 +764,7 @@ where
                 Ok(None) => open = false,
 
                 Err(error) => {
-                    debug!(%peer, %error, "no further inbound stream");
+                    debug!(%peer, error = error.as_chain(), "no further inbound stream");
                     open = false;
                 }
             },
@@ -872,19 +875,19 @@ where
                 let members = endpoint.membership().handshake_snapshot();
                 for frame in membership::snapshot_frames(members, frame_limit) {
                     if let Err(error) = endpoint.send(peer, frame) {
-                        warn!(%peer, %error, "cannot send member snapshot");
+                        warn!(%peer, error = error.as_chain(), "cannot send member snapshot");
                     }
                 }
                 for frame in endpoint.reachability_snapshot_frames(frame_limit) {
                     if let Err(error) = endpoint.send(peer, frame) {
-                        warn!(%peer, %error, "cannot send reachability snapshot");
+                        warn!(%peer, error = error.as_chain(), "cannot send reachability snapshot");
                     }
                 }
 
                 // Watch frames lost with a connection must be re-sent here; idempotent remotely.
                 for (target, watcher) in endpoint.watchers().watches(peer) {
                     if let Err(error) = endpoint.send(peer, Frame::Watch { target, watcher }) {
-                        warn!(%peer, actor_id = %target, %error, "cannot re-establish remote watch");
+                        warn!(%peer, actor_id = %target, error = error.as_chain(), "cannot re-establish remote watch");
                     }
                 }
                 let end = write_streams(
@@ -962,16 +965,16 @@ where
 
             Err(error) if error.refuses_address(endpoint.membership().has_up_member_at(addr)) => {
                 let backoff = endpoint.refuse(addr);
-                warn!(peer_addr = %addr, %error, ?backoff, "giving up connecting to node, refusing its address");
+                warn!(peer_addr = %addr, error = error.as_chain(), ?backoff, "giving up connecting to node, refusing its address");
                 break;
             }
 
             Err(error) => {
                 attempts += 1;
                 if error.is_retryable() {
-                    debug!(peer_addr = %addr, attempts, %error, "cannot connect to node");
+                    debug!(peer_addr = %addr, attempts, error = error.as_chain(), "cannot connect to node");
                 } else {
-                    warn!(peer_addr = %addr, attempts, %error, "cannot connect to member");
+                    warn!(peer_addr = %addr, attempts, error = error.as_chain(), "cannot connect to member");
                 }
 
                 if !backoff_or_give_up(endpoint, addr, attempts).await {
@@ -1150,7 +1153,7 @@ where
             if leaving.load(Ordering::Relaxed)
                 && let Err(error) = frame_sender.finish().await
             {
-                warn!(peer_addr = %addr, %error, "stream not acknowledged before leaving");
+                warn!(peer_addr = %addr, error = error.as_chain(), "stream not acknowledged before leaving");
                 return Err(WriterEnd::Unacknowledged);
             }
             Ok(None)
@@ -1210,7 +1213,7 @@ where
         Ok(data_streams) => data_streams,
 
         Err(error) => {
-            warn!(peer_addr = %addr, %error, "cannot announce the drain of every data stream");
+            warn!(peer_addr = %addr, error = error.as_chain(), "cannot announce the drain of every data stream");
             return WriterEnd::Unacknowledged;
         }
     };
@@ -1220,11 +1223,11 @@ where
         more: false,
     };
     if let Err(error) = send_frame(&mut control_sender, &departure).await {
-        warn!(peer_addr = %addr, %error, "cannot announce the departure in front of the drain marker");
+        warn!(peer_addr = %addr, error = error.as_chain(), "cannot announce the departure in front of the drain marker");
         return WriterEnd::Unacknowledged;
     }
     if let Err(error) = send_frame(&mut control_sender, &Frame::Drained { data_streams }).await {
-        warn!(peer_addr = %addr, %error, "cannot send the drain marker");
+        warn!(peer_addr = %addr, error = error.as_chain(), "cannot send the drain marker");
         return WriterEnd::Unacknowledged;
     }
     match drain_ack_rx.await {
@@ -1330,7 +1333,7 @@ where
         }
 
         if let Err(error) = frame_sender.send_batch(&encoded[..used]).await {
-            warn!(peer_addr = %addr, %error, "connection lost");
+            warn!(peer_addr = %addr, error = error.as_chain(), "connection lost");
             return Err(WriterEnd::ConnectionLost);
         }
         for mut in_flight in in_flight_batch.drain(..) {
@@ -1368,7 +1371,7 @@ where
             Ok(bytes) => bytes,
 
             Err(error) => {
-                warn!(peer_addr = %addr, %error, "cannot encode registrations chunk");
+                warn!(peer_addr = %addr, error = error.as_chain(), "cannot encode registrations chunk");
                 buffer = Vec::new();
                 continue;
             }
@@ -1378,7 +1381,7 @@ where
             continue;
         }
         if let Err(error) = frame_sender.send(&buffer).await {
-            warn!(peer_addr = %addr, %error, "connection lost");
+            warn!(peer_addr = %addr, error = error.as_chain(), "connection lost");
             return Err(WriterEnd::ConnectionLost);
         }
     }
@@ -1391,7 +1394,7 @@ fn writer_result<S>(
     addr: SocketAddr,
 ) -> Result<Option<S>, WriterEnd> {
     joined.unwrap_or_else(|error| {
-        error!(peer_addr = %addr, %error, "stream writer failed");
+        error!(peer_addr = %addr, error = error.as_chain(), "stream writer failed");
         Err(WriterEnd::ConnectionLost)
     })
 }
@@ -1443,11 +1446,11 @@ where
                 return ReadEnd::Closed;
             }
             Err(error @ TransportError::FrameTooLarge { .. }) => {
-                warn!(%peer, %error, "closing connection, oversize frame");
+                warn!(%peer, error = error.as_chain(), "closing connection, oversize frame");
                 return ReadEnd::Poisoned;
             }
             Err(error) => {
-                debug!(%peer, %error, "connection lost");
+                debug!(%peer, error = error.as_chain(), "connection lost");
                 return ReadEnd::Poisoned;
             }
         };
@@ -1455,7 +1458,7 @@ where
         let frame = match Frame::decode_for(bytes, version) {
             Ok(frame) => frame,
             Err(error) => {
-                warn!(%peer, %error, "closing connection, cannot decode frame");
+                warn!(%peer, error = error.as_chain(), "closing connection, cannot decode frame");
                 return ReadEnd::Poisoned;
             }
         };
@@ -1507,7 +1510,7 @@ where
                     endpoint.codec(),
                     trace,
                 ) {
-                    warn!(%peer, actor_id = %target, %error, source = error.source(), "dead letter");
+                    warn!(%peer, actor_id = %target, error = error.as_chain(), "dead letter");
                     reply::on_undeliverable(endpoint, peer, &reply_tags);
                 }
             }
@@ -1529,7 +1532,7 @@ where
                         endpoint.codec(),
                         trace.clone(),
                     ) {
-                        warn!(%peer, actor_id = %target, %error, source = error.source(), "dead letter");
+                        warn!(%peer, actor_id = %target, error = error.as_chain(), "dead letter");
                     }
                 }
             }
@@ -1686,8 +1689,14 @@ fn tellus_uri_addr(uri: &str) -> Option<SocketAddr> {
         return None;
     }
 
-    addr.parse()
-        .inspect_err(|error| warn!(uri, %error, "ignoring tellus URI, not an IP address and port"))
+    addr.parse::<SocketAddr>()
+        .inspect_err(|error| {
+            warn!(
+                uri,
+                error = error.as_chain(),
+                "ignoring tellus URI, not an IP address and port"
+            )
+        })
         .ok()
 }
 
@@ -1950,7 +1959,7 @@ async fn answer_and_close<S, R>(
             let _ = frame_receiver.recv().await;
         }
 
-        Err(error) => debug!(%error, "cannot answer before closing"),
+        Err(error) => debug!(error = error.as_chain(), "cannot answer before closing"),
     }
 }
 
@@ -2082,7 +2091,7 @@ impl InFlightFrame {
 
     fn discard_unencodable(&mut self, error: &postcard::Error) {
         let frame = self.frame.take().expect("in-flight frame is armed");
-        warn!(peer_addr = %self.addr, %error, "dead letter, frame cannot be encoded");
+        warn!(peer_addr = %self.addr, error = error.as_chain(), "dead letter, frame cannot be encoded");
         discard_reply_tags(&frame);
     }
 

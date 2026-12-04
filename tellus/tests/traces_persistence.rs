@@ -51,6 +51,30 @@ async fn a_reply_from_a_continuation_continues_the_commands_trace() {
     .await;
 }
 
+/// A command without continuations has no `then` span: of two commands, only the one with a
+/// continuation runs one.
+#[tokio::test]
+async fn a_command_without_continuations_has_no_then_span() {
+    otel::install();
+    let counters = ActorSystem::event_sourced(Counter, Persistence::new(InMemoryStore::default()));
+    let counter = counters.root().actor_id();
+
+    counters.root().tell(Command::Bump);
+    let count = counters
+        .root()
+        .ask(TIMEOUT, Command::Increase)
+        .await
+        .expect("the counter replies");
+    assert_eq!(count, 2);
+
+    finished_span("then", counter, |_| true).await;
+    let thens = finished_spans()
+        .iter()
+        .filter(|span| is_span_of("then", counter, span))
+        .count();
+    assert_eq!(thens, 1);
+}
+
 /// A command an event-sourced actor stashes and unstashes again is handled both times in a span
 /// whose parent is the span which sent it, not the span of the command which unstashed it.
 #[tokio::test]
@@ -117,6 +141,7 @@ struct Counter;
 
 #[derive(Debug)]
 enum Command {
+    Bump,
     Increase(ReplyTo<u64>),
 }
 
@@ -149,6 +174,8 @@ impl EventSourced for Counter {
     ) -> Result<Effect<Self>, Self::Error> {
         let counter = context.self_ref().actor_id();
         let effect = match incoming {
+            Incoming::Message(Command::Bump) => Effect::persist(Increased),
+
             Incoming::Message(Command::Increase(reply_to)) => {
                 Effect::persist(Increased).then(move |count| {
                     let handle_exported = finished_spans()

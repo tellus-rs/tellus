@@ -1,5 +1,7 @@
 #[cfg(feature = "traces")]
 use crate::{ActorId, TraceRelation};
+#[cfg(feature = "traces")]
+use error_ext::StdErrorExt;
 #[cfg(all(feature = "traces", feature = "cluster"))]
 use opentelemetry::trace::{SpanId, TraceFlags, TraceId, TraceState};
 #[cfg(feature = "traces")]
@@ -112,7 +114,10 @@ impl Trace {
                     Ok(()) | Err(SetParentError::LayerNotFound | SetParentError::SpanDisabled) => {}
 
                     Err(error @ SetParentError::AlreadyStarted) => {
-                        error!(%error, "cannot set the parent of a message span")
+                        error!(
+                            error = error.as_chain(),
+                            "cannot set the parent of a message span"
+                        )
                     }
                 }
             }

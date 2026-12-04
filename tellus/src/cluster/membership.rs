@@ -11,6 +11,7 @@ use crate::{
     timers,
 };
 use derive_more::Display;
+use error_ext::StdErrorExt;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet, hash_map::Entry},
@@ -982,7 +983,7 @@ async fn join_pass(
             }
 
             Err(error) => {
-                debug!(seed_addr = %seed, %error, "cannot join via seed");
+                debug!(seed_addr = %seed, error = error.as_chain(), "cannot join via seed");
                 outcomes.push((seed, JoinOutcome::Unavailable));
                 if matches!(
                     error,

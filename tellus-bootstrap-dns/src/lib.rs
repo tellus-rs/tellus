@@ -23,6 +23,7 @@
 
 #![warn(missing_docs, clippy::missing_errors_doc)]
 
+use error_ext::StdErrorExt;
 use futures_util::future::join_all;
 use hickory_resolver::{
     TokioResolver,
@@ -138,7 +139,7 @@ impl SeedDiscovery for DnsSeeds {
                         }
 
                         Err(error) => {
-                            warn!(srv_target = %target, port, %error, "cannot resolve SRV target");
+                            warn!(srv_target = %target, port, error = error.as_chain(), "cannot resolve SRV target");
                             first_error.get_or_insert(error);
                         }
                     }

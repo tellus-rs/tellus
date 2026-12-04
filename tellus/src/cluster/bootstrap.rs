@@ -12,6 +12,7 @@ use crate::{
     timers,
 };
 use derive_more::Debug;
+use error_ext::StdErrorExt;
 #[cfg(feature = "serde")]
 use jiff::fmt::serde::unsigned_duration::friendly;
 use std::{
@@ -428,7 +429,7 @@ where
 
             Err(error) => {
                 settle.reset();
-                warn!(%error, "cannot resolve seed addresses");
+                warn!(error = error.as_chain(), "cannot resolve seed addresses");
             }
         }
         sleep(config.resolve_interval).await;
@@ -559,7 +560,7 @@ where
 
         Err(error) => {
             settle.reset();
-            warn!(%error, "cannot resolve seed addresses");
+            warn!(error = error.as_chain(), "cannot resolve seed addresses");
             false
         }
     }
@@ -646,7 +647,10 @@ async fn probe_foreign_clusters<D>(
             Ok(resolved) => resolved,
 
             Err(error) => {
-                warn!(%error, "cannot resolve seed addresses to probe");
+                warn!(
+                    error = error.as_chain(),
+                    "cannot resolve seed addresses to probe"
+                );
                 continue;
             }
         };
@@ -666,7 +670,9 @@ async fn probe_foreign_clusters<D>(
             match timeout_at(deadline, probe).await {
                 Ok(Ok(Ok(cluster))) => endpoint.sight_cluster(addr, cluster),
 
-                Ok(Ok(Err(error))) => debug!(probe_addr = %addr, %error, "cannot probe address"),
+                Ok(Ok(Err(error))) => {
+                    debug!(probe_addr = %addr, error = error.as_chain(), "cannot probe address")
+                }
 
                 Ok(Err(_)) => warn!(probe_addr = %addr, "probe dropped unanswered"),
 
@@ -707,6 +713,7 @@ mod tests {
     };
     use std::{
         collections::BTreeSet,
+        io, mem,
         net::SocketAddr,
         sync::{Arc, Mutex},
         time::{Duration, Instant},
@@ -824,6 +831,89 @@ mod tests {
         assert!(declines.report(not_lowest.clone(), larger.clone()));
         assert!(declines.report(Declined::Explicit, larger.clone()));
         assert!(!declines.report(Declined::Explicit, larger));
+    }
+
+    /// A resolve failure is logged with the whole source chain of the discovery's error in the
+    /// field `error`, in text and in JSON, and without a field `source`.
+    #[tokio::test(start_paused = true)]
+    async fn a_resolve_failure_is_logged_with_its_sources() {
+        #[derive(Debug, thiserror::Error)]
+        #[error("ServiceError: client error (Connect)")]
+        struct ServiceError(#[source] ClientError);
+
+        #[derive(Debug, thiserror::Error)]
+        #[error("client error (Connect)")]
+        struct ClientError(#[source] io::Error);
+
+        struct FailingOnce(bool);
+
+        impl SeedDiscovery for FailingOnce {
+            type Error = ServiceError;
+
+            async fn resolve(&mut self) -> Result<Vec<SocketAddr>, ServiceError> {
+                if mem::replace(&mut self.0, true) {
+                    Ok(vec![addr(1), addr(2)])
+                } else {
+                    let refused = io::Error::from(io::ErrorKind::ConnectionRefused);
+                    Err(ServiceError(ClientError(refused)))
+                }
+            }
+        }
+
+        #[derive(Clone, Default)]
+        struct Buffer(Arc<Mutex<Vec<u8>>>);
+
+        impl io::Write for Buffer {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                self.0
+                    .lock()
+                    .expect("not poisoned")
+                    .extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        const CHAIN: &str =
+            "ServiceError: client error (Connect): client error (Connect): connection refused";
+
+        for json in [false, true] {
+            let buffer = Buffer::default();
+            let writer = buffer.clone();
+            let subscriber = tracing_subscriber::fmt()
+                .with_ansi(false)
+                .with_writer(move || writer.clone());
+            let _subscriber = if json {
+                tracing::subscriber::set_default(subscriber.json().finish())
+            } else {
+                tracing::subscriber::set_default(subscriber.finish())
+            };
+
+            let (endpoint, _lane_dials, mut join_requests) = endpoint(addr(2), EndpointConfig::new);
+            let bootstrap = spawn_run_with(endpoint, FailingOnce(false), config());
+            let request = next_join(&mut join_requests).await;
+            assert!(request.result_tx.send(Ok(())).is_ok());
+            finished(bootstrap).await;
+
+            let logs = buffer.0.lock().expect("not poisoned").clone();
+            let logs = String::from_utf8(logs).expect("logs are UTF-8");
+            let warning = logs
+                .lines()
+                .find(|line| line.contains("cannot resolve seed addresses"))
+                .expect("the resolve failure is logged");
+            if json {
+                let event =
+                    serde_json::from_str::<serde_json::Value>(warning).expect("the event is JSON");
+                assert_eq!(event["fields"]["error"], CHAIN, "{warning}");
+                assert!(event["fields"].get("source").is_none(), "{warning}");
+            } else {
+                assert!(warning.contains(CHAIN), "{warning}");
+                assert!(!warning.contains("source="), "{warning}");
+            }
+        }
     }
 
     /// Joining does not wait for the view to settle: a seed which is a member admits this node on

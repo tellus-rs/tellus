@@ -1159,6 +1159,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "error-ext"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "46aae93b81ca1b8fe57ee5703fd76fb4057d6646314fdaec5311f7e0d307c5ab"
+
+[[package]]
 name = "etcetera"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4557,6 +4563,7 @@ dependencies = [
  "config",
  "criterion",
  "derive_more",
+ "error-ext",
  "hotpath",
  "jiff 1.0.3",
  "opentelemetry",
@@ -4586,6 +4593,7 @@ name = "tellus-bootstrap-dns"
 version = "0.2.0"
 dependencies = [
  "anyhow",
+ "error-ext",
  "futures-util",
  "hickory-resolver",
  "hickory-server",
@@ -4605,6 +4613,7 @@ dependencies = [
  "anyhow",
  "axum",
  "derive_more",
+ "error-ext",
  "http",
  "jiff 1.0.3",
  "k8s-openapi",

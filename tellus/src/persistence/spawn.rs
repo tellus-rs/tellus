@@ -26,6 +26,7 @@ use crate::{
     timers::{self, Timed, Untimed},
     traces::Trace,
 };
+use error_ext::StdErrorExt;
 use std::{
     any::Any,
     borrow::Cow,
@@ -620,8 +621,7 @@ where
                 dispose_error(actor_id, error, |error| {
                     warn!(
                         %actor_id,
-                        %error,
-                        source = error.source(),
+                        error = error.as_chain(),
                         "snapshot discarded, replaying in full"
                     );
                 });
@@ -828,7 +828,7 @@ where
 
         Ok(Err(error)) => {
             dispose_error(actor_id, error, |error| {
-                warn!(%actor_id, %error, source = error.source(), "{SNAPSHOT_NOT_SAVED}");
+                warn!(%actor_id, error = error.as_chain(), "{SNAPSHOT_NOT_SAVED}");
             });
             None
         }

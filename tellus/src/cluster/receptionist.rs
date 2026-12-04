@@ -18,6 +18,7 @@ use crate::{
     },
     sync::lock,
 };
+use error_ext::StdErrorExt;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashMap, HashSet, btree_map},
@@ -786,7 +787,7 @@ where
             Err(LocalRefError::Unbound) => None,
 
             Err(error) => {
-                warn!(origin = %entry.origin, actor_id = %entry.id, %error, "cannot resolve a registration");
+                warn!(origin = %entry.origin, actor_id = %entry.id, error = error.as_chain(), "cannot resolve a registration");
                 None
             }
         })

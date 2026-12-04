@@ -8,6 +8,7 @@ use crate::{
     sync::lock,
     watch::{ActorTerminated, Closed, TerminatedHandler, Watcher},
 };
+use error_ext::StdErrorExt;
 use std::{
     collections::{HashMap, HashSet, hash_map::Entry},
     mem,
@@ -276,7 +277,7 @@ pub(crate) fn unwatch_remote(peer: NodeId, target: ActorId, watcher_id: ActorId)
             },
         )
     {
-        debug!(%peer, actor_id = %target, %error, "cannot revert the wire watch");
+        debug!(%peer, actor_id = %target, error = error.as_chain(), "cannot revert the wire watch");
     }
 }
 
@@ -458,7 +459,7 @@ fn fire(watcher: &Watcher, target: ActorId) {
         debug!(
             watcher_id = %watcher.watcher_id(),
             other_id = %target,
-            %error,
+            error = error.as_chain(),
             "cannot send terminated signal"
         );
     }
@@ -479,7 +480,7 @@ fn answer_terminated(
                 %peer,
                 actor_id = %target,
                 watcher_id = %watcher,
-                %error,
+                error = error.as_chain(),
                 "cannot send terminated signal to node"
             );
             answered = Err(ActorTerminated);

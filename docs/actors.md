@@ -468,8 +468,8 @@ settlement of its effect take the place of `receive`. It shares the wait of step
 above.
 
 Both `init` and `receive` run under `catch_unwind`, so a panic is handled exactly like a returned
-error: logged with the actor ID and fed to supervision. An error is logged with its source as a
-separate field, so a wrapped cause stays queryable instead of being flattened into the message. The
+error: logged with the actor ID and fed to supervision. An error is logged in the field `error`
+with its whole source chain, the messages joined with ": ", so a wrapped cause is not lost. The
 biased select ensures a stop signal is honored before further queued messages once the parent is
 stopping, and a due timer is fired before the next item is taken. For both, one item can go first
 when the cooperative budget runs out. Before each wait, the loop consumes one unit of Tokio's

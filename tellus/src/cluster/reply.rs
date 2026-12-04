@@ -14,13 +14,13 @@ use crate::{
     watch::{ActorTerminated, TerminatedHandler, Watcher, WatcherRegistry},
 };
 use derive_more::{Debug, Display};
+use error_ext::StdErrorExt;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser};
 use std::{
     any::{self, Any},
     borrow::Cow,
     cell::RefCell,
     collections::{HashMap, hash_map::Entry},
-    error::Error,
     net::SocketAddr,
     sync::{
         Arc, Mutex, Weak,
@@ -544,7 +544,7 @@ pub(crate) fn on_reply(
                 trace,
             );
             if let Err(error) = delivered {
-                warn!(%peer, %nonce, %error, source = error.source(), "dead letter");
+                warn!(%peer, %nonce, error = error.as_chain(), "dead letter");
                 on_undeliverable(endpoint, peer, reply_tags);
             }
         }
@@ -592,7 +592,7 @@ pub(crate) fn send_cancellations(endpoint: &EndpointInner, cancellations: Vec<Ca
     } in cancellations
     {
         if let Err(error) = endpoint.send(peer, Frame::ReplyCanceled { nonce, stream }) {
-            debug!(%peer, %nonce, %error, "cannot send reply cancellation");
+            debug!(%peer, %nonce, error = error.as_chain(), "cannot send reply cancellation");
         }
     }
 }
@@ -606,7 +606,7 @@ pub(crate) fn on_undeliverable(endpoint: &EndpointInner, peer: NodeId, reply_tag
             recipient: tag.recipient,
         };
         if let Err(error) = endpoint.send(peer, frame) {
-            debug!(%peer, nonce = %tag.nonce, %error, "cannot send reply-dropped notification");
+            debug!(%peer, nonce = %tag.nonce, error = error.as_chain(), "cannot send reply-dropped notification");
         }
     }
 }
@@ -752,7 +752,7 @@ impl Drop for ReplyGuard {
             debug!(
                 origin = %self.origin.node,
                 nonce = %self.origin.nonce,
-                %error,
+                error = error.as_chain(),
                 "cannot send reply-dropped notification"
             );
         }
@@ -857,8 +857,7 @@ where
                 origin = %origin,
                 recipient = ?recipient,
                 reply_type = any::type_name::<R>(),
-                %error,
-                source = error.source(),
+                error = error.as_chain(),
                 "dead letter"
             ),
         }

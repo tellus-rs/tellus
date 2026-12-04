@@ -10,6 +10,7 @@ use crate::{
     watch::{Closed, WatcherRegistry},
 };
 use derive_more::Debug;
+use error_ext::StdErrorExt;
 use std::{
     any::Any,
     cell::RefCell,
@@ -825,7 +826,7 @@ where
 
         Err(error) => {
             dispose_error(actor_id, error, |error| {
-                error!(%actor_id, %error, source = error.source(), "{failure}");
+                error!(%actor_id, error = error.as_chain(), "{failure}");
             });
             None
         }
@@ -1000,8 +1001,7 @@ pub(crate) async fn terminate<A, M, T, S>(
             debug!(
                 %actor_id,
                 watcher_id = %watcher.watcher_id(),
-                %error,
-                source = error.source(),
+                error = error.as_chain(),
                 "cannot send terminated signal"
             );
         }

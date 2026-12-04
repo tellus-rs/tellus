@@ -7,6 +7,7 @@ use crate::{
     watch::{TerminatedHandler, Watcher, WatcherRegistry},
 };
 use derive_more::Debug;
+use error_ext::StdErrorExt;
 use std::{
     any::type_name,
     error::Error,
@@ -111,8 +112,7 @@ impl<M> ActorRef<M> {
         warn!(
             actor_id = %self.actor_id,
             message_type = type_name::<M>(),
-            %error,
-            source = error.source(),
+            error = error.as_chain(),
             "dead letter"
         );
     }
