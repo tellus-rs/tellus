@@ -1,6 +1,6 @@
 mod otel;
 
-use crate::otel::{client_span, received_span};
+use crate::otel::{client_span, finished_span, received_span};
 use opentelemetry::trace::{SpanId, TraceContextExt};
 use std::time::Duration;
 use tellus::{
@@ -192,6 +192,25 @@ async fn a_piped_output_inside_a_filtered_span_continues_the_piping_trace() {
     let root = system.root().actor_id();
     let piping = received_span(root, |span| span.parent_span_id == sender.span_id()).await;
     received_span(root, |span| {
+        span.parent_span_id == piping.span_context.span_id()
+    })
+    .await;
+}
+
+/// A future piped inside a filtered span runs in a `piped` span whose parent is the piping
+/// `receive` span.
+#[tokio::test]
+async fn a_future_piped_inside_a_filtered_span_runs_below_the_piping_trace() {
+    install();
+    let (system, mut filtered_rx) = filtering();
+    let (client, sender) = client_span();
+
+    client.in_scope(|| system.root().tell(Message::Pipe));
+
+    assert_eq!(filtered_rx.recv().await, Some(true));
+    let root = system.root().actor_id();
+    let piping = received_span(root, |span| span.parent_span_id == sender.span_id()).await;
+    finished_span("piped", root, |span| {
         span.parent_span_id == piping.span_context.span_id()
     })
     .await;

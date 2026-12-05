@@ -109,7 +109,8 @@ where
     /// drained back under it. It is dropped and logged as a dead letter if this actor has
     /// terminated. The future is not canceled when this actor stops or restarts; after a restart,
     /// its message is received by the new state. A panic in the future or in the conversion is
-    /// logged at error level, and no message is delivered.
+    /// logged at error level, and no message is delivered. With the `traces` feature, the future
+    /// runs in a span named `piped`, a child of the current span.
     ///
     /// # Panics
     /// Panics if called outside of a Tokio runtime.
@@ -121,8 +122,10 @@ where
     {
         let actor_ref = self.self_ref().clone();
         let trace = Trace::current();
+        #[cfg(feature = "traces")]
+        let span = crate::traces::piped_span(actor_ref.actor_id(), &trace);
 
-        task::spawn(async move {
+        let task = async move {
             let actor_id = actor_ref.actor_id();
             let piped = async move { into_message(future.await) };
             if let Some(message) =
@@ -130,7 +133,10 @@ where
             {
                 actor_ref.tell_forced(message, trace);
             }
-        });
+        };
+        #[cfg(feature = "traces")]
+        let task = tracing::Instrument::instrument(task, span);
+        task::spawn(task);
     }
 
     /// Watch another actor, i.e. receive an [Incoming::Terminated] signal once that actor has

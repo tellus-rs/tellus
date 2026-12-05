@@ -77,6 +77,10 @@ durable, its `then` continuations run in a `then` span whose parent is the `hand
 sent from a continuation continues the command's trace. The append between the two is in no span,
 and a command without continuations has no `then` span.
 
+A future piped with `pipe_to_self` runs in a span named `piped`, with the field `actor_id`, whose
+parent is the span which piped it. The span runs from the `pipe_to_self` call until the future's
+task finishes, including time the task spends waiting to be scheduled.
+
 ### Causality
 
 Each item in the mailbox carries the trace of the span which sent it, captured by `tell`, `ask` and
@@ -88,12 +92,15 @@ to the sender's span, which suits an actor whose work outlives the request that 
 
 Where a message does not leave the sender's span directly, tellus carries the trace explicitly. A
 timer's message continues the span which started the timer, and the output of a piped future the
-span which piped it. The piped future itself runs outside any span, so a message it sends starts a
-trace of its own. A span of its own, given with `Instrument`, makes it part of the trace;
-`in_current_span` would do so too, but keeps the `receive` span open until the future's last poll.
-A message a host buffered continues the host's span which buffered it, and an unstashed item the
-span which originally sent it. A terminated signal has no sender and carries no
-trace.
+span which piped it. What the piped future sends continues its `piped` span. If the span which piped
+it is one the OpenTelemetry layer drops, finding its exported ancestor needs a subscriber built on
+`tracing_subscriber::Registry`, as for a tell. A contextual span created while the future is running
+becomes a child of `piped` when `piped` is enabled. A span created in `receive` and attached to the
+future with `Instrument` keeps the parent assigned when it was created. Work spawned onto another
+task runs outside `piped`, even when the piped future is that task's `JoinHandle`. A tell from there
+starts a trace of its own. A message a host buffered continues the host's span which buffered it,
+and an unstashed item the span which originally sent it. A terminated signal has no sender and
+carries no trace.
 
 An `ask` sends its request when its future is first polled. So the future, not its creation, must
 run inside the sending span, for example via `Instrument`:

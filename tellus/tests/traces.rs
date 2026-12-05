@@ -1,6 +1,6 @@
 mod otel;
 
-use crate::otel::{client_span, finished_spans, is_span_of, received_span};
+use crate::otel::{client_span, finished_span, finished_spans, is_span_of, received_span};
 use opentelemetry::{
     Context,
     trace::{SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState},
@@ -11,6 +11,7 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
+    thread,
     time::Duration,
 };
 use tellus::{
@@ -19,7 +20,7 @@ use tellus::{
     SupervisionStrategy, Timed, TraceRelation, Unstashed, Untimed,
 };
 use tokio::{
-    sync::{Notify, mpsc},
+    sync::{Notify, mpsc, oneshot},
     task,
     time::{sleep, timeout},
 };
@@ -222,6 +223,77 @@ async fn a_piped_output_continues_the_trace_which_piped_it() {
     .await;
 }
 
+/// A message sent from a piped future is received in a span whose parent is the `piped` span,
+/// which is a child of the span which piped the future.
+#[tokio::test]
+async fn a_message_sent_from_a_piped_future_continues_the_trace_which_piped_it() {
+    let target = ActorSystem::new(Plain);
+    let system = ActorSystem::new(Plain);
+    let (client, sender) = client_span();
+
+    client.in_scope(|| system.root().tell(Message::PipeTell(target.root().clone())));
+
+    let root = system.root().actor_id();
+    let piping = received_span(root, |span| span.parent_span_id == sender.span_id()).await;
+    let piped = finished_span("piped", root, |span| {
+        span.parent_span_id == piping.span_context.span_id()
+    })
+    .await;
+    let received = received_span(target.root().actor_id(), |_| true).await;
+    assert_eq!(received.parent_span_id, piped.span_context.span_id());
+}
+
+/// The `piped` span stays open while the future runs, after the piping `receive` span has
+/// finished, and finishes once the future has.
+#[tokio::test]
+async fn a_piped_span_closes_when_the_future_has_finished() {
+    let system = ActorSystem::new(Plain);
+    let (client, sender) = client_span();
+    let (started_tx, started_rx) = oneshot::channel();
+    let gate = Arc::new(Notify::new());
+
+    client.in_scope(|| {
+        system.root().tell(Message::PipeGated {
+            started_tx,
+            gate: gate.clone(),
+        })
+    });
+
+    started_rx.await.expect("the piped future starts");
+    let root = system.root().actor_id();
+    let piping = received_span(root, |span| span.parent_span_id == sender.span_id()).await;
+    assert!(
+        !finished_spans()
+            .iter()
+            .any(|span| is_span_of("piped", root, span)),
+        "the piped span is still open"
+    );
+
+    gate.notify_one();
+    finished_span("piped", root, |span| {
+        span.parent_span_id == piping.span_context.span_id()
+    })
+    .await;
+}
+
+/// The `piped` span starts at the `pipe_to_self` call, before the piping `receive` span has
+/// finished, so it includes the time the task waits to be scheduled.
+#[tokio::test]
+async fn a_piped_span_starts_at_the_pipe_to_self_call() {
+    let system = ActorSystem::new(Plain);
+    let (client, sender) = client_span();
+
+    client.in_scope(|| system.root().tell(Message::PipeAndBlock));
+
+    let root = system.root().actor_id();
+    let piping = received_span(root, |span| span.parent_span_id == sender.span_id()).await;
+    let piped = finished_span("piped", root, |span| {
+        span.parent_span_id == piping.span_context.span_id()
+    })
+    .await;
+    assert!(piped.start_time < piping.end_time);
+}
+
 /// A message a host buffers while its entity stops is received by the next incarnation in a span
 /// whose parent is the host's span which buffered it.
 #[tokio::test]
@@ -282,6 +354,12 @@ enum Message {
     Forward(ActorRef<Message>),
     Replied,
     Pipe,
+    PipeTell(ActorRef<Message>),
+    PipeGated {
+        started_tx: oneshot::Sender<()>,
+        gate: Arc<Notify>,
+    },
+    PipeAndBlock,
     Piped,
 }
 
@@ -310,6 +388,27 @@ impl Actor for Plain {
             }
 
             Incoming::Message(Message::Pipe) => context.pipe_to_self(async {}, |()| Message::Piped),
+
+            Incoming::Message(Message::PipeTell(target)) => context.pipe_to_self(
+                async move {
+                    task::yield_now().await;
+                    target.tell(Message::Note)
+                },
+                |()| Message::Piped,
+            ),
+
+            Incoming::Message(Message::PipeGated { started_tx, gate }) => context.pipe_to_self(
+                async move {
+                    started_tx.send(()).expect("the test awaits the start");
+                    gate.notified().await;
+                },
+                |()| Message::Piped,
+            ),
+
+            Incoming::Message(Message::PipeAndBlock) => {
+                context.pipe_to_self(async {}, |()| Message::Piped);
+                thread::sleep(Duration::from_millis(10));
+            }
 
             Incoming::Message(Message::Note | Message::Replied | Message::Piped)
             | Incoming::Terminated(_) => {}

@@ -176,6 +176,18 @@ pub(crate) fn then_span<A>(actor_id: ActorId, _actor: &A, handle_trace: Trace) -
     span
 }
 
+#[cfg(feature = "traces")]
+pub(crate) fn piped_span(actor_id: ActorId, trace: &Trace) -> Span {
+    let span = info_span!(
+        target: "tellus::traces",
+        parent: None,
+        "piped",
+        %actor_id,
+    );
+    trace.follow_from(&span, TraceRelation::Parent);
+    span
+}
+
 #[cfg(all(test, feature = "traces", feature = "cluster"))]
 mod tests {
     use crate::traces::Trace;
