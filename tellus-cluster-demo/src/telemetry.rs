@@ -1,13 +1,13 @@
 //! Logging and tracing for the demo's binaries: log lines to stdout, and with an OTLP endpoint
 //! also spans exported to it, the W3C trace context carried across HTTP requests.
 
-use axum::{Router, extract::MatchedPath};
+use axum::Router;
+use axum_tracing_opentelemetry::middleware::OtelAxumLayer;
 use error_ext::StdErrorExt;
-use http::{HeaderMap, HeaderName, HeaderValue, Request, Response, StatusCode};
+use http::StatusCode;
 use opentelemetry::{
-    Context, KeyValue,
-    propagation::{Extractor, Injector, TextMapPropagator},
-    trace::TracerProvider,
+    KeyValue, global,
+    trace::{Status, TracerProvider},
 };
 use opentelemetry_otlp::{ExporterBuildError, WithExportConfig};
 use opentelemetry_sdk::{
@@ -15,10 +15,10 @@ use opentelemetry_sdk::{
     propagation::TraceContextPropagator,
     trace::{SdkTracerProvider, SpanExporter},
 };
+use opentelemetry_semantic_conventions::attribute;
 use std::time::Duration;
-use tower_http::trace::TraceLayer;
-use tracing::{Span, field::Empty, info_span, warn};
-use tracing_opentelemetry::{OpenTelemetrySpanExt, SetParentError};
+use tracing::{Span, warn};
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 use tracing_subscriber::{
     EnvFilter, Layer, filter::LevelFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt,
 };
@@ -40,8 +40,9 @@ pub struct Telemetry {
 impl Telemetry {
     /// Installs the global subscriber: log lines filtered by `RUST_LOG`, and with an OTLP endpoint
     /// also every span at info or above with its events at info or above, whatever `RUST_LOG`
-    /// says, exported over gRPC as the service of the given name and instance. Must be called
-    /// within a Tokio runtime. A failed export is logged.
+    /// says, exported over gRPC as the service of the given name and instance. Also installs the
+    /// W3C trace context as the global propagator. Must be called within a Tokio runtime. A failed
+    /// export is logged.
     ///
     /// # Errors
     ///
@@ -71,6 +72,7 @@ impl Telemetry {
             .with(fmt::layer().with_filter(EnvFilter::from_default_env()))
             .with(traces_layer)
             .init();
+        install_propagator();
         Ok(Self { provider })
     }
 }
@@ -91,54 +93,23 @@ pub fn traced<S>(router: Router<S>) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    router.route_layer(
-        TraceLayer::new_for_http()
-            .make_span_with(server_span)
-            .on_request(())
-            .on_response(record_response)
-            .on_failure(()),
-    )
-}
-
-/// A span for a request to the given URL, named after its method and route, which starts a trace
-/// of its own.
-pub fn client_span(method: &str, route: &str, url: &str) -> Span {
-    let name = format!("{method} {route}");
-    info_span!(
-        parent: None,
-        "http",
-        otel.name = name.as_str(),
-        otel.kind = "client",
-        otel.status_code = Empty,
-        otel.status_description = Empty,
-        http.request.method = method,
-        url.full = url,
-        http.response.status_code = Empty,
-    )
+    router.route_layer(OtelAxumLayer::default())
 }
 
 /// Records a response's status on the span of its request, marking a server error as a failure.
 pub fn record_status(span: &Span, status: StatusCode) {
-    span.record("http.response.status_code", status.as_u16());
+    span.record(
+        attribute::HTTP_RESPONSE_STATUS_CODE,
+        i64::from(status.as_u16()),
+    );
     if status.is_server_error() {
-        span.record("otel.status_code", "ERROR");
+        span.set_status(Status::error(""));
     }
 }
 
 /// Marks the span as failed for the given reason.
 pub fn record_failure(span: &Span, reason: &str) {
-    span.record("otel.status_code", "ERROR");
-    span.record("otel.status_description", reason);
-}
-
-/// Writes the span's trace context into the headers.
-pub fn inject(span: &Span, headers: &mut HeaderMap) {
-    TraceContextPropagator::new().inject_context(&span.context(), &mut HeaderInjector(headers));
-}
-
-/// Reads the trace context from the headers; without one, the context has no span.
-fn extract(headers: &HeaderMap) -> Context {
-    TraceContextPropagator::new().extract(&HeaderExtractor(headers))
+    span.set_status(Status::error(reason.to_owned()));
 }
 
 fn provider<E>(exporter: E, service_name: &'static str, instance: &str) -> SdkTracerProvider
@@ -147,7 +118,10 @@ where
 {
     let resource = Resource::builder()
         .with_service_name(service_name)
-        .with_attribute(KeyValue::new("service.instance.id", instance.to_string()))
+        .with_attribute(KeyValue::new(
+            attribute::SERVICE_INSTANCE_ID,
+            instance.to_string(),
+        ))
         .build();
     SdkTracerProvider::builder()
         .with_batch_exporter(exporter)
@@ -155,76 +129,27 @@ where
         .build()
 }
 
-fn server_span<B>(request: &Request<B>) -> Span {
-    let method = request.method();
-    let route = request
-        .extensions()
-        .get::<MatchedPath>()
-        .map_or(request.uri().path(), MatchedPath::as_str);
-    let name = format!("{method} {route}");
-    let span = info_span!(
-        "http",
-        otel.name = name.as_str(),
-        otel.kind = "server",
-        otel.status_code = Empty,
-        http.request.method = %method,
-        http.route = route,
-        http.response.status_code = Empty,
-    );
-    match span.set_parent(extract(request.headers())) {
-        Ok(()) | Err(SetParentError::LayerNotFound | SetParentError::SpanDisabled) => {}
-        Err(error) => warn!(
-            error = error.as_chain(),
-            "cannot continue the request's trace"
-        ),
-    }
-    span
-}
-
-fn record_response<B>(response: &Response<B>, _latency: Duration, span: &Span) {
-    record_status(span, response.status());
-}
-
-struct HeaderInjector<'a>(&'a mut HeaderMap);
-
-impl Injector for HeaderInjector<'_> {
-    fn set(&mut self, key: &str, value: String) {
-        match (
-            HeaderName::from_bytes(key.as_bytes()),
-            HeaderValue::from_str(&value),
-        ) {
-            (Ok(name), Ok(value)) => {
-                self.0.insert(name, value);
-            }
-            _ => warn!(key, value, "cannot write a trace context header"),
-        }
-    }
-}
-
-struct HeaderExtractor<'a>(&'a HeaderMap);
-
-impl Extractor for HeaderExtractor<'_> {
-    fn get(&self, key: &str) -> Option<&str> {
-        self.0.get(key).and_then(|value| value.to_str().ok())
-    }
-
-    fn keys(&self) -> Vec<&str> {
-        self.0.keys().map(HeaderName::as_str).collect()
-    }
+fn install_propagator() {
+    global::set_text_map_propagator(TraceContextPropagator::new());
 }
 
 #[cfg(test)]
 mod tests {
     use crate::telemetry::{
-        FLUSH_DEADLINE, Telemetry, client_span, extract, inject, provider, traced,
+        FLUSH_DEADLINE, Telemetry, install_propagator, provider, record_failure, record_status,
+        traced,
     };
     use axum::{Router, body::Body, routing::get};
-    use http::{HeaderMap, Request};
-    use opentelemetry::trace::{SpanId, SpanKind, TraceContextExt, Tracer, TracerProvider as _};
+    use http::{Request, StatusCode};
+    use opentelemetry::{
+        Value,
+        trace::{SpanId, SpanKind, Status, TraceId, Tracer, TracerProvider as _},
+    };
     use opentelemetry_sdk::{
         error::OTelSdkResult,
         trace::{InMemorySpanExporter, SdkTracerProvider, SpanData, SpanExporter},
     };
+    use opentelemetry_semantic_conventions::attribute;
     use std::{
         fmt::Debug,
         sync::{
@@ -237,72 +162,115 @@ mod tests {
     use tower::ServiceExt;
     use tracing::{
         Event, Level, Subscriber,
-        field::{Field, Visit},
+        field::{Empty, Field, Visit},
+        info_span,
     };
-    use tracing_opentelemetry::OpenTelemetrySpanExt;
     use tracing_subscriber::{
         Layer, Registry,
+        filter::LevelFilter,
         layer::{Context, SubscriberExt},
     };
 
-    /// A trace context written into headers reads back as the same span context, marked remote.
-    #[test]
-    fn a_trace_context_round_trips_through_headers() {
-        let (provider, _exporter) = in_memory();
-        let _default = tracing::subscriber::set_default(subscriber(&provider));
-        let span = client_span("GET", "/probe", "http://node1:8080/probe");
-        let mut headers = HeaderMap::new();
-
-        inject(&span, &mut headers);
-
-        let sent = span.context().span().span_context().clone();
-        let received = extract(&headers).span().span_context().clone();
-        assert!(sent.is_valid());
-        assert_eq!(received.trace_id(), sent.trace_id());
-        assert_eq!(received.span_id(), sent.span_id());
-        assert!(received.is_remote());
-    }
-
-    /// Headers without a trace context yield a context without a span.
-    #[test]
-    fn headers_without_a_trace_context_yield_none() {
-        assert!(!extract(&HeaderMap::new()).span().span_context().is_valid());
-    }
+    const TRACE_ID: &str = "0af7651916cd43dd8448eb211c80319c";
+    const SPAN_ID: &str = "b7ad6b7169203331";
 
     /// A traced route handles a request in a server span named after its method and route, whose
-    /// parent is the client span which sent the request.
+    /// parent is the span named by the request's `traceparent` header.
     #[tokio::test]
     async fn a_traced_request_continues_the_clients_trace() {
+        install_propagator();
         let (provider, exporter) = in_memory();
         let _default = tracing::subscriber::set_default(subscriber(&provider));
-        let client = client_span("GET", "/probe", "http://node1:8080/probe");
-        let mut headers = HeaderMap::new();
-        inject(&client, &mut headers);
-        let mut request = Request::get("/probe")
+        let request = Request::get("/probe")
+            .header("traceparent", format!("00-{TRACE_ID}-{SPAN_ID}-01"))
             .body(Body::empty())
             .expect("a valid request");
-        *request.headers_mut() = headers;
 
-        drop(probe_router().oneshot(request).await.expect("a response"));
+        drop(router().oneshot(request).await.expect("a response"));
 
-        let client = client.context().span().span_context().clone();
-        let server = server_span(&exporter);
-        assert_eq!(server.span_context.trace_id(), client.trace_id());
-        assert_eq!(server.parent_span_id, client.span_id());
+        let server = server_span(&exporter, "GET /probe");
+        assert_eq!(
+            server.span_context.trace_id(),
+            TraceId::from_hex(TRACE_ID).expect("a valid trace ID")
+        );
+        assert_eq!(
+            server.parent_span_id,
+            SpanId::from_hex(SPAN_ID).expect("a valid span ID")
+        );
     }
 
     /// A request without a trace context is handled in a server span which starts a trace.
     #[tokio::test]
     async fn an_untraced_request_starts_a_trace() {
+        install_propagator();
         let (provider, exporter) = in_memory();
         let _default = tracing::subscriber::set_default(subscriber(&provider));
         let request = Request::get("/probe")
             .body(Body::empty())
             .expect("a valid request");
 
-        drop(probe_router().oneshot(request).await.expect("a response"));
+        drop(router().oneshot(request).await.expect("a response"));
 
-        assert_eq!(server_span(&exporter).parent_span_id, SpanId::INVALID);
+        assert_eq!(
+            server_span(&exporter, "GET /probe").parent_span_id,
+            SpanId::INVALID
+        );
+    }
+
+    /// A server error is recorded on the server span as its integer status code and marks the
+    /// span as failed.
+    #[tokio::test]
+    async fn a_server_error_marks_the_server_span_as_failed() {
+        install_propagator();
+        let (provider, exporter) = in_memory();
+        let _default = tracing::subscriber::set_default(subscriber(&provider));
+        let request = Request::get("/fail")
+            .body(Body::empty())
+            .expect("a valid request");
+
+        drop(router().oneshot(request).await.expect("a response"));
+
+        let server = server_span(&exporter, "GET /fail");
+        let status_code = server
+            .attributes
+            .iter()
+            .find(|key_value| key_value.key.as_str() == attribute::HTTP_RESPONSE_STATUS_CODE)
+            .map(|key_value| key_value.value.clone());
+        assert_eq!(status_code, Some(Value::I64(500)));
+        assert!(matches!(server.status, Status::Error { .. }));
+    }
+
+    /// A failure sets the span's status to Error with its reason as the description, and a server
+    /// error recorded as a response's status sets it to Error and records the integer status code.
+    #[test]
+    fn failures_set_the_span_status() {
+        let (provider, exporter) = in_memory();
+        let _default = tracing::subscriber::set_default(subscriber(&provider));
+        let failed = info_span!("failed");
+        let answered = info_span!("answered", { attribute::HTTP_RESPONSE_STATUS_CODE } = Empty);
+
+        record_failure(&failed, "connection refused");
+        record_status(&answered, StatusCode::INTERNAL_SERVER_ERROR);
+        drop((failed, answered));
+
+        let spans = exporter
+            .get_finished_spans()
+            .expect("the finished spans are readable");
+        let span = |name| {
+            spans
+                .iter()
+                .find(|span| span.name == name)
+                .expect("a span of each name")
+        };
+        assert_eq!(span("failed").status, Status::error("connection refused"));
+        let answered = span("answered");
+        assert_eq!(answered.status, Status::error(""));
+        let status_code = answered
+            .attributes
+            .iter()
+            .find(|key_value| key_value.key.as_str() == attribute::HTTP_RESPONSE_STATUS_CODE)
+            .map(|key_value| key_value.value.clone());
+        assert_eq!(status_code, Some(Value::I64(500)));
     }
 
     /// Dropping the telemetry while an export hangs returns within the flush deadline and warns.
@@ -412,21 +380,27 @@ mod tests {
     }
 
     fn subscriber(provider: &SdkTracerProvider) -> impl Subscriber + Send + Sync {
-        Registry::default()
-            .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("tellus-test")))
+        Registry::default().with(
+            tracing_opentelemetry::layer()
+                .with_tracer(provider.tracer("tellus-test"))
+                .with_filter(LevelFilter::INFO),
+        )
     }
 
-    fn probe_router() -> Router {
-        traced(Router::new().route("/probe", get(|| async { "probed" })))
+    fn router() -> Router {
+        traced(
+            Router::new()
+                .route("/probe", get(|| async { "probed" }))
+                .route("/fail", get(|| async { StatusCode::INTERNAL_SERVER_ERROR })),
+        )
     }
 
-    fn server_span(exporter: &InMemorySpanExporter) -> SpanData {
+    fn server_span(exporter: &InMemorySpanExporter, name: &str) -> SpanData {
         exporter
             .get_finished_spans()
             .expect("the finished spans are readable")
             .into_iter()
-            .find(|span| span.span_kind == SpanKind::Server)
-            .filter(|span| span.name == "GET /probe")
-            .expect("a server span named GET /probe")
+            .find(|span| span.span_kind == SpanKind::Server && span.name == name)
+            .unwrap_or_else(|| panic!("a server span named {name}"))
     }
 }

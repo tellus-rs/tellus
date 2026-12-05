@@ -429,7 +429,9 @@ Item order within a file:
   with tellus's `traces`, the verifier and, on Compose, Caddy (tracing `/cluster` only) export spans
   to it over OTLP. The demo lib's `telemetry` module installs the export, off without an endpoint
   exporting every span at info or above with its events at that level whatever `RUST_LOG` says, which filters the log lines only, carries the W3C trace context across the verifier's
-  `GET /probe` and its load balancer check `GET /cluster` (not the per-node views), and bounds
+  `GET /probe` and its load balancer check `GET /cluster` (not the per-node views), with the
+  server span from axum-tracing-opentelemetry's `OtelAxumLayer` and the verifier's client span and
+  the node's `probe member` span from `#[instrument]`, and bounds
   the flush at exit by `FLUSH_DEADLINE`, so a departure fits Kubernetes's grace period. The crate is
   a default workspace member gated by `just all`; only running a stack is manual. Read its README and `k8s/README.md` before changing either stack.
 - `tellus-cluster-demo-tui/`: a ratatui terminal observer for the running demo, read only: it
