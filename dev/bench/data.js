@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796459871927,
+  "lastUpdate": 1796460324366,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -31139,6 +31139,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 32171729,
             "range": "± 801603",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "eb8b5213950327ef7afbbcfddbbebe4926092756",
+          "message": "Merge pull request #630 from tellus-rs/fix/error-chain-followup\n\nfix: log verifier violation causes and pin the then span tests",
+          "timestamp": "2026-12-05T09:30:25+01:00",
+          "tree_id": "16128cb18e85827973c4348ea2c7d9e6ad00a36b",
+          "url": "https://github.com/tellus-rs/tellus/commit/eb8b5213950327ef7afbbcfddbbebe4926092756"
+        },
+        "date": 1796460322051,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 7436470,
+            "range": "± 650349",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 7690260,
+            "range": "± 1236198",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 506001,
+            "range": "± 13280",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 438036,
+            "range": "± 12015",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 3672852,
+            "range": "± 61091",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2617534,
+            "range": "± 16397",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 14800398,
+            "range": "± 291592",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 15458852,
+            "range": "± 570092",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 14730634,
+            "range": "± 415283",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 15487225,
+            "range": "± 297911",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 14484061,
+            "range": "± 382209",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 15986719,
+            "range": "± 539519",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 20665257,
+            "range": "± 407308",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 14509127,
+            "range": "± 367839",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 15939015,
+            "range": "± 441072",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 20772967,
+            "range": "± 586360",
             "unit": "ns/iter"
           }
         ]
