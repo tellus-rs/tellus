@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796460324366,
+  "lastUpdate": 1796460326731,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -45565,6 +45565,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 138765,
             "range": "± 2911",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "eb8b5213950327ef7afbbcfddbbebe4926092756",
+          "message": "Merge pull request #630 from tellus-rs/fix/error-chain-followup\n\nfix: log verifier violation causes and pin the then span tests",
+          "timestamp": "2026-12-05T09:30:25+01:00",
+          "tree_id": "16128cb18e85827973c4348ea2c7d9e6ad00a36b",
+          "url": "https://github.com/tellus-rs/tellus/commit/eb8b5213950327ef7afbbcfddbbebe4926092756"
+        },
+        "date": 1796460326315,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3198222,
+            "range": "± 129284",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3230398,
+            "range": "± 176682",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 983851,
+            "range": "± 6824",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 119157,
+            "range": "± 3315",
             "unit": "ns/iter"
           }
         ]
