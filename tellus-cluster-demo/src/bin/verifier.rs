@@ -14,7 +14,10 @@
 
 use anyhow::{Context, bail};
 use axum::{Json, Router, extract::State, http::HeaderMap, response::IntoResponse, routing::get};
+use axum_tracing_opentelemetry::tracing_opentelemetry_instrumentation_sdk::http::inject_context;
 use error_ext::StdErrorExt;
+use opentelemetry::trace::SpanKind;
+use opentelemetry_semantic_conventions::attribute;
 use reqwest::{Client, RequestBuilder, Response};
 use std::{
     collections::BTreeSet,
@@ -37,7 +40,8 @@ use tokio::{
     sync::Mutex,
     time::{Instant, sleep},
 };
-use tracing::{Instrument, debug, error, info};
+use tracing::{Span, debug, error, field::Empty, info, instrument};
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 const HTTP_PORT: u16 = 8080;
 const CHECK_INTERVAL: Duration = Duration::from_secs(2);
@@ -740,19 +744,27 @@ async fn probe_report(client: &Client, node: &str) -> anyhow::Result<ProbeReport
 
 /// Sends a GET request in a client span which starts a trace of its own, carrying the span's
 /// trace context in its headers.
+#[instrument(
+    name = "http",
+    parent = None,
+    skip_all,
+    fields(
+        otel.name = %format_args!("GET {route}"),
+        otel.kind = ?SpanKind::Client,
+        { attribute::HTTP_REQUEST_METHOD } = "GET",
+        { attribute::URL_FULL } = url,
+        { attribute::HTTP_RESPONSE_STATUS_CODE } = Empty,
+    ),
+)]
 async fn send_traced(request: RequestBuilder, route: &str, url: &str) -> reqwest::Result<Response> {
-    let span = telemetry::client_span("GET", route, url);
+    let span = Span::current();
     let mut headers = HeaderMap::new();
-    telemetry::inject(&span, &mut headers);
+    inject_context(&span.context(), &mut headers);
 
-    let response = request
-        .headers(headers)
-        .send()
-        .instrument(span.clone())
-        .await;
+    let response = request.headers(headers).send().await;
     match &response {
         Ok(response) => telemetry::record_status(&span, response.status()),
-        Err(error) => telemetry::record_failure(&span, &error.to_string()),
+        Err(error) => telemetry::record_failure(&span, &error.as_chain()),
     }
     response
 }
@@ -779,7 +791,7 @@ fn probe_violations(
     }
 
     for probe in &report.probes {
-        if let ProbeOutcome::Failed { error } = &probe.outcome {
+        if let ProbeOutcome::Failure(error) = &probe.outcome {
             violations.push(format!(
                 "{} cannot message {}: {error}",
                 report.name, probe.addr
@@ -808,8 +820,15 @@ mod tests {
         probe_violations, roll_transition, send_traced, split_brain, view_violations,
     };
     use axum::{Json, Router, extract::State, routing::get};
-    use opentelemetry::trace::{SpanKind, TracerProvider};
-    use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
+    use opentelemetry::{
+        global,
+        trace::{SpanKind, TracerProvider},
+    };
+    use opentelemetry_sdk::{
+        propagation::TraceContextPropagator,
+        trace::{InMemorySpanExporter, SdkTracerProvider},
+    };
+    use opentelemetry_semantic_conventions::attribute;
     use serde_json::{Value, json};
     use std::{
         collections::BTreeSet,
@@ -827,7 +846,7 @@ mod tests {
         net::TcpListener,
         time::{self, Instant},
     };
-    use tracing_subscriber::{Registry, layer::SubscriberExt};
+    use tracing_subscriber::{Layer, Registry, filter::LevelFilter, layer::SubscriberExt};
 
     const LB_OUTAGE: Duration = Duration::from_secs(5);
     const CLUSTER: &str = "019a0000-0000-7000-8000-0000000000c1";
@@ -936,7 +955,7 @@ mod tests {
             probes: vec![
                 Probe {
                     addr: addr(2),
-                    outcome: ProbeOutcome::Ok {
+                    outcome: ProbeOutcome::Success {
                         millis: 1,
                         up_members: 3,
                         app_version: None,
@@ -944,9 +963,7 @@ mod tests {
                 },
                 Probe {
                     addr: addr(4),
-                    outcome: ProbeOutcome::Failed {
-                        error: "timeout".to_string(),
-                    },
+                    outcome: ProbeOutcome::Failure("timeout".to_string()),
                 },
             ],
         };
@@ -1019,13 +1036,17 @@ mod tests {
     /// continues the trace of the request's client span.
     #[tokio::test]
     async fn a_traced_request_is_handled_in_the_clients_trace() {
+        global::set_text_map_propagator(TraceContextPropagator::new());
         let exporter = InMemorySpanExporter::default();
         let provider = SdkTracerProvider::builder()
             .with_simple_exporter(exporter.clone())
             .build();
         let _default = tracing::subscriber::set_default(
-            Registry::default()
-                .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("tellus-test"))),
+            Registry::default().with(
+                tracing_opentelemetry::layer()
+                    .with_tracer(provider.tracer("tellus-test"))
+                    .with_filter(LevelFilter::INFO),
+            ),
         );
         let router = telemetry::traced(Router::new().route("/probe", get(|| async { "probed" })));
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
@@ -1062,6 +1083,12 @@ mod tests {
             sent.span_context.trace_id()
         );
         assert_eq!(handled.parent_span_id, sent.span_context.span_id());
+        let status_code = sent
+            .attributes
+            .iter()
+            .find(|key_value| key_value.key.as_str() == attribute::HTTP_RESPONSE_STATUS_CODE)
+            .map(|key_value| key_value.value.clone());
+        assert_eq!(status_code, Some(opentelemetry::Value::I64(200)));
     }
 
     /// Two members which do not see each other are two clusters.

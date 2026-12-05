@@ -314,13 +314,13 @@ fn detail(frame: &mut Frame, app: &App, area: Rect) {
                         .name_of(probe.addr)
                         .map_or_else(|| probe.addr.to_string(), str::to_string);
                     match &probe.outcome {
-                        ProbeOutcome::Ok {
+                        ProbeOutcome::Success {
                             millis,
                             app_version: Some(version),
                             ..
                         } => format!("{target} {millis} ms v{version}"),
-                        ProbeOutcome::Ok { millis, .. } => format!("{target} {millis} ms"),
-                        ProbeOutcome::Failed { error } => format!("{target} failed ({error})"),
+                        ProbeOutcome::Success { millis, .. } => format!("{target} {millis} ms"),
+                        ProbeOutcome::Failure(error) => format!("{target} failed ({error})"),
                     }
                 })
                 .collect::<Vec<_>>()
