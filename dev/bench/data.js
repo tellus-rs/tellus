@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796459869603,
+  "lastUpdate": 1796459871927,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -52965,6 +52965,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 3541516,
             "range": "± 204829",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ce5175a883f3c66869dde19e81bcee0a9ef18463",
+          "message": "Merge pull request #627 from tellus-rs/feat/piped-span\n\nfeat(traces): run a piped future in a piped span",
+          "timestamp": "2026-12-05T09:30:17+01:00",
+          "tree_id": "3c516b3278369c90ab2dce3093f539d208c38b0d",
+          "url": "https://github.com/tellus-rs/tellus/commit/ce5175a883f3c66869dde19e81bcee0a9ef18463"
+        },
+        "date": 1796459871636,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 31829338,
+            "range": "± 1546975",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 32980714,
+            "range": "± 1405786",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 5848784,
+            "range": "± 375468",
             "unit": "ns/iter"
           }
         ]
