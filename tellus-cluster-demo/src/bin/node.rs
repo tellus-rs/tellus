@@ -23,9 +23,13 @@ use axum::{
 };
 use configured::{Configured, LoadOptions};
 use error_ext::StdErrorExt;
+use opentelemetry::trace::Status;
+use opentelemetry_semantic_conventions::attribute;
 use serde::{Deserialize, Serialize};
 use std::{
+    any::type_name_of_val,
     collections::{BTreeMap, BTreeSet},
+    error::Error,
     future,
     net::{Ipv4Addr, SocketAddr},
     num::NonZeroUsize,
@@ -54,6 +58,7 @@ use tellus_cluster_inspect::{
     InspectConfig,
     events::{self, EventLog, now_millis},
 };
+use thiserror::Error;
 use tokio::{
     join,
     net::TcpListener,
@@ -62,7 +67,8 @@ use tokio::{
     task::JoinSet,
     time::{sleep, timeout},
 };
-use tracing::{Instrument, Span, debug, error, field::Empty, info, info_span, warn};
+use tracing::{Instrument, Span, debug, error, field::Empty, info, instrument, warn};
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 /// The latest event's sequence number and arrival per publisher, shared by the listener writing
 /// it and the HTTP API reading it.
@@ -537,6 +543,10 @@ impl Transport for BoundedConnect {
     }
 }
 
+#[derive(Debug, Error)]
+#[error("no worker replicated from {0}")]
+struct NoWorker(SocketAddr);
+
 fn generation(app_version: &AppVersion) -> anyhow::Result<Generation> {
     match app_version.major {
         1 => Ok(Generation::Legacy),
@@ -780,20 +790,12 @@ where
 {
     let mut tasks = JoinSet::new();
     for addr in up_addrs().into_iter().filter(|addr| *addr != state.addr) {
-        let span = info_span!(
-            "probe member",
-            peer = %addr,
-            outcome = Empty,
-            otel.status_code = Empty,
-            otel.status_description = Empty,
-        );
         tasks.spawn(
             async move {
                 let outcome = probe_member::<J>(addr).await;
-                record_outcome(&Span::current(), &outcome);
                 Probe { addr, outcome }
             }
-            .instrument(span),
+            .in_current_span(),
         );
     }
 
@@ -808,6 +810,15 @@ where
 
 /// The worker is resolved from the directory on every probe rather than cached, so a member whose
 /// registrations never replicated here is reported as failed; the ask is what crosses the wire.
+#[instrument(
+    name = "probe member",
+    skip_all,
+    fields(
+        { attribute::SERVER_ADDRESS } = %addr.ip(),
+        { attribute::SERVER_PORT } = i64::from(addr.port()),
+        { attribute::ERROR_TYPE } = Empty,
+    ),
+)]
 async fn probe_member<J>(addr: SocketAddr) -> ProbeOutcome
 where
     J: Probing,
@@ -817,49 +828,35 @@ where
     let worker = match receptionist::lookup_at(&Key::<J>::new(WORKER_KEY), addr) {
         Ok(workers) => match workers.into_iter().next() {
             Some(worker) => worker,
-
-            None => {
-                return ProbeOutcome::Failed {
-                    error: format!("no worker replicated from {addr}"),
-                };
-            }
+            None => return traced_failure(NoWorker(addr)),
         },
 
-        Err(error) => {
-            return ProbeOutcome::Failed {
-                error: error.as_chain(),
-            };
-        }
+        Err(error) => return traced_failure(error),
     };
 
     match worker.ask(ASK_TIMEOUT, J::ping).await {
         Ok(pong) => {
             let (up_members, app_version) = J::outcome(pong);
-            ProbeOutcome::Ok {
+            ProbeOutcome::Success {
                 millis: start.elapsed().as_millis(),
                 up_members,
                 app_version,
             }
         }
 
-        Err(error) => ProbeOutcome::Failed {
-            error: error.as_chain(),
-        },
+        Err(error) => traced_failure(error),
     }
 }
 
-fn record_outcome(span: &Span, outcome: &ProbeOutcome) {
-    match outcome {
-        ProbeOutcome::Ok { .. } => {
-            span.record("outcome", "ok");
-        }
-
-        ProbeOutcome::Failed { error } => {
-            span.record("outcome", "failed");
-            span.record("otel.status_code", "ERROR");
-            span.record("otel.status_description", error.as_str());
-        }
-    }
+fn traced_failure<E>(error: E) -> ProbeOutcome
+where
+    E: Error,
+{
+    let span = Span::current();
+    span.record(attribute::ERROR_TYPE, type_name_of_val(&error));
+    let error = error.as_chain();
+    span.set_status(Status::error(error.clone()));
+    ProbeOutcome::Failure(error)
 }
 
 async fn events(State(state): State<Arc<NodeState>>, headers: HeaderMap) -> impl IntoResponse {

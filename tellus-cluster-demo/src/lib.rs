@@ -93,7 +93,7 @@ pub struct Probe {
 #[serde(rename_all = "snake_case")]
 pub enum ProbeOutcome {
     /// The worker answered.
-    Ok {
+    Success {
         /// The round trip time in milliseconds, discovery included.
         millis: u128,
 
@@ -105,11 +105,8 @@ pub enum ProbeOutcome {
         app_version: Option<String>,
     },
 
-    /// The worker could not be resolved or did not answer.
-    Failed {
-        /// What went wrong.
-        error: String,
-    },
+    /// The worker could not be resolved or did not answer, with what went wrong.
+    Failure(String),
 }
 
 /// One message of a node's own event stream, `GET /events`: the demo's facts about the node,
