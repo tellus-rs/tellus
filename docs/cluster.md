@@ -341,7 +341,8 @@ included, and at once when it already is. Membership owns failure detection and 
 on. `min_nodes` counts the universe while the formation provider counts what its addresses answered.
 That distinction keeps a restarted node from re-forming inside a partition: discovery is unaffected
 by a partition, reachability is not. `FixedSeeds` should hence name every node: a partitioned
-minority holding most of the seeds can otherwise form a second cluster after a restart. Resolve
+minority holding most of the seeds can otherwise form a second cluster after a restart. A list
+missing nodes can also form several clusters at a cold start, without any partition. Resolve
 failures are retried and restart the settle window, since nothing was observed during them. There is
 no overall timeout, so the call is bounded by the caller's timeout. `Downed` is fatal per process
 and means the caller should exit, letting the restart mint the fresh incarnation. What does this not
