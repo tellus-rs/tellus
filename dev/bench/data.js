@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796633795750,
+  "lastUpdate": 1796634276750,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -31739,6 +31739,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 18925267,
             "range": "± 345253",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fc6dc476295d279ce3f220ff3c48f9ba70d11603",
+          "message": "Merge pull request #635 from tellus-rs/feat/cluster-cbor-codec\n\nfeat(cluster)!: add CBOR as a second payload codec",
+          "timestamp": "2026-12-07T09:55:34+01:00",
+          "tree_id": "38cd6965aa1b331d652a415d7e759605cfa49cfc",
+          "url": "https://github.com/tellus-rs/tellus/commit/fc6dc476295d279ce3f220ff3c48f9ba70d11603"
+        },
+        "date": 1796634274575,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 9125247,
+            "range": "± 761743",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9389603,
+            "range": "± 673516",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 754626,
+            "range": "± 10081",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 575408,
+            "range": "± 18966",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4684826,
+            "range": "± 69178",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3319396,
+            "range": "± 236259",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18175217,
+            "range": "± 687213",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 18997724,
+            "range": "± 433892",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 17896382,
+            "range": "± 575679",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 19094983,
+            "range": "± 405919",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 17697286,
+            "range": "± 545436",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 19573636,
+            "range": "± 756860",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 25257528,
+            "range": "± 1043213",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 17515542,
+            "range": "± 732703",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 19418696,
+            "range": "± 652402",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 24915541,
+            "range": "± 615890",
             "unit": "ns/iter"
           }
         ]
