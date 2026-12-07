@@ -861,9 +861,10 @@ where
         println!("{REF_PREFIX}{}", hex_encode(&bytes));
         io::stdout().flush()?;
 
-        timeout(TIMEOUT, system.terminated())
+        system
+            .terminated()
             .await
-            .context("server actor system termination")??;
+            .context("server actor system termination")?;
         Ok(())
     })
 }
