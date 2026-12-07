@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796460328998,
+  "lastUpdate": 1796631174152,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -31259,6 +31259,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 20772967,
             "range": "± 586360",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2de85e0f47d60e1b7a1a915e8263f4359f50e268",
+          "message": "Merge pull request #631 from tellus-rs/refactor/demo-instrumented-spans\n\nrefactor(demo): use #[instrument] and axum-tracing-opentelemetry",
+          "timestamp": "2026-12-07T09:04:47+01:00",
+          "tree_id": "76cefbebe4901102731afa297804fcc7fc9feee6",
+          "url": "https://github.com/tellus-rs/tellus/commit/2de85e0f47d60e1b7a1a915e8263f4359f50e268"
+        },
+        "date": 1796631172221,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 5805964,
+            "range": "± 379541",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 6567074,
+            "range": "± 328598",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 521388,
+            "range": "± 11468",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 399396,
+            "range": "± 7496",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 2713670,
+            "range": "± 54046",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2187649,
+            "range": "± 48210",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 11864311,
+            "range": "± 343226",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 13419207,
+            "range": "± 340865",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 12199757,
+            "range": "± 300705",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 13598403,
+            "range": "± 255884",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 12351329,
+            "range": "± 304381",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 14708648,
+            "range": "± 336279",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 18766482,
+            "range": "± 531199",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 12148414,
+            "range": "± 427217",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 14491948,
+            "range": "± 362153",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 18597039,
+            "range": "± 424480",
             "unit": "ns/iter"
           }
         ]
