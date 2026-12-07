@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796631176493,
+  "lastUpdate": 1796631178845,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -53385,6 +53385,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4363471,
             "range": "± 280860",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2de85e0f47d60e1b7a1a915e8263f4359f50e268",
+          "message": "Merge pull request #631 from tellus-rs/refactor/demo-instrumented-spans\n\nrefactor(demo): use #[instrument] and axum-tracing-opentelemetry",
+          "timestamp": "2026-12-07T09:04:47+01:00",
+          "tree_id": "76cefbebe4901102731afa297804fcc7fc9feee6",
+          "url": "https://github.com/tellus-rs/tellus/commit/2de85e0f47d60e1b7a1a915e8263f4359f50e268"
+        },
+        "date": 1796631178374,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 18546758,
+            "range": "± 729004",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 18124964,
+            "range": "± 518155",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 3519318,
+            "range": "± 171932",
             "unit": "ns/iter"
           }
         ]
