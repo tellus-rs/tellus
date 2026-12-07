@@ -43,7 +43,9 @@ where
     Self: Serialize + DeserializeOwned,
 {
     /// The schema version of the shape this code encodes, sent alongside every payload: 0 unless
-    /// overridden. It is bumped with every change to the serialized shape.
+    /// overridden. It is bumped with every change to the serialized shape, under either [Codec].
+    /// Under [Codec::Cbor] some shapes changed without a bump still decode correctly, but not all
+    /// of them, see docs/cluster.md, "Rolling upgrades".
     const VERSION: SchemaVersion = SchemaVersion::new(0);
 
     /// Encode a value for the given peer, answering the payload and the schema version of its

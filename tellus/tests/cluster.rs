@@ -132,6 +132,7 @@ const FORCE_COLLISION_ENV: &str = "TELLUS_REMOTING_FORCE_COLLISION";
 const APP_VERSION_ENV: &str = "TELLUS_REMOTING_APP_VERSION";
 const STALE_REF_ENV: &str = "TELLUS_REMOTING_STALE_REF";
 const BLIND_ENV: &str = "TELLUS_REMOTING_BLIND";
+const CODEC_ENV: &str = "TELLUS_REMOTING_CODEC";
 const ADDR_PREFIX: &str = "ADDR ";
 const REF_PREFIX: &str = "REF ";
 const JOIN_PREFIX: &str = "JOIN ";
@@ -371,7 +372,7 @@ fn mutual_node() -> anyhow::Result<()> {
             MTLS_SERVER_NAME,
         )?;
         let addr = transport.local_addr()?;
-        cluster::start_endpoint(test_config(addr), transport)?;
+        cluster::start_endpoint(test_config(addr)?, transport)?;
         announce_bound(addr);
 
         match env::var(SEEDS_ENV) {
@@ -408,7 +409,7 @@ fn self_down_node() -> anyhow::Result<()> {
     runtime.block_on(async {
         let transport = QuicTransport::dev("127.0.0.1:0".parse()?)?;
         let addr = transport.local_addr()?;
-        let mut config = test_config(addr);
+        let mut config = test_config(addr)?;
         config.downing_provider = Arc::new(|| Box::new(SelfDownWithPeers));
         cluster::start_endpoint(config, TimeoutTransport(transport))?;
         announce_bound(addr);
@@ -600,7 +601,7 @@ fn zombie_node() -> anyhow::Result<()> {
         let bind_addr = env::var(ADDR_ENV).unwrap_or_else(|_| "127.0.0.1:0".to_string());
         let transport = QuicTransport::dev(bind_addr.parse()?)?;
         let addr = transport.local_addr()?;
-        let mut config = test_config(addr);
+        let mut config = test_config(addr)?;
         config.downing_provider = Arc::new(|| Box::new(NeverDowning));
         cluster::start_endpoint(config, TimeoutTransport(transport))?;
         announce_bound(addr);
@@ -635,7 +636,7 @@ fn majority_node() -> anyhow::Result<()> {
             .parse::<usize>()?;
         let transport = QuicTransport::dev(bind_addr.parse()?)?;
         let addr = transport.local_addr()?;
-        let mut config = test_config(addr);
+        let mut config = test_config(addr)?;
         config.downing_provider = Arc::new(|| Box::new(KeepMajority::new(MAJORITY_AFTER)));
         cluster::start_endpoint(config, TimeoutTransport(transport))?;
         announce_bound(addr);
@@ -693,7 +694,7 @@ fn cluster_id_node() -> anyhow::Result<()> {
         let bind_addr = env::var(ADDR_ENV).context("bind address")?;
         let transport = QuicTransport::dev(bind_addr.parse()?)?;
         let addr = transport.local_addr()?;
-        cluster::start_endpoint(test_config(addr), TimeoutTransport(transport))?;
+        cluster::start_endpoint(test_config(addr)?, TimeoutTransport(transport))?;
         announce_bound(addr);
 
         let joined = match env::var(SEEDS_ENV) {
@@ -749,7 +750,7 @@ fn foreign_probe_node() -> anyhow::Result<()> {
         let bind_addr = env::var(ADDR_ENV).context("bind address")?;
         let transport = QuicTransport::dev(bind_addr.parse()?)?;
         let addr = transport.local_addr()?;
-        cluster::start_endpoint(test_config(addr), TimeoutTransport(transport))?;
+        cluster::start_endpoint(test_config(addr)?, TimeoutTransport(transport))?;
         announce_bound(addr);
         cluster::form().context("forming the cluster")?;
 
@@ -6154,7 +6155,7 @@ async fn start_endpoint() -> anyhow::Result<SocketAddr> {
     let bind_addr = env::var(ADDR_ENV).unwrap_or_else(|_| "127.0.0.1:0".to_string());
     let transport = QuicTransport::dev(bind_addr.parse()?)?;
     let addr = transport.local_addr()?;
-    let mut config = test_config(addr);
+    let mut config = test_config(addr)?;
     if let Ok(streams) = env::var(STREAMS_ENV) {
         config.max_streams_per_peer = streams.parse().context("stream count")?;
     }
@@ -6187,8 +6188,9 @@ async fn start_endpoint() -> anyhow::Result<SocketAddr> {
 /// default, unilateral downing on a short deadline instead of the keep majority default, and a
 /// short retention so downed members do not pile up across scenarios. The keep majority default's
 /// even split tie break would make this process down itself whenever the killed node holds the
-/// lower address.
-fn test_config(addr: SocketAddr) -> EndpointConfig {
+/// lower address. The codec is the one [CODEC_ENV] names, `postcard` or `cbor`, or postcard if it
+/// is unset.
+fn test_config(addr: SocketAddr) -> anyhow::Result<EndpointConfig> {
     let deadline = Deadline::new(Duration::from_secs(3)).expect("3s is not zero");
 
     let mut config = EndpointConfig::new(addr);
@@ -6196,7 +6198,14 @@ fn test_config(addr: SocketAddr) -> EndpointConfig {
     config.downing_provider =
         Arc::new(|| Box::new(GatedDowning(DownAfterDeadline::new(DOWNING_DEADLINE))));
     config.down_retention = Duration::from_secs(5);
-    config
+    if let Some(codec) = env::var_os(CODEC_ENV) {
+        config.codec = match codec.to_str() {
+            Some("postcard") => Codec::Postcard,
+            Some("cbor") => Codec::Cbor,
+            _ => bail!("{CODEC_ENV} names no codec: {codec:?}"),
+        };
+    }
+    Ok(config)
 }
 
 fn parse_addrs(addrs: &str) -> anyhow::Result<Vec<SocketAddr>> {

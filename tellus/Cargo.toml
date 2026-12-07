@@ -21,6 +21,7 @@ rustdoc-args = [ "--cfg", "docsrs" ]
 # Test and bench support for tellus itself: not public API!
 __internal = [  ]
 cluster = [
+    "dep:ciborium",
     "dep:postcard",
     "dep:quinn",
     "dep:rustls",
