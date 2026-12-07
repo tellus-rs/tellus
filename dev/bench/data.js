@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796633348273,
+  "lastUpdate": 1796633350492,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -46069,6 +46069,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 121155,
             "range": "± 2170",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a6b05ade8be741e911bae0cb684e23da00c37525",
+          "message": "Merge pull request #633 from tellus-rs/docs/seed-list-cold-start-split\n\ndocs(cluster): say a seed list missing nodes can split a cold start",
+          "timestamp": "2026-12-07T09:35:28+01:00",
+          "tree_id": "9ed959a38db9715ecb6bd038cf5381d3c587fa1a",
+          "url": "https://github.com/tellus-rs/tellus/commit/a6b05ade8be741e911bae0cb684e23da00c37525"
+        },
+        "date": 1796633350102,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 2575178,
+            "range": "± 88688",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 2536564,
+            "range": "± 79458",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 703353,
+            "range": "± 15382",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 87646,
+            "range": "± 2746",
             "unit": "ns/iter"
           }
         ]
