@@ -65,7 +65,8 @@ where
 /// addresses every time. Deserializes from a sequence of addresses with the `serde` feature.
 ///
 /// Name every node of the cluster: a partitioned minority holding most of the seeds can otherwise
-/// form a second cluster after a restart.
+/// form a second cluster after a restart. A list missing nodes can also form several clusters at a
+/// cold start, without any partition.
 #[derive(Debug, Clone)]
 #[cfg_attr(
     feature = "serde",
