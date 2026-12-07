@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796632909545,
+  "lastUpdate": 1796632911843,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -45901,6 +45901,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 87406,
             "range": "± 2179",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "cab3a8933a3f7d3581793d62c683262fd0d6aeb2",
+          "message": "Merge pull request #632 from tellus-rs/docs/k8s-release-note-zero\n\ndocs(bootstrap-k8s): drop the 0s advice from the jiff release note",
+          "timestamp": "2026-12-07T09:34:19+01:00",
+          "tree_id": "c0b355de7e0fe960f92674a7f279c46c086e3929",
+          "url": "https://github.com/tellus-rs/tellus/commit/cab3a8933a3f7d3581793d62c683262fd0d6aeb2"
+        },
+        "date": 1796632911559,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3149962,
+            "range": "± 146853",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3191593,
+            "range": "± 154289",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 978358,
+            "range": "± 7653",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 121155,
+            "range": "± 2170",
             "unit": "ns/iter"
           }
         ]
