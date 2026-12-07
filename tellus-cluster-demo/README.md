@@ -184,9 +184,10 @@ configuration, and is unaware of which stack it runs on.
 ## Traces
 
 Each probe and each availability check of the verifier starts a trace, and the W3C `traceparent`
-header carries it to the node. A node handles `GET /probe` and `GET /cluster` in a server span continuing it, and asks
-each other member from a `probe member` span, so tellus carries the trace on to the member's
-worker. One `GET /probe` hence spans the verifier and, in a healthy cluster, all five nodes:
+header carries it to the node. A node handles `GET /probe` and `GET /cluster` in a server span
+continuing it, and asks each other member from a `probe member` span, so tellus carries the trace on
+to the member's worker. One `GET /probe` hence spans the verifier and, in a healthy cluster, all
+five nodes:
 
 1. Open Grafana at `http://localhost:3000`, then Explore, and pick the Tempo data source.
 2. Search for traces of the service `tellus-verifier` named `GET /probe`, and open one.
@@ -198,6 +199,9 @@ worker. One `GET /probe` hence spans the verifier and, in a healthy cluster, all
 4. The five nodes are instances of one service, `tellus-node`. Which node a span ran on is its
    resource attribute `service.instance.id`, the node's name: click a span and open its Resource
    Attributes.
+
+The server span comes from axum-tracing-opentelemetry's `OtelAxumLayer`, the verifier's client span
+and the `probe member` span from `#[instrument]`.
 
 On Compose, a trace named `GET /cluster` shows the verifier's availability check through the load
 balancer: the verifier's client span, Caddy's span and the server span of the node which answered.
