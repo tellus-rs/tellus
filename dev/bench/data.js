@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796633791157,
+  "lastUpdate": 1796633793445,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -46237,6 +46237,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 87646,
             "range": "± 2746",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3faeaa13f0c72f917f89eed3eb40e49b9b04a0eb",
+          "message": "Merge pull request #634 from tellus-rs/test/serve-without-deadline\n\ntest(cluster): let serve wait for its system without a deadline",
+          "timestamp": "2026-12-07T09:44:47+01:00",
+          "tree_id": "1c558976628e833e48e1d6b3d05b51b91830acc1",
+          "url": "https://github.com/tellus-rs/tellus/commit/3faeaa13f0c72f917f89eed3eb40e49b9b04a0eb"
+        },
+        "date": 1796633792983,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 2672345,
+            "range": "± 131008",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 2563564,
+            "range": "± 103453",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 728866,
+            "range": "± 12750",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 91699,
+            "range": "± 4439",
             "unit": "ns/iter"
           }
         ]
