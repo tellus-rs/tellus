@@ -79,6 +79,9 @@ test: _nightly
     cargo test                     -p tellus-cluster-demo
     cargo test                     -p tellus-cluster-demo-tui
 
+test-cluster-cbor:
+    TELLUS_REMOTING_CODEC=cbor cargo test -p tellus --test cluster --features cluster-dev,__internal,traces
+
 doc: _nightly
     RUSTDOCFLAGS="-D warnings --cfg docsrs" cargo +{{ nightly }} doc --no-deps --all-features
 

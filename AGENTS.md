@@ -89,6 +89,10 @@ Tasks are defined in the [justfile](justfile):
   `persistence`; the four trace targets need `traces`, `traces_persistence.rs` also
   `persistence-in-memory`, and `cluster.rs` runs its trace scenario only with `traces`; each target declares these as `required-features` in `tellus/Cargo.toml`. `timers.rs` holds one scheduler-sensitive test,
   `stale_timers_do_not_delay_a_stop`, which is `#[ignore]`d and runs only with `-- --ignored`.
+- `just test-cluster-cbor`: `cluster.rs` with every node on the CBOR codec. `test_config` reads
+  the codec from `TELLUS_REMOTING_CODEC`, `postcard` when it is unset. Every spawned node inherits
+  the variable. The recipe enables `traces`, so the trace scenario runs too. Neither `just all`
+  nor CI runs it.
 - Examples: `cargo run --quiet -p tellus --example getting_started_01_hello` and so on. The
   "Examples" section of [tellus/README.md](tellus/README.md#examples) indexes them, with the
   features each one needs.
@@ -183,7 +187,7 @@ Benchmarks:
 - `just bench-cluster`: the remoting throughput and latency numbers (pipelined and serial tells and
   asks, a bulk transfer), run by the `cluster.rs` test in its bench role across spawned processes;
   not part of the per-PR CI, but swept by the label `sweep-cluster` for a change to
-  `tellus/src/cluster`.
+  `tellus/src/cluster`. `TELLUS_REMOTING_CODEC=cbor just bench-cluster` measures the CBOR codec.
 - `just bench-gossip <size>`: the gossip bytes per second of an idle cluster of `size` nodes
   (default 5), this process and `size - 1` spawned ones, after a warm-up, from the `__internal` counter `cluster::gossip_bytes`;
   not part of CI.
@@ -537,7 +541,8 @@ The core is small but dense with cross-file invariants:
   `ClusterState`) plus one submodule per pluggable family, each holding a trait, its factory and the
   provided implementations: `cluster::transport` (with QUIC in `transport/quic.rs`),
   `cluster::downing`, `cluster::failure` and `cluster::formation`, one for the payload codec
-  (`cluster::codec`, the closed enum `Codec`), and one each for the directory and the fan-out over
+  (`cluster::codec`, the closed enum `Codec`: `Postcard`, the default, or `Cbor`, which names
+  fields and variants in the payload), and one each for the directory and the fan-out over
   it: `cluster::receptionist` (`lookup`, `lookup_at`,
   `subscribe`, `settled`) and `cluster::pubsub` (`Topic`, `subscribe`, `publish`, which tells the
   local subscribers the receptionist resolves and serializes once per remote node, one

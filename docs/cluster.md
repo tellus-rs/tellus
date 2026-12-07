@@ -84,7 +84,7 @@ years, as a timer's delay is.
 | `outbound_capacity` | 8192 | not 0 |
 | `max_streams_per_peer` | 16 | not 0; lowered to what the transport offers, 100 for QUIC |
 | `max_frame_size` | 1048576 (1 MiB) | at least 205, the widest handshake; may differ per node |
-| `codec` | `postcard` | `postcard` |
+| `codec` | `postcard` | `postcard` or `cbor` |
 | `app_version` | none | a semantic version, at most 64 bytes rendered |
 | `heartbeat_interval` | 1s | not 0 |
 | `watch_refresh_interval` | 2s | not 0 |
@@ -1028,6 +1028,33 @@ version, as is any payload the node sends. `tellus-cluster-demo` runs that rollo
 faults: five nodes of one binary alternate between application versions 1.0.0 and 2.0.0, one node
 per quiet window, with every mixed cluster verified.
 
+CBOR, the other codec, is a safety net for a forgotten bump, not a replacement for it. It writes the
+name of every named field and every enum variant into the payload, and the receiver matches them by
+name. Fields in another order and a variant inserted or reordered hence decode correctly. An integer
+field whose type changed decodes as the same number where the new type holds it, a `u32` 7 as an
+`i32` 7. Where the new type does not hold the number, as for a `u32` holding 3,000,000,000 read as
+an `i32`, the payload fails to decode. A field added with `#[serde(default)]` decodes in both
+directions: old code skips it, and new code defaults it where it is missing. A `ReplyTo` in a
+skipped field is never answered, so its ask resolves by its timeout. A removed field still fails to
+decode at old code unless old code defaults it, and so does a field replaced by another. An `Option`
+field counts as defaulted, since a derived `Deserialize` reads a missing one as `None`. A new
+variant sent to old code fails to decode too. Each of these failures to decode is a dead letter,
+so every change to a shape bumps `VERSION` under CBOR as well, and one rule covers both codecs. The
+fields of a tuple, a tuple struct and a tuple variant have no names, so two of them of one type
+swapped decode crosswise under both codecs.
+
+CBOR writes `Some(None)`, `Some(())` and `Some` of a unit struct as null and reads them back as
+`None` without an error, as the codecs of persistence do, see [persistence.md](persistence.md).
+`Option<()>`, one of the types tellus implements `Schema` for, hence delivers `Some(())` as `None`.
+The names make a payload larger, the more so the smaller its values: the variant `Ping { seq: 7 }`
+takes 12 bytes instead of postcard's 2, the struct `Order { id: 2, item: "pen", quantity: 3 }` 24
+instead of 6, and a hundred readings of a device number, a float like 20.37 and a millisecond
+timestamp 3,902 instead of 1,501. CBOR writes a float in 3, 5 or 9 bytes, the fewest which keep its
+value, so readings like 20.25, which half precision holds, take 3,302. A long string costs about as
+much as under postcard, but a `Vec<u8>` up to twice as much, since CBOR writes a byte from 24 up in
+two bytes. Under CBOR, `just bench-cluster` measures a lower throughput of pipelined tells and asks
+than under postcard, while a single round trip takes as long.
+
 Every node of a cluster uses one codec. Its name rides every handshake, and a peer naming another
 one is refused as `CodecMismatch`, terminal like `ForeignCluster`, so switching the codec is no
 rolling upgrade. The codec is one of the variants of `cluster::codec::Codec`, so there is no custom
@@ -1486,21 +1513,23 @@ swap is added.
   payload and hands the peer's application version to every `encode`, but which shape a peer
   understands, how an old one is upcast and how a new one is encoded for an old peer is the
   application's `Schema` implementation. A shape changed without a version bump is caught by
-  nothing under postcard, see Rolling upgrades, and a tellus 0.5 node does not speak this protocol
-  version at all. A message told toward a fresh incarnation before its handshake has completed is
-  encoded with `None` as the peer's version, hence in the oldest shape the application still
-  encodes, and the receiver's upcast delivers it without a trace of what that shape lacks. The
-  window is the handshake of the first connection. A lane toward a new member usually opens through
-  gossip before an application holds a reference at that address, but a reference carried in a
-  message from a third node can arrive earlier.
-- **The codec, postcard, has no limit on nesting.** A node can encode and send a message which nests
-  deeper than the receiving node can decode. Decoding it overflows the stack of the thread running
-  the stream reader. That aborts the receiving node's process, and no dead letter is logged. In a
-  release build, a value of `enum Tree { Leaf, Node(Box<Tree>) }` nested 30,000 levels deep arrived
-  and one nested 40,000 levels deep aborted the node. Both nodes ran on macOS on arm64, the stream
-  reader on a Tokio worker thread with its default stack of 2 MiB. Input taken from outside, such as
-  a JSON document a client sent, should therefore have its depth limited before it goes into a
-  message.
+  nothing under postcard and only in part under CBOR, see Rolling upgrades. A tellus 0.5 node does
+  not speak this protocol version at all. A message told toward a fresh incarnation before its
+  handshake has completed is encoded with `None` as the peer's version, hence in the oldest shape
+  the application still encodes, and the receiver's upcast delivers it without a trace of what that
+  shape lacks. The window is the handshake of the first connection. A lane toward a new member
+  usually opens through gossip before an application holds a reference at that address, but a
+  reference carried in a message from a third node can arrive earlier.
+- **Postcard has no limit on nesting, and CBOR decodes at most 256 levels.** Under postcard, a node
+  can encode and send a message which nests deeper than the receiving node can decode. Decoding it
+  overflows the stack of the thread running the stream reader. That aborts the receiving node's
+  process, and no dead letter is logged. In a release build, a value of
+  `enum Tree { Leaf, Node(Box<Tree>) }` nested 30,000 levels deep arrived and one nested 40,000
+  levels deep aborted the node. Both nodes ran on macOS on arm64, the stream reader on a Tokio
+  worker thread with its default stack of 2 MiB. Under CBOR, a `Tree` arrives with up to 255 nodes,
+  since its leaf takes a level too. A deeper message still encodes, so the sender sends it, and the
+  receiving node logs it as a dead letter. Input taken from outside, such as a JSON document a
+  client sent, should therefore have its depth limited before it goes into a message.
 - **A publish costs one frame per node and data stream, not one per node.** A node's subscribers
   spread over the streams of the lane toward it like any recipients, so a topic with many
   subscribers on one node costs up to `max_streams_per_peer` frames toward it. The receiving node
