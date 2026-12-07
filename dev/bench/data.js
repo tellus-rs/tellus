@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796632913749,
+  "lastUpdate": 1796633348273,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -31499,6 +31499,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 20295147,
             "range": "± 563828",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a6b05ade8be741e911bae0cb684e23da00c37525",
+          "message": "Merge pull request #633 from tellus-rs/docs/seed-list-cold-start-split\n\ndocs(cluster): say a seed list missing nodes can split a cold start",
+          "timestamp": "2026-12-07T09:35:28+01:00",
+          "tree_id": "9ed959a38db9715ecb6bd038cf5381d3c587fa1a",
+          "url": "https://github.com/tellus-rs/tellus/commit/a6b05ade8be741e911bae0cb684e23da00c37525"
+        },
+        "date": 1796633346444,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 6493236,
+            "range": "± 523656",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 7149228,
+            "range": "± 443855",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 555842,
+            "range": "± 8516",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 400212,
+            "range": "± 6773",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 2753557,
+            "range": "± 52340",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2202732,
+            "range": "± 29393",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 12505579,
+            "range": "± 326369",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 13746429,
+            "range": "± 321412",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 12368870,
+            "range": "± 272129",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 13654826,
+            "range": "± 380712",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 12064432,
+            "range": "± 364287",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 14373915,
+            "range": "± 385807",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 18457507,
+            "range": "± 572013",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 12119646,
+            "range": "± 381176",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 14338238,
+            "range": "± 285801",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 18370304,
+            "range": "± 416947",
             "unit": "ns/iter"
           }
         ]
