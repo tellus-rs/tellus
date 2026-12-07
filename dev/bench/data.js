@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796634276750,
+  "lastUpdate": 1796634279838,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -46405,6 +46405,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 91699,
             "range": "± 4439",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fc6dc476295d279ce3f220ff3c48f9ba70d11603",
+          "message": "Merge pull request #635 from tellus-rs/feat/cluster-cbor-codec\n\nfeat(cluster)!: add CBOR as a second payload codec",
+          "timestamp": "2026-12-07T09:55:34+01:00",
+          "tree_id": "38cd6965aa1b331d652a415d7e759605cfa49cfc",
+          "url": "https://github.com/tellus-rs/tellus/commit/fc6dc476295d279ce3f220ff3c48f9ba70d11603"
+        },
+        "date": 1796634279529,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3686745,
+            "range": "± 112249",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3653588,
+            "range": "± 162147",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1131828,
+            "range": "± 14566",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 141722,
+            "range": "± 4094",
             "unit": "ns/iter"
           }
         ]
