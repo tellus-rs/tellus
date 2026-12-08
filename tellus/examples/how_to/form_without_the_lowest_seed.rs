@@ -118,9 +118,10 @@ async fn second_node() -> anyhow::Result<()> {
     let departure = cluster::leave().await.context("leaving the cluster")?;
     anyhow::ensure!(
         departure.is_acknowledged(),
-        "departure not acknowledged by {:?}, timed out for {:?}",
+        "departure not acknowledged by {:?}, timed out for {:?}, {:?} left as well",
         departure.unacknowledged(),
-        departure.timed_out()
+        departure.timed_out(),
+        departure.departed()
     );
     Ok(())
 }

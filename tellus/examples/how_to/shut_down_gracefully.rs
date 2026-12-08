@@ -186,9 +186,10 @@ async fn shut_down(
         println!("Left the cluster");
     } else {
         println!(
-            "Left the cluster, unacknowledged by {:?}, timed out for {:?}",
+            "Left the cluster, unacknowledged by {:?}, timed out for {:?}, {:?} left as well",
             departure.unacknowledged(),
-            departure.timed_out()
+            departure.timed_out(),
+            departure.departed()
         );
     }
     Ok(())
