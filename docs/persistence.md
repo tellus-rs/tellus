@@ -271,7 +271,7 @@ rejected on read, and the store is never rewritten. A stored manifest other than
 fails recovery; a snapshot that can no longer be decoded is discarded and recovery falls back to
 full replay, so snapshots never need migration code.
 
-Both provided codecs write two kinds of value which they do not read back:
+Both provided codecs write three kinds of value which they do not read back:
 
 - **Nesting:** an event or snapshot can nest at most 127 sequences, maps, structs or newtype
   variants with `Json`. With `Cbor` it is 256, or 255 when the nesting is in newtype variants. A
@@ -295,6 +295,15 @@ Both provided codecs write two kinds of value which they do not read back:
   ```
 
   It works only for struct fields, though, and all three attributes are needed.
+- **Skipped elements:** a tuple variant or a tuple struct of two or more fields writes a
+  `#[serde(skip_deserializing)]` field, but does not read it back. Neither codec decodes such a
+  value, like `Reading(7, 99)` of `struct Reading(u32, #[serde(skip_deserializing)] u64)`. Such an
+  event is stored, but every recovery fails on it, and such a snapshot is discarded at every
+  recovery. With `Cbor`, a struct with a `#[serde(flatten)]` field or a sequence serialized without
+  a known length can take the unread part as entries or elements of its own. Such a value inside it
+  then still decodes. With `#[serde(skip)]` the field is not written either. Without
+  `#[serde(deny_unknown_fields)]`, a struct with named fields reads a `skip_deserializing` field
+  back as its default.
 
 `EncodedEvent::manifest` and `EncodedSnapshot::manifest` are `Cow<'static, str>`: framework-created
 values borrow `Versioned::MANIFEST` without allocating per event, while stores use the owned form

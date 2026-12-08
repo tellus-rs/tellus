@@ -3,11 +3,10 @@
 //! [Codec::Postcard]. Every node of a cluster uses the same codec: its [name](Codec::name) is
 //! carried in every handshake, and a peer naming another one is refused.
 
+use crate::cbor;
 use serde::{Serialize, de::DeserializeOwned};
 use std::error::Error;
 use thiserror::Error as ThisError;
-
-const CBOR_SCRATCH_LEN: usize = 4096;
 
 /// The wire format of message payloads, the same on every node of a cluster.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -72,22 +71,7 @@ impl Codec {
                 postcard::take_from_bytes(payload).map_err(CodecError::make_decoding)?
             }
 
-            Self::Cbor => {
-                // Ciborium visits text and bytes as a slice only if they fit the scratch buffer!
-                let mut short_scratch;
-                let mut long_scratch;
-                let scratch = if payload.len() <= CBOR_SCRATCH_LEN {
-                    short_scratch = [0; CBOR_SCRATCH_LEN];
-                    short_scratch.as_mut_slice()
-                } else {
-                    long_scratch = vec![0; payload.len()];
-                    long_scratch.as_mut_slice()
-                };
-                let mut rest = payload;
-                let message = ciborium::from_reader_with_buffer(&mut rest, scratch)
-                    .map_err(CodecError::make_decoding)?;
-                (message, rest)
-            }
+            Self::Cbor => cbor::take_from_bytes(payload).map_err(CodecError::make_decoding)?,
         };
         if rest.is_empty() {
             Ok(message)
@@ -128,7 +112,10 @@ impl CodecError {
 
 #[cfg(test)]
 mod tests {
-    use crate::cluster::codec::{CBOR_SCRATCH_LEN, Codec, CodecError};
+    use crate::{
+        cbor::SCRATCH_LEN,
+        cluster::codec::{Codec, CodecError},
+    };
     use serde::{
         Deserialize, Deserializer, Serialize, Serializer,
         de::{self, DeserializeOwned, Visitor},
@@ -826,12 +813,7 @@ mod tests {
     /// shortest beyond it.
     #[test]
     fn cbor_reads_back_text_and_bytes_of_any_length() {
-        for len in [
-            CBOR_SCRATCH_LEN - 3,
-            CBOR_SCRATCH_LEN - 2,
-            CBOR_SCRATCH_LEN + 1,
-            100_000,
-        ] {
+        for len in [SCRATCH_LEN - 3, SCRATCH_LEN - 2, SCRATCH_LEN + 1, 100_000] {
             let text = Text("x".repeat(len));
             assert_eq!(
                 received::<Text, _>(Codec::Cbor, &text).expect("decodes"),
