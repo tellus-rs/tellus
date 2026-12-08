@@ -10,31 +10,31 @@ documentation = { workspace = true }
 publish       = false
 
 [dependencies]
-anyhow                             = { workspace = true }
+anyhow                             = { workspace = true, features = [ "std" ] }
 error-ext                          = { workspace = true }
 axum                               = { workspace = true, features = [ "http1", "json", "tokio" ] }
 axum-tracing-opentelemetry         = { workspace = true, features = [ "tracing_level_info" ] }
-configured                         = { workspace = true }
-http                               = { workspace = true }
+configured                         = { workspace = true, features = [ "yaml" ] }
+http                               = { workspace = true, features = [ "std" ] }
 k8s-openapi                        = { workspace = true, features = [ "v1_37" ] }
 opentelemetry                      = { workspace = true, features = [ "trace" ] }
 opentelemetry-otlp                 = { workspace = true, features = [ "grpc-tonic", "internal-logs", "trace" ] }
 opentelemetry-semantic-conventions = { workspace = true }
 opentelemetry_sdk                  = { workspace = true, features = [ "trace" ] }
 reqwest                            = { workspace = true, features = [ "json" ] }
-serde                              = { workspace = true, features = [ "derive" ] }
+serde                              = { workspace = true, features = [ "derive", "std" ] }
 tellus                             = { workspace = true, features = [ "cluster-dev", "serde", "traces" ] }
 tellus-bootstrap-dns               = { workspace = true, features = [ "serde" ] }
 tellus-bootstrap-k8s               = { workspace = true, features = [ "serde" ] }
 tellus-cluster-inspect             = { workspace = true }
 thiserror                          = { workspace = true }
 tokio                              = { workspace = true, features = [ "fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time" ] }
-tracing                            = { workspace = true }
+tracing                            = { workspace = true, features = [ "attributes", "std" ] }
 tracing-opentelemetry              = { workspace = true }
 tracing-subscriber                 = { workspace = true, features = [ "ansi", "env-filter", "fmt", "smallvec", "tracing-log" ] }
 
 [dev-dependencies]
 opentelemetry_sdk = { workspace = true, features = [ "testing", "trace" ] }
-serde_json        = { workspace = true }
+serde_json        = { workspace = true, features = [ "std" ] }
 tokio             = { workspace = true, features = [ "test-util" ] }
 tower             = { workspace = true, features = [ "util" ] }

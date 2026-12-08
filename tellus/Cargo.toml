@@ -45,10 +45,10 @@ test-util             = [  ]
 traces                = [ "dep:opentelemetry", "dep:tracing-opentelemetry", "dep:tracing-subscriber" ]
 
 [dependencies]
-ciborium              = { workspace = true, optional = true }
+ciborium              = { workspace = true, features = [ "std" ], optional = true }
 derive_more           = { workspace = true, features = [ "debug", "display", "into" ] }
 error-ext             = { workspace = true }
-hotpath               = { workspace = true, optional = true }
+hotpath               = { workspace = true, features = [ "threads" ], optional = true }
 jiff                  = { workspace = true, features = [ "serde", "std" ], optional = true }
 opentelemetry         = { workspace = true, features = [ "trace" ], optional = true }
 postcard              = { workspace = true, features = [ "use-std" ], optional = true }
@@ -57,10 +57,10 @@ rcgen                 = { version = "0.14", default-features = false, features =
 rustls                = { version = "0.23", default-features = false, features = [ "ring", "std" ], optional = true }
 semver                = { version = "1.0", features = [ "serde" ], optional = true }
 serde                 = { version = "1.0", features = [ "derive" ], optional = true }
-serde_json            = { workspace = true, features = [ "float_roundtrip" ], optional = true }
+serde_json            = { workspace = true, features = [ "float_roundtrip", "std" ], optional = true }
 thiserror             = { workspace = true }
 tokio                 = { version = "1", features = [ "macros", "rt", "sync", "time" ] }
-tracing               = { workspace = true }
+tracing               = { workspace = true, features = [ "attributes", "std" ] }
 tracing-opentelemetry = { workspace = true, optional = true }
 tracing-subscriber    = { workspace = true, features = [ "registry" ], optional = true }
 trait-variant         = { workspace = true, optional = true }
@@ -68,22 +68,19 @@ uuid                  = { version = "1.24", features = [ "v7" ] }
 x509-parser           = { workspace = true, optional = true }
 
 [dev-dependencies]
-anyhow               = { workspace = true }
+anyhow               = { workspace = true, features = [ "std" ] }
 axum                 = { workspace = true, features = [ "http1", "tokio" ] }
 config               = { workspace = true, features = [ "toml" ] }
-criterion            = { workspace = true, features = [ "async_tokio" ] }
-derive_more          = { workspace = true, features = [ "debug", "deref", "deref_mut" ] }
+criterion            = { workspace = true, features = [ "async_tokio", "cargo_bench_support", "plotters", "rayon" ] }
+derive_more          = { workspace = true, features = [ "deref", "deref_mut" ] }
 hotpath              = { workspace = true, features = [ "criterion-0-8" ] }
-opentelemetry        = { workspace = true, features = [ "trace" ] }
 opentelemetry-stdout = { workspace = true, features = [ "trace" ] }
 opentelemetry_sdk    = { workspace = true, features = [ "testing", "trace" ] }
 rcgen                = { workspace = true, features = [ "crypto", "pem", "ring" ] }
-rustls               = { workspace = true, features = [ "ring", "std" ] }
-serde                = { workspace = true, features = [ "derive" ] }
-serde_json           = { workspace = true }
+serde_json           = { workspace = true, features = [ "std" ] }
 serde_with           = { workspace = true }
-tempfile             = { workspace = true }
-tokio                = { workspace = true, features = [ "fs", "macros", "net", "process", "rt-multi-thread", "signal", "test-util", "time" ] }
+tempfile             = { workspace = true, features = [ "getrandom" ] }
+tokio                = { workspace = true, features = [ "net", "process", "rt-multi-thread", "signal", "test-util" ] }
 tracing-subscriber   = { workspace = true, features = [ "ansi", "env-filter", "fmt", "json", "smallvec", "tracing-log" ] }
 
 [[example]]

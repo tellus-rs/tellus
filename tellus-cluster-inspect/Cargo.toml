@@ -22,9 +22,9 @@ thiserror    = { workspace = true }
 tokio        = { workspace = true, features = [ "rt", "sync" ] }
 
 [dev-dependencies]
-anyhow         = { workspace = true }
+anyhow         = { workspace = true, features = [ "std" ] }
 http-body-util = { workspace = true }
-serde_json     = { workspace = true }
+serde_json     = { workspace = true, features = [ "std" ] }
 tellus         = { workspace = true, features = [ "cluster-dev" ] }
 tokio          = { workspace = true, features = [ "macros", "net", "rt-multi-thread", "signal", "time" ] }
 tower          = { workspace = true, features = [ "util" ] }
