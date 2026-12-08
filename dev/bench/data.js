@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796719796137,
+  "lastUpdate": 1796720954984,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -31979,6 +31979,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 25681927,
             "range": "± 1084421",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8f6aaee63197c80e980ba74d93b4ad14e529c0fa",
+          "message": "Merge pull request #642 from tellus-rs/test/assert-matches\n\ntest: replace assert!(matches!(...)) with assert_matches!",
+          "timestamp": "2026-12-08T10:00:57+01:00",
+          "tree_id": "ff8f605da50761445752a3b7b3913ff2e5a9e28a",
+          "url": "https://github.com/tellus-rs/tellus/commit/8f6aaee63197c80e980ba74d93b4ad14e529c0fa"
+        },
+        "date": 1796720952477,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 9233803,
+            "range": "± 914369",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9472684,
+            "range": "± 1011214",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 620307,
+            "range": "± 25122",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 553613,
+            "range": "± 5119",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4737558,
+            "range": "± 60871",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3323529,
+            "range": "± 29220",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18683930,
+            "range": "± 616633",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 19551320,
+            "range": "± 731479",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18657687,
+            "range": "± 411612",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 19647161,
+            "range": "± 634537",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 18152982,
+            "range": "± 569897",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 20297192,
+            "range": "± 767371",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 26485001,
+            "range": "± 1004198",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 18549058,
+            "range": "± 642814",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 20030490,
+            "range": "± 663264",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 25927822,
+            "range": "± 855380",
             "unit": "ns/iter"
           }
         ]
