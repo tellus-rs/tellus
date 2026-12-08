@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796750048779,
+  "lastUpdate": 1796750051841,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -47077,6 +47077,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 132754,
             "range": "± 3009",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "886a7ddc1d29fa9d23b3b6698069ed1ff1512e60",
+          "message": "Merge pull request #641 from tellus-rs/fix/examples-name-departed\n\nfix(cluster): name the departed members of a failed departure",
+          "timestamp": "2026-12-08T17:58:47+01:00",
+          "tree_id": "1de7140ecdd0a3d2a73f3eab4e970a1c461b7306",
+          "url": "https://github.com/tellus-rs/tellus/commit/886a7ddc1d29fa9d23b3b6698069ed1ff1512e60"
+        },
+        "date": 1796750051270,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 2863508,
+            "range": "± 33076",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 2868039,
+            "range": "± 12628",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 942266,
+            "range": "± 21138",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 125599,
+            "range": "± 11812",
             "unit": "ns/iter"
           }
         ]
