@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796720954984,
+  "lastUpdate": 1796720956986,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -46741,6 +46741,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 140750,
             "range": "± 4180",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8f6aaee63197c80e980ba74d93b4ad14e529c0fa",
+          "message": "Merge pull request #642 from tellus-rs/test/assert-matches\n\ntest: replace assert!(matches!(...)) with assert_matches!",
+          "timestamp": "2026-12-08T10:00:57+01:00",
+          "tree_id": "ff8f605da50761445752a3b7b3913ff2e5a9e28a",
+          "url": "https://github.com/tellus-rs/tellus/commit/8f6aaee63197c80e980ba74d93b4ad14e529c0fa"
+        },
+        "date": 1796720956671,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3627601,
+            "range": "± 206617",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3595724,
+            "range": "± 113575",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1116471,
+            "range": "± 8193",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 138442,
+            "range": "± 4493",
             "unit": "ns/iter"
           }
         ]
