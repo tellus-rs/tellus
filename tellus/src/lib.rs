@@ -101,6 +101,8 @@ mod actor_id;
 mod actor_ref;
 mod actor_system;
 mod backoff;
+#[cfg(any(feature = "cluster", feature = "persistence"))]
+mod cbor;
 mod channel;
 mod host;
 mod mailbox;

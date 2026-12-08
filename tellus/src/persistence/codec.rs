@@ -1,3 +1,4 @@
+use crate::cbor;
 use serde::{
     Serialize,
     de::DeserializeOwned,
@@ -8,8 +9,6 @@ use serde::{
 };
 use std::{error::Error, fmt::Display};
 use thiserror::Error;
-
-const CBOR_SCRATCH_LEN: usize = 4096;
 
 /// Encodes events and snapshots into the payload bytes handed to the stores and decodes them
 /// back. A codec must be self-describing enough that its output can be decoded without external
@@ -27,8 +26,8 @@ pub trait Codec {
     /// Decode a value from the given payload bytes.
     ///
     /// # Errors
-    /// Implementations fail if the payload is not a value of the requested type in this codec's
-    /// format.
+    /// Implementations fail if the payload is not exactly one value of the requested type in this
+    /// codec's format.
     fn decode<T>(&self, payload: &[u8]) -> Result<T, PayloadError>
     where
         T: DeserializeOwned;
@@ -52,17 +51,12 @@ impl Codec for Cbor {
     where
         T: DeserializeOwned,
     {
-        // Ciborium visits a text or byte string as a slice only if it fits the scratch buffer!
-        let mut short_scratch;
-        let mut long_scratch;
-        let scratch = if payload.len() <= CBOR_SCRATCH_LEN {
-            short_scratch = [0; CBOR_SCRATCH_LEN];
-            short_scratch.as_mut_slice()
+        let (value, rest) = cbor::take_from_bytes(payload).map_err(PayloadError::new)?;
+        if rest.is_empty() {
+            Ok(value)
         } else {
-            long_scratch = vec![0; payload.len()];
-            long_scratch.as_mut_slice()
-        };
-        ciborium::from_reader_with_buffer(payload, scratch).map_err(PayloadError::new)
+            Err(PayloadError::new("trailing payload bytes"))
+        }
     }
 }
 
@@ -332,7 +326,10 @@ where
 
 #[cfg(test)]
 mod tests {
-    use crate::persistence::codec::{CBOR_SCRATCH_LEN, Cbor, Codec, Json};
+    use crate::{
+        cbor::SCRATCH_LEN,
+        persistence::codec::{Cbor, Codec, Json},
+    };
     use serde::{
         Deserialize, Deserializer, Serialize, Serializer,
         de::{self, Visitor},
@@ -505,6 +502,54 @@ mod tests {
         assert!(Json.decode::<Value>(&[]).is_err());
     }
 
+    /// A payload is exactly one value. A second value or a byte other than JSON whitespace behind
+    /// it fails to decode in both codecs, and so does a triple read as a pair, at the top level or
+    /// nested.
+    #[test]
+    fn a_payload_with_trailing_bytes_does_not_decode() {
+        let other = Value {
+            name: "other".to_string(),
+            count: 7,
+        };
+
+        let payload = Cbor.encode(&value()).expect("the value is CBOR encodable");
+        let second = Cbor.encode(&other).expect("the value is CBOR encodable");
+        for trailing in [vec![0], second] {
+            let error = Cbor
+                .decode::<Value>(&[payload.as_slice(), &trailing].concat())
+                .expect_err("CBOR must not decode trailing bytes");
+            assert_eq!(
+                error.source().map(ToString::to_string).as_deref(),
+                Some("trailing payload bytes")
+            );
+        }
+        let payload = Cbor
+            .encode(&(1, 2, 3))
+            .expect("the triple is CBOR encodable");
+        assert!(Cbor.decode::<(u8, u8)>(&payload).is_err());
+        let payload = Cbor
+            .encode(&((1, 2, "x"), Some("abc")))
+            .expect("the nested triple is CBOR encodable");
+        assert!(Cbor.decode::<((u8, u8), Option<String>)>(&payload).is_err());
+
+        let payload = Json.encode(&value()).expect("the value is JSON encodable");
+        let second = Json.encode(&other).expect("the value is JSON encodable");
+        for trailing in [b"x".to_vec(), second] {
+            assert!(
+                Json.decode::<Value>(&[payload.as_slice(), &trailing].concat())
+                    .is_err()
+            );
+        }
+        let payload = Json
+            .encode(&(1, 2, 3))
+            .expect("the triple is JSON encodable");
+        assert!(Json.decode::<(u8, u8)>(&payload).is_err());
+        let payload = Json
+            .encode(&((1, 2, "x"), Some("abc")))
+            .expect("the nested triple is JSON encodable");
+        assert!(Json.decode::<((u8, u8), Option<String>)>(&payload).is_err());
+    }
+
     /// The codec's own error is reachable as the source, not merged into this error's message:
     /// a caller can walk the chain or downcast to the codec's concrete error type.
     #[test]
@@ -527,12 +572,7 @@ mod tests {
     /// lengths give the longest payload for the buffer on the stack and the shortest beyond it.
     #[test]
     fn cbor_reads_back_text_of_any_length() {
-        for len in [
-            CBOR_SCRATCH_LEN - 3,
-            CBOR_SCRATCH_LEN - 2,
-            CBOR_SCRATCH_LEN + 1,
-            100_000,
-        ] {
+        for len in [SCRATCH_LEN - 3, SCRATCH_LEN - 2, SCRATCH_LEN + 1, 100_000] {
             let text = Text("x".repeat(len));
 
             let payload = Cbor.encode(&text).expect("the text is CBOR encodable");
@@ -550,12 +590,7 @@ mod tests {
     /// of the same length.
     #[test]
     fn cbor_reads_back_bytes_of_any_length() {
-        for len in [
-            CBOR_SCRATCH_LEN - 3,
-            CBOR_SCRATCH_LEN - 2,
-            CBOR_SCRATCH_LEN + 1,
-            100_000,
-        ] {
+        for len in [SCRATCH_LEN - 3, SCRATCH_LEN - 2, SCRATCH_LEN + 1, 100_000] {
             let bytes = Bytes(vec![7; len]);
 
             let payload = Cbor.encode(&bytes).expect("the bytes are CBOR encodable");
