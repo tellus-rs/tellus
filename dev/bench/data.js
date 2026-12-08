@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796634282647,
+  "lastUpdate": 1796719792060,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -31859,6 +31859,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 24915541,
             "range": "± 615890",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "160987e2306df0bd12b60daaf6dad73af32e212e",
+          "message": "Merge pull request #640 from tellus-rs/fix/rustsec-serde-json\n\nfix(deps): bump serde_json to 1.0.157 for RUSTSEC-2026-0649 and 0650",
+          "timestamp": "2026-12-08T09:41:15+01:00",
+          "tree_id": "7323b0f83e10e54ea9209425855c78aa3e5aaf25",
+          "url": "https://github.com/tellus-rs/tellus/commit/160987e2306df0bd12b60daaf6dad73af32e212e"
+        },
+        "date": 1796719789309,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 8912306,
+            "range": "± 643935",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9577441,
+            "range": "± 1189921",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 652245,
+            "range": "± 7325",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 560131,
+            "range": "± 5521",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4752254,
+            "range": "± 117012",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3327972,
+            "range": "± 32605",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18250272,
+            "range": "± 598123",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 18864597,
+            "range": "± 565771",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18165778,
+            "range": "± 517469",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 18871995,
+            "range": "± 463510",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 17693992,
+            "range": "± 1269689",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 19871287,
+            "range": "± 722116",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 25946976,
+            "range": "± 957701",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 17886649,
+            "range": "± 550162",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 19926827,
+            "range": "± 593599",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 25681927,
+            "range": "± 1084421",
             "unit": "ns/iter"
           }
         ]
