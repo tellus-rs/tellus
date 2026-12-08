@@ -679,6 +679,7 @@ where
                     acknowledged = ?departure.acknowledged(),
                     unacknowledged = ?departure.unacknowledged(),
                     timed_out = ?departure.timed_out(),
+                    departed = ?departure.departed(),
                     "left the cluster, not every peer acknowledged the departure"
                 );
             }

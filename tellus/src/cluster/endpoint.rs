@@ -1728,6 +1728,7 @@ impl EndpointInner {
             warn!(
                 unacknowledged = ?departure.unacknowledged,
                 timed_out = ?departure.timed_out,
+                departed = ?departure.departed,
                 "leaving with the departure not acknowledged by every peer"
             );
         } else if !departure.departed.is_empty() {
