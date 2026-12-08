@@ -126,7 +126,7 @@ mod tests {
         assert_matches,
         collections::BTreeMap,
         error::Error,
-        fmt::{self, Formatter},
+        fmt::{self, Debug, Formatter},
         io,
         net::SocketAddr,
     };
@@ -244,6 +244,14 @@ mod tests {
     struct ToFrom(u64, u64);
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct Skippable {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        a: Option<u8>,
+        b: u8,
+        c: u32,
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
     enum Command {
         Start,
         Stop,
@@ -344,6 +352,89 @@ mod tests {
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Ack;
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct Upload {
+        payload: Vec<u8>,
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct ByteStringUpload {
+        #[serde(with = "serde_bytes")]
+        payload: Vec<u8>,
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    enum Message {
+        Upload { payload: Vec<u8> },
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    enum ByteStringMessage {
+        Upload {
+            #[serde(with = "serde_bytes")]
+            payload: Vec<u8>,
+        },
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    #[serde(tag = "kind", content = "body")]
+    enum AdjacentMessage {
+        Upload { payload: Vec<u8> },
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    #[serde(tag = "kind", content = "body")]
+    enum ByteStringAdjacentMessage {
+        Upload {
+            #[serde(with = "serde_bytes")]
+            payload: Vec<u8>,
+        },
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    #[serde(tag = "kind")]
+    enum TaggedMessage {
+        Upload { payload: Vec<u8> },
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    #[serde(tag = "kind")]
+    enum ByteStringTaggedMessage {
+        Upload {
+            #[serde(with = "serde_bytes")]
+            payload: Vec<u8>,
+        },
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    #[serde(untagged)]
+    enum UntaggedMessage {
+        Upload { payload: Vec<u8> },
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    #[serde(untagged)]
+    enum ByteStringUntaggedMessage {
+        Upload {
+            #[serde(with = "serde_bytes")]
+            payload: Vec<u8>,
+        },
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct FlattenedUpload {
+        seq: u32,
+        #[serde(flatten)]
+        upload: Upload,
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct ByteStringFlattenedUpload {
+        seq: u32,
+        #[serde(flatten)]
+        upload: ByteStringUpload,
+    }
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     enum Tree {
@@ -463,6 +554,36 @@ mod tests {
     {
         let payload = codec.encode(message).expect("encodes");
         codec.decode(&payload)
+    }
+
+    fn assert_decode_each_other<P, B>(plain: &P, byte_string: &B)
+    where
+        P: Serialize + DeserializeOwned + PartialEq + Debug,
+        B: Serialize + DeserializeOwned + PartialEq + Debug,
+    {
+        assert_eq!(
+            &received::<B, _>(Codec::Cbor, plain).expect("decodes"),
+            byte_string
+        );
+        assert_eq!(
+            &received::<P, _>(Codec::Cbor, byte_string).expect("decodes"),
+            plain
+        );
+    }
+
+    fn assert_only_the_byte_string_decodes_the_other<P, B>(plain: &P, byte_string: &B)
+    where
+        P: Serialize + DeserializeOwned + Debug,
+        B: Serialize + DeserializeOwned + PartialEq + Debug,
+    {
+        assert_eq!(
+            &received::<B, _>(Codec::Cbor, plain).expect("decodes"),
+            byte_string
+        );
+        assert_matches!(
+            received::<P, _>(Codec::Cbor, byte_string),
+            Err(CodecError::Decode(_))
+        );
     }
 
     fn tree(depth: usize) -> Tree {
@@ -613,6 +734,47 @@ mod tests {
                 "{codec:?}"
             );
         }
+    }
+
+    /// Postcard writes nothing for a field which `skip_serializing_if` skips, so the receiver reads
+    /// the next field's bytes in its place, even with the same type on both sides. Depending on the
+    /// value, that decodes another value without an error or fails to decode. CBOR matches the
+    /// fields by name and reads the missing `Option` as `None`.
+    #[test]
+    fn a_skipped_field_shifts_the_later_fields_under_postcard() {
+        let sent = Skippable {
+            a: None,
+            b: 1,
+            c: 16_384,
+        };
+
+        assert_eq!(
+            Codec::Postcard.encode(&sent).expect("encodes"),
+            [0x01, 0x80, 0x80, 0x01]
+        );
+        assert_eq!(
+            received::<Skippable, _>(Codec::Postcard, &sent).expect("decodes"),
+            Skippable {
+                a: Some(128),
+                b: 128,
+                c: 1
+            }
+        );
+        assert_eq!(
+            received::<Skippable, _>(Codec::Cbor, &sent).expect("decodes"),
+            sent
+        );
+
+        let sent = Skippable {
+            a: None,
+            b: 1,
+            c: 1,
+        };
+
+        assert_matches!(
+            received::<Skippable, _>(Codec::Postcard, &sent),
+            Err(CodecError::Decode(_))
+        );
     }
 
     /// CBOR matches a variant by name, so a variant inserted before another and the variants
@@ -848,6 +1010,87 @@ mod tests {
         assert_eq!(
             received::<Option<Ack>, _>(Codec::Postcard, &Some(Ack)).expect("decodes"),
             Some(Ack)
+        );
+    }
+
+    /// Postcard writes a plain `Vec<u8>` field and one declared with
+    /// `#[serde(with = "serde_bytes")]` as the same bytes. CBOR writes an array and a byte string.
+    /// Either declaration still decodes the other's payload in a struct and in an externally or
+    /// adjacently tagged enum. Inside an internally tagged or untagged enum or a flattened struct,
+    /// which serde decodes from a buffered copy, the plain field fails to decode the byte string,
+    /// while the declared field still decodes the array.
+    #[test]
+    fn a_vec_of_bytes_and_a_byte_string_decode_each_other_unless_buffered_under_cbor() {
+        let bytes = (0..=255).collect::<Vec<u8>>();
+        let plain = Upload {
+            payload: bytes.clone(),
+        };
+        let byte_string = ByteStringUpload {
+            payload: bytes.clone(),
+        };
+
+        assert_eq!(
+            Codec::Postcard.encode(&plain).expect("encodes"),
+            Codec::Postcard.encode(&byte_string).expect("encodes")
+        );
+        assert!(
+            Codec::Cbor
+                .encode(&plain)
+                .expect("encodes")
+                .starts_with(b"\xa1\x67payload\x99\x01\x00")
+        );
+        assert_eq!(
+            Codec::Cbor.encode(&byte_string).expect("encodes"),
+            [b"\xa1\x67payload\x59\x01\x00".as_slice(), &bytes].concat()
+        );
+
+        assert_decode_each_other(&plain, &byte_string);
+        assert_eq!(
+            received::<ByteStringUpload, _>(Codec::Cbor, &byte_string).expect("decodes"),
+            byte_string
+        );
+        assert_decode_each_other(
+            &Message::Upload {
+                payload: bytes.clone(),
+            },
+            &ByteStringMessage::Upload {
+                payload: bytes.clone(),
+            },
+        );
+        assert_decode_each_other(
+            &AdjacentMessage::Upload {
+                payload: bytes.clone(),
+            },
+            &ByteStringAdjacentMessage::Upload {
+                payload: bytes.clone(),
+            },
+        );
+
+        assert_only_the_byte_string_decodes_the_other(
+            &TaggedMessage::Upload {
+                payload: bytes.clone(),
+            },
+            &ByteStringTaggedMessage::Upload {
+                payload: bytes.clone(),
+            },
+        );
+        assert_only_the_byte_string_decodes_the_other(
+            &UntaggedMessage::Upload {
+                payload: bytes.clone(),
+            },
+            &ByteStringUntaggedMessage::Upload {
+                payload: bytes.clone(),
+            },
+        );
+        assert_only_the_byte_string_decodes_the_other(
+            &FlattenedUpload {
+                seq: 7,
+                upload: plain,
+            },
+            &ByteStringFlattenedUpload {
+                seq: 7,
+                upload: byte_string,
+            },
         );
     }
 
