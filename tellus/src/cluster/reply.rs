@@ -931,6 +931,7 @@ mod tests {
     use serde::{Deserialize, Serialize};
     use std::{
         any::Any,
+        assert_matches,
         sync::{
             Arc,
             atomic::{AtomicBool, AtomicU64, Ordering},
@@ -1220,11 +1221,11 @@ mod tests {
         assert!(endpoint.pending_replies().take(forwarded).is_none());
         let mut lane = dial_requests.try_recv().expect("the next node is dialed");
         assert_eq!(lane.addr, next.addr());
-        assert!(matches!(
+        assert_matches!(
             lane.control_rx.try_recv(),
             Some(frame @ Frame::ReplyCanceled { nonce, .. })
                 if nonce == forwarded && frame.stream_key() == stream
-        ));
+        );
     }
 
     #[test]
@@ -1529,10 +1530,10 @@ mod tests {
         assert_eq!(endpoint.pending_replies().len(), 0);
         let mut lane = dial_requests.try_recv().expect("the origin is dialed");
         assert_eq!(lane.addr, origin.addr());
-        assert!(matches!(
+        assert_matches!(
             lane.control_rx.try_recv(),
             Some(Frame::ReplyDropped { nonce: dropped, .. }) if dropped == nonce
-        ));
+        );
         assert!(lane.control_rx.is_empty());
     }
 
@@ -1552,10 +1553,10 @@ mod tests {
 
         let mut lane = dial_requests.try_recv().expect("the origin is dialed");
         assert_eq!(lane.addr, origin.addr());
-        assert!(matches!(
+        assert_matches!(
             lane.control_rx.try_recv(),
             Some(Frame::ReplyDropped { nonce: dropped, .. }) if dropped == nonce
-        ));
+        );
         assert!(lane.control_rx.is_empty());
     }
 
@@ -1597,10 +1598,10 @@ mod tests {
         assert_eq!(pending.len(), 0);
         let mut lane = dial_requests.try_recv().expect("the origin is dialed");
         assert_eq!(lane.addr, origin.addr());
-        assert!(matches!(
+        assert_matches!(
             lane.control_rx.try_recv(),
             Some(Frame::ReplyDropped { nonce, .. }) if nonce == origin_nonce
-        ));
+        );
         assert!(lane.control_rx.is_empty());
     }
 
@@ -1639,10 +1640,7 @@ mod tests {
         );
 
         assert_eq!(pending.len(), 0);
-        assert!(matches!(
-            reply_rx.try_recv(),
-            Err(TryRecvError::Disconnected)
-        ));
+        assert_matches!(reply_rx.try_recv(), Err(TryRecvError::Disconnected));
     }
 
     /// A reply or a reply-dropped notification naming another incarnation at this node's address
@@ -1925,7 +1923,7 @@ mod tests {
         }
     }
 
-    #[derive(Serialize, Deserialize)]
+    #[derive(Debug, Serialize, Deserialize)]
     struct PanicsWhenDecoded;
 
     impl Schema for PanicsWhenDecoded {

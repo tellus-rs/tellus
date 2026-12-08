@@ -110,7 +110,7 @@ mod tests {
         schema_version::SchemaVersion,
     };
     use serde::{Deserialize, Serialize};
-    use std::error::Error;
+    use std::{assert_matches, error::Error};
 
     #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
     struct Event(u64);
@@ -191,7 +191,7 @@ mod tests {
         let error = Event::decode(&Cbor, Event::VERSION, &[])
             .expect_err("an empty payload must not decode");
 
-        assert!(matches!(error, DecodeError::Payload(_)));
+        assert_matches!(error, DecodeError::Payload(_));
         assert_eq!(
             error.to_string(),
             "payload not decodable",

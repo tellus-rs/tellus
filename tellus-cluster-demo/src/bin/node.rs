@@ -1029,7 +1029,7 @@ mod tests {
     use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
     use opentelemetry_semantic_conventions::attribute;
     use std::{
-        env,
+        assert_matches, env,
         net::{Ipv4Addr, SocketAddr},
         num::NonZeroU16,
         process::{self, Command},
@@ -1157,10 +1157,10 @@ mod tests {
             current
         );
 
-        assert!(matches!(
+        assert_matches!(
             Pong::decode(CODEC, SchemaVersion::new(2), &payload),
             Err(CodecError::Decode(_))
-        ));
+        );
     }
 
     /// The legacy application's shapes are what the current one encodes for it and decodes from

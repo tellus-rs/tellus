@@ -933,7 +933,7 @@ mod tests {
     };
     use serde::{Deserialize, Serialize};
     use std::{
-        fmt,
+        assert_matches, fmt,
         net::SocketAddr,
         sync::{Arc, mpsc},
         thread,
@@ -1687,15 +1687,12 @@ mod tests {
             vec![group::<u64>("pool", ActorId::new())],
         );
 
-        assert!(matches!(
+        assert_matches!(
             resolve_key(endpoint, &Key::<u32>::new("pool")),
             Err(ReceptionistError::TypeMismatch)
-        ));
+        );
         let mut subscription = subscribe_at(endpoint, &Key::<u32>::new("pool"));
-        assert!(matches!(
-            subscription.current(),
-            Err(ReceptionistError::TypeMismatch)
-        ));
+        assert_matches!(subscription.current(), Err(ReceptionistError::TypeMismatch));
 
         apply(
             endpoint,
@@ -1711,10 +1708,10 @@ mod tests {
         );
 
         endpoint.node_death(second);
-        assert!(matches!(
+        assert_matches!(
             resolve_key(endpoint, &Key::<u32>::new("pool")),
             Err(ReceptionistError::TypeMismatch)
-        ));
+        );
         endpoint.node_death(first);
         assert!(
             resolve_key(endpoint, &Key::<u32>::new("pool"))
@@ -1960,15 +1957,15 @@ mod tests {
             ],
         ));
 
-        assert!(matches!(
+        assert_matches!(
             pool_at::<u64>(endpoint, 2),
             Err(ReceptionistError::TypeMismatch)
-        ));
+        );
         assert_eq!(pool_at::<u32>(endpoint, 2).expect("resolves"), vec![as_u32]);
-        assert!(matches!(
+        assert_matches!(
             pool_at::<u32>(endpoint, 3),
             Err(ReceptionistError::TypeMismatch)
-        ));
+        );
         assert_eq!(pool_at::<u64>(endpoint, 3).expect("resolves"), vec![as_u64]);
         assert_eq!(
             pool_at::<u64>(endpoint, 4).expect("resolves"),
@@ -2070,26 +2067,23 @@ mod tests {
     ) {
         let key = Key::<u64>::new("pool");
         endpoint::with_current(endpoint, || {
-            assert!(matches!(
-                lookup(&key),
-                Err(ReceptionistError::NoLongerMember)
-            ));
-            assert!(matches!(
+            assert_matches!(lookup(&key), Err(ReceptionistError::NoLongerMember));
+            assert_matches!(
                 lookup_at(&key, endpoint.node().addr()),
                 Err(ReceptionistError::NoLongerMember)
-            ));
-            assert!(matches!(
+            );
+            assert_matches!(
                 lookup_at(&key, addr(2)),
                 Err(ReceptionistError::NoLongerMember)
-            ));
-            assert!(matches!(
+            );
+            assert_matches!(
                 subscribe(&key).expect("subscribes").current(),
                 Err(ReceptionistError::NoLongerMember)
-            ));
+            );
         });
-        assert!(matches!(
+        assert_matches!(
             subscription.current(),
             Err(ReceptionistError::NoLongerMember)
-        ));
+        );
     }
 }

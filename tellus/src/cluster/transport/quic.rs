@@ -788,7 +788,7 @@ mod tests {
         pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject},
     };
     use std::{
-        fs,
+        assert_matches, fs,
         net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
         path::Path,
         sync::Arc,
@@ -1038,12 +1038,12 @@ mod tests {
             .await
             .expect("in time")
             .expect("accept task");
-        assert!(matches!(control_after, Ok(None)), "{control_after:?}");
+        assert_matches!(control_after, Ok(None), "{control_after:?}");
         assert_eq!(
             data_after,
             [b"first".to_vec(), b"second".to_vec(), b"third".to_vec()]
         );
-        assert!(matches!(next_stream, Ok(false)), "{next_stream:?}");
+        assert_matches!(next_stream, Ok(false), "{next_stream:?}");
     }
 
     /// A connection closed in the middle of a frame, within its length or its body, fails the
@@ -1109,8 +1109,9 @@ mod tests {
             .expect("in time")
             .expect("accept task");
         assert_eq!(received, Some(b"question".to_vec()));
-        assert!(
-            matches!(accepted, Ok(false)),
+        assert_matches!(
+            accepted,
+            Ok(false),
             "a closed connection yields no further data stream"
         );
     }
@@ -1475,26 +1476,26 @@ mod tests {
         let missing = dir.path().join("missing.pem");
         let mut broken = config.clone();
         broken.key = missing.clone();
-        assert!(matches!(
+        assert_matches!(
             QuicTransport::from_config(&broken),
             Err(QuicTransportError::Pem { path, .. }) if path == missing
-        ));
+        );
 
         let empty = dir.path().join("empty.pem");
         fs::write(&empty, "").expect("writes the empty file");
         let mut broken = config.clone();
         broken.cert_chain = empty.clone();
-        assert!(matches!(
+        assert_matches!(
             QuicTransport::from_config(&broken),
             Err(QuicTransportError::Pem { path, .. }) if path == empty
-        ));
+        );
 
         let mut broken = config.clone();
         broken.server_name = "not a name".to_string();
-        assert!(matches!(
+        assert_matches!(
             QuicTransport::from_config(&broken),
             Err(QuicTransportError::ServerName { name, .. }) if name == "not a name"
-        ));
+        );
 
         let cert_chain = certs(&config.cert_chain).expect("reads the certificate");
         let key = PrivateKeyDer::from_pem_file(&config.key).expect("reads the key");
@@ -1502,10 +1503,10 @@ mod tests {
         for root in certs(&config.roots).expect("reads the roots") {
             roots.add(root).expect("adds the root");
         }
-        assert!(matches!(
+        assert_matches!(
             QuicTransport::mutual_tls(config.bind_addr, cert_chain, key, roots, "not a name"),
             Err(QuicTransportError::ServerName { name, .. }) if name == "not a name"
-        ));
+        );
     }
 
     /// An idle timeout not above the keep-alive would close an idle connection between two
@@ -1532,17 +1533,17 @@ mod tests {
             KEEP_ALIVE_INTERVAL + Duration::from_nanos(1),
             KEEP_ALIVE_INTERVAL + Duration::from_nanos(999_999),
         ] {
-            assert!(matches!(
+            assert_matches!(
                 transport(too_short),
                 Err(QuicTransportError::IdleTimeoutTooShort { idle_timeout, keep_alive })
                     if idle_timeout == too_short && keep_alive == KEEP_ALIVE_INTERVAL
-            ));
+            );
         }
-        assert!(matches!(
+        assert_matches!(
             transport(Duration::MAX),
             Err(QuicTransportError::IdleTimeoutTooLong { idle_timeout, .. })
                 if idle_timeout == Duration::MAX
-        ));
+        );
 
         assert!(transport(QuicTransport::DEFAULT_IDLE_TIMEOUT).is_ok());
         assert!(transport(KEEP_ALIVE_INTERVAL + Duration::from_millis(1)).is_ok());

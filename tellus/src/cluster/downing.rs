@@ -209,6 +209,8 @@ mod tests {
         membership::{Member, MemberState},
         node::NodeId,
     };
+    #[cfg(feature = "serde")]
+    use std::assert_matches;
     use std::{
         net::SocketAddr,
         time::{Duration, Instant},
@@ -425,11 +427,11 @@ mod tests {
 
         let config = serde_json::from_str::<DowningProviderConfig>(r#"{ "keep_majority": {} }"#)
             .expect("the deadline defaults");
-        assert!(matches!(
+        assert_matches!(
             config,
             DowningProviderConfig::KeepMajority(provider)
                 if provider.after == KeepMajority::DEFAULT_AFTER
-        ));
+        );
 
         assert!(
             serde_json::from_str::<DowningProviderConfig>(

@@ -2154,6 +2154,7 @@ mod tests {
     use semver::Version;
     use serde::{Deserialize, Serialize};
     use std::{
+        assert_matches,
         borrow::Cow,
         collections::{BTreeSet, HashSet, VecDeque},
         future::pending,
@@ -3139,30 +3140,30 @@ mod tests {
             else {
                 panic!("not a registrations frame");
             };
-            assert!(matches!(
+            assert_matches!(
                 written,
                 Frame::Registrations { version: 3, chunk, .. } if chunk == *expected
-            ));
+            );
         }
         let bytes = recorded_rx.recv().await.expect("the queued frame follows");
-        assert!(matches!(
+        assert_matches!(
             Frame::from_bytes(&bytes).expect("frame decodes"),
             Frame::Gossip { .. }
-        ));
+        );
 
         snapshot_tx.send_replace(Some(snapshot_of(4)));
         let bytes = recorded_rx
             .recv()
             .await
             .expect("the next snapshot is written");
-        assert!(matches!(
+        assert_matches!(
             Frame::from_bytes(&bytes).expect("frame decodes"),
             Frame::Registrations {
                 version: 4,
                 chunk: 0,
                 ..
             }
-        ));
+        );
         for _ in 1..snapshot_of(4).frames.len() {
             recorded_rx
                 .recv()
@@ -3755,10 +3756,10 @@ mod tests {
             ),
             Admission::Drop
         ));
-        assert!(matches!(
+        assert_matches!(
             check_dialed(&greeting(peer, None), addr(2), unproven(), endpoint),
             Err(ConnectError::Identity)
-        ));
+        );
 
         assert!(matches!(
             admit_inbound(
@@ -3890,10 +3891,10 @@ mod tests {
         assert_eq!(members.len(), 1);
         assert_eq!(members[0].addr(), addr(1));
         assert_eq!(members[0].state(), MemberState::Up);
-        assert!(matches!(
+        assert_matches!(
             endpoint.form_cluster(),
             Err(FormError::ClusterPinned(pinned)) if pinned == seed
-        ));
+        );
     }
 
     /// A round under a pin asks the pinned address first. Once that address answers `NoCluster`,
@@ -4131,10 +4132,10 @@ mod tests {
             endpoint.release_ambiguous_joins_if_gone(&universe),
             [pinned]
         );
-        assert!(matches!(
+        assert_matches!(
             form_once_settled(endpoint).await,
             Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == other
-        ));
+        );
     }
 
     /// The caller going away after the cluster answered cannot discard what the endpoint learned:
@@ -4159,10 +4160,10 @@ mod tests {
         drop(result_rx);
         drop(acceptor);
 
-        assert!(matches!(
+        assert_matches!(
             form_once_settled(endpoint).await,
             Err(FormError::ClusterPinned(pinned)) if pinned == seed
-        ));
+        );
         assert!(!endpoint.formed());
     }
 
@@ -4180,10 +4181,7 @@ mod tests {
         });
         let dial = joining.dials.recv().await.expect("a dial");
 
-        assert!(matches!(
-            endpoint.form_cluster(),
-            Err(FormError::JoinInFlight)
-        ));
+        assert_matches!(endpoint.form_cluster(), Err(FormError::JoinInFlight));
 
         drop(result_rx);
         assert!(form_once_settled(endpoint).await.is_ok());
@@ -4223,10 +4221,10 @@ mod tests {
                     (answering, JoinOutcome::Unavailable),
                 ]
         ));
-        assert!(matches!(
+        assert_matches!(
             form_once_settled(endpoint).await,
             Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == answering
-        ));
+        );
         drop((silent_dial, acceptor));
     }
 
@@ -4261,10 +4259,10 @@ mod tests {
         assert!(first.answer.send(connected).is_ok());
         acceptor.joiner_handshake().await;
         acceptor.refuse(RefusalReason::NoCluster);
-        assert!(matches!(
+        assert_matches!(
             first_rx.await,
             Ok(Err(ConnectError::Refused(RefusalReason::NoCluster)))
-        ));
+        );
 
         let second = joining.dials.recv().await.expect("the second dial");
         assert_eq!(second.addr, addr(3));
@@ -4427,10 +4425,10 @@ mod tests {
             .expect("the joiner reads its control stream");
         assert!(result_rx.await.is_err(), "the attempt panics");
 
-        assert!(matches!(
+        assert_matches!(
             form_once_settled(endpoint).await,
             Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == seed
-        ));
+        );
         tokio::time::advance(Duration::from_secs(30)).await;
         assert!(endpoint.form_cluster().is_ok());
     }
@@ -4466,10 +4464,10 @@ mod tests {
             .collect();
         acceptor.gossip(page, true);
 
-        assert!(matches!(
+        assert_matches!(
             timeout(Duration::from_secs(5), result_rx).await,
             Ok(Ok(Err(ConnectError::SnapshotTooLarge(limit)))) if limit == max
-        ));
+        );
     }
 
     /// A seed may hold fences above its cap up to the ceiling, and a joiner with the same cap
@@ -4539,7 +4537,7 @@ mod tests {
             JoinRound::Downed
         ));
         assert!(endpoint.downed());
-        assert!(matches!(endpoint.form_cluster(), Err(FormError::Downed)));
+        assert_matches!(endpoint.form_cluster(), Err(FormError::Downed));
     }
 
     /// An accepted connection whose control stream is handed out once.
@@ -4826,10 +4824,10 @@ mod tests {
         let envelope = HandshakeEnvelope::decode(&reply)
             .expect("an envelope")
             .expect("a handshake");
-        assert!(matches!(
+        assert_matches!(
             synthetic::envelope(4, 5).negotiate(envelope),
             Err(HandshakeError::Incompatible { .. })
-        ));
+        );
         dialer.close().await;
         assert!(!endpoint.membership().is_up(joiner));
 
@@ -4855,11 +4853,11 @@ mod tests {
             .await
             .expect("the attempt ends")
             .expect("the attempt reports");
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(ConnectError::Handshake(HandshakeError::Incompatible { ours, theirs }))
                 if ours == (2..=3) && theirs == (4..=5)
-        ));
+        );
         assert_eq!(joining.endpoint.pinned_cluster(), None);
     }
 
@@ -4901,10 +4899,10 @@ mod tests {
             Admission::Admit(..)
         ));
 
-        assert!(matches!(
+        assert_matches!(
             check_dialed(&greeting(member, Some(other)), addr(2), None, endpoint),
             Err(ConnectError::ForeignCluster(cluster)) if cluster == other
-        ));
+        );
         assert!(check_dialed(&greeting(member, this_cluster), addr(2), None, endpoint).is_ok());
         assert!(check_dialed(&greeting(member, None), addr(2), None, endpoint).is_ok());
     }
@@ -5009,15 +5007,15 @@ mod tests {
         old_cluster.node_death(peer);
         let foreign = new_cluster.effective_cluster();
 
-        assert!(matches!(
+        assert_matches!(
             check_dialed(&greeting(peer, foreign), addr(2), None, old_cluster),
             Err(ConnectError::ForeignCluster(cluster)) if Some(cluster) == foreign
-        ));
+        );
         for cluster in [old_cluster.effective_cluster(), None] {
-            assert!(matches!(
+            assert_matches!(
                 check_dialed(&greeting(peer, cluster), addr(2), None, old_cluster),
                 Err(ConnectError::Dead)
-            ));
+            );
         }
     }
 
@@ -5244,11 +5242,9 @@ mod tests {
                 ),
                 "{failure:?}"
             );
-            assert!(
-                matches!(
-                    endpoint.form_cluster(),
-                    Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == seed
-                ),
+            assert_matches!(
+                endpoint.form_cluster(),
+                Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == seed,
                 "{failure:?}"
             );
             assert_eq!(endpoint.pinned_cluster(), None, "{failure:?}");
@@ -5276,10 +5272,10 @@ mod tests {
             JoinRound::NoAdmission(_)
         ));
 
-        assert!(matches!(
+        assert_matches!(
             endpoint.form_cluster(),
             Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == seed
-        ));
+        );
         tokio::time::advance(Duration::from_secs(30)).await;
         assert!(endpoint.form_cluster().is_ok());
     }
@@ -5492,19 +5488,19 @@ mod tests {
         assert_eq!(reason, RefusalReason::ForeignCluster);
         acceptor.refuse(reason);
 
-        assert!(matches!(
+        assert_matches!(
             timeout(Duration::from_secs(5), result_rx).await,
             Ok(Ok(Err(ConnectError::Refused(
                 RefusalReason::ForeignCluster
             ))))
-        ));
+        );
         assert!(!seed_b.membership().is_up(endpoint.node()));
         assert_eq!(endpoint.pinned_cluster(), Some(seed_a));
         assert_eq!(endpoint.effective_cluster(), Some(cluster_a));
-        assert!(matches!(
+        assert_matches!(
             endpoint.form_cluster(),
             Err(FormError::ClusterPinned(pinned)) if pinned == seed_a
-        ));
+        );
     }
 
     /// An accepted connection whose control stream is handed out once and whose data streams
@@ -7051,10 +7047,7 @@ mod tests {
             let finished = timeout(Duration::from_secs(5), data_stream.recv())
                 .await
                 .expect("the data stream ends in time");
-            assert!(
-                matches!(finished, Ok(None)),
-                "every data stream is finished"
-            );
+            assert_matches!(finished, Ok(None), "every data stream is finished");
         }
         lane.acceptor.send(&Frame::DrainAck);
 
@@ -7403,10 +7396,10 @@ mod tests {
         };
         let error =
             check_dialed(&reply, addr(2), None, endpoint).expect_err("another codec is refused");
-        assert!(matches!(
+        assert_matches!(
             &error,
             ConnectError::CodecMismatch { ours: "postcard", theirs } if theirs == "cbor"
-        ));
+        );
         assert!(!error.is_retryable());
     }
 

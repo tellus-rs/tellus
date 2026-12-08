@@ -231,7 +231,7 @@ mod tests {
         },
     };
     use serde::{Deserialize, Serialize};
-    use std::{error::Error, panic};
+    use std::{assert_matches, error::Error, panic};
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Note {
@@ -305,10 +305,10 @@ mod tests {
             <Option<f64>>::decode(CODEC, SchemaVersion::new(0), &payload).expect("decodes"),
             value
         );
-        assert!(matches!(
+        assert_matches!(
             <Option<f64>>::decode(CODEC, SchemaVersion::new(1), &payload),
             Err(CodecError::Decode(_))
-        ));
+        );
     }
 
     /// A wrapper around a container of an application type evolves: the current shape round
@@ -353,7 +353,7 @@ mod tests {
         let error = Notes::decode(CODEC, SchemaVersion::new(5), &[])
             .expect_err("version 5 is not decodable");
 
-        assert!(matches!(error, CodecError::Decode(_)));
+        assert_matches!(error, CodecError::Decode(_));
         let source = error
             .source()
             .expect("the version is the source")
@@ -376,7 +376,7 @@ mod tests {
             || panic!("a bug in a decode"),
         )
         .expect_err("a panic is a failure");
-        assert!(matches!(error, CodecError::Decode(_)));
+        assert_matches!(error, CodecError::Decode(_));
         assert_eq!(
             error.source().expect("the failure").to_string(),
             "decode panicked"
@@ -388,7 +388,7 @@ mod tests {
             || panic!("a bug in an encode"),
         )
         .expect_err("a panic is a failure");
-        assert!(matches!(error, CodecError::Encode(_)));
+        assert_matches!(error, CodecError::Encode(_));
         assert_eq!(
             error.source().expect("the failure").to_string(),
             "encode panicked"
@@ -405,7 +405,7 @@ mod tests {
             || panic::panic_any(PanickingPayload),
         )
         .expect_err("a panic is a failure");
-        assert!(matches!(error, CodecError::Decode(_)));
+        assert_matches!(error, CodecError::Decode(_));
     }
 
     /// Without a panic the result comes back as it is, an error with its own source.

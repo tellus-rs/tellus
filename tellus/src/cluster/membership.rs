@@ -1078,6 +1078,7 @@ mod tests {
         watch::Watcher,
     };
     use std::{
+        assert_matches,
         collections::HashSet,
         net::SocketAddr,
         num::NonZeroUsize,
@@ -1175,7 +1176,7 @@ mod tests {
 
         let merge = peer.merge(&snapshot, Instant::now());
         assert_eq!(downed_nodes(&merge), vec![leaver]);
-        assert!(matches!(merge.downed[0].1.state, MemberState::Left));
+        assert_matches!(merge.downed[0].1.state, MemberState::Left);
         assert!(merge.new_up.is_empty());
         assert!(!merge.self_down);
         assert!(peer.is_down(leaver));
@@ -1214,7 +1215,7 @@ mod tests {
             Instant::now(),
         );
         assert_eq!(outcomes(&merge), vec![(detailed, (true, false))]);
-        assert!(matches!(merge.downed[0].1.state, MemberState::Down));
+        assert_matches!(merge.downed[0].1.state, MemberState::Down);
         assert_eq!(merge.to_flush, vec![detailed, fenced]);
         assert_eq!(membership.state(detailed), Some(MemberState::Down));
         assert_eq!(membership.state(fenced), Some(MemberState::Down));
@@ -1243,7 +1244,7 @@ mod tests {
         let merge = membership.merge(&[Member::new(successor, MemberState::Left)], Instant::now());
 
         assert_eq!(downed_nodes(&merge), vec![predecessor]);
-        assert!(matches!(merge.downed[0].1.state, MemberState::Down));
+        assert_matches!(merge.downed[0].1.state, MemberState::Down);
         assert_eq!(membership.state(predecessor), Some(MemberState::Down));
         assert_eq!(membership.state(successor), Some(MemberState::Left));
     }
@@ -1582,11 +1583,11 @@ mod tests {
 
         let single = snapshot_frames(members, 1_000_000);
         assert_eq!(single.len(), 1);
-        assert!(matches!(single[0], Frame::Gossip { more: false, .. }));
-        assert!(matches!(
+        assert_matches!(single[0], Frame::Gossip { more: false, .. });
+        assert_matches!(
             snapshot_frames(Vec::new(), 1).as_slice(),
             [Frame::Gossip { members, more: false }] if members.is_empty()
-        ));
+        );
     }
 
     /// At the smallest size [start_endpoint](crate::cluster::start_endpoint) admits, a chunk of the

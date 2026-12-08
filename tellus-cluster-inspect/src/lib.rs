@@ -243,7 +243,7 @@ mod tests {
     };
     use http_body_util::BodyExt;
     use serde_json::Value;
-    use std::{future, time::Duration};
+    use std::{assert_matches, future, time::Duration};
     use tokio::{
         sync::{mpsc, oneshot},
         time::{sleep, timeout},
@@ -426,8 +426,9 @@ mod tests {
             .find_map(|line| line.strip_prefix("data: "))
             .expect("the hello");
         let hello = serde_json::from_str::<Stamped<InspectEvent>>(hello).expect("stamped");
-        assert!(
-            matches!(hello.event, InspectEvent::Hello { started_at: at, .. } if at == started_at)
+        assert_matches!(
+            hello.event,
+            InspectEvent::Hello { started_at: at, .. } if at == started_at
         );
     }
 

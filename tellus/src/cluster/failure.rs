@@ -585,6 +585,7 @@ mod tests {
         node::NodeId,
     };
     use std::{
+        assert_matches,
         collections::HashSet,
         sync::{Arc, mpsc},
         thread,
@@ -780,53 +781,53 @@ mod tests {
     /// the detector cannot be built, whether it comes from code or from a deserialized config.
     #[test]
     fn an_invalid_tuning_is_refused() {
-        assert!(matches!(
+        assert_matches!(
             PhiAccrual::default().with_max_sample_size(1),
             Err(InvalidPhiAccrual::MaxSampleSizeTooSmall(1))
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             PhiAccrual::default().with_max_sample_size(0),
             Err(InvalidPhiAccrual::MaxSampleSizeTooSmall(0))
-        ));
+        );
         assert!(PhiAccrual::default().with_max_sample_size(2).is_ok());
-        assert!(matches!(
+        assert_matches!(
             PhiAccrual::default().with_max_sample_size(PhiAccrual::MAX_MAX_SAMPLE_SIZE + 1),
             Err(InvalidPhiAccrual::MaxSampleSizeTooLarge(size))
                 if size == PhiAccrual::MAX_MAX_SAMPLE_SIZE + 1
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             PhiAccrual::default().with_max_sample_size(usize::MAX),
             Err(InvalidPhiAccrual::MaxSampleSizeTooLarge(usize::MAX))
-        ));
+        );
         assert!(
             PhiAccrual::default()
                 .with_max_sample_size(PhiAccrual::MAX_MAX_SAMPLE_SIZE)
                 .is_ok()
         );
 
-        assert!(matches!(
+        assert_matches!(
             PhiAccrual::default().with_threshold(f64::NAN),
             Err(InvalidPhiAccrual::Threshold(_))
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             PhiAccrual::default().with_threshold(f64::INFINITY),
             Err(InvalidPhiAccrual::Threshold(_))
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             PhiAccrual::default().with_threshold(0.0),
             Err(InvalidPhiAccrual::Threshold(_))
-        ));
+        );
         assert!(PhiAccrual::default().with_threshold(8.0).is_ok());
 
-        assert!(matches!(
+        assert_matches!(
             PhiAccrual::default().with_min_std_deviation(Duration::ZERO),
             Err(InvalidPhiAccrual::ZeroMinStdDeviation)
-        ));
+        );
 
-        assert!(matches!(
+        assert_matches!(
             PhiAccrual::default().with_warmup_deadline(Duration::ZERO),
             Err(InvalidPhiAccrual::ZeroWarmupDeadline)
-        ));
+        );
     }
 
     /// A silence the clock cannot represent is judged as one of about thirty years instead of
@@ -849,10 +850,7 @@ mod tests {
     /// is the silent degradation the validation exists to prevent.
     #[test]
     fn a_zero_deadline_is_refused() {
-        assert!(matches!(
-            Deadline::new(Duration::ZERO),
-            Err(InvalidDeadline::Zero)
-        ));
+        assert_matches!(Deadline::new(Duration::ZERO), Err(InvalidDeadline::Zero));
         assert_eq!(deadline().duration(), DEADLINE);
     }
 

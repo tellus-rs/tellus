@@ -369,6 +369,7 @@ mod tests {
         ser::{self, SerializeTuple},
     };
     use std::{
+        assert_matches,
         cell::Cell,
         collections::{HashMap, HashSet},
         net::SocketAddr,
@@ -577,7 +578,7 @@ mod tests {
         dial_requests: &mut Receiver<DialRequest>,
     ) {
         let told = endpoint::with_current(endpoint, || publish(&Topic::<u64>::new("notes"), 43));
-        assert!(matches!(told, Err(ReceptionistError::NoLongerMember)));
+        assert_matches!(told, Err(ReceptionistError::NoLongerMember));
         assert_eq!(received(local), vec![42]);
         assert!(queued(dial_requests).is_empty());
     }
@@ -612,10 +613,10 @@ mod tests {
         let endpoint = endpoint();
         let (_, mailbox) = subscriber::<u64>(endpoint, "notes");
 
-        assert!(matches!(
+        assert_matches!(
             publish_at(endpoint, &Topic::<String>::new("notes"), "note".to_string()),
             Err(ReceptionistError::TypeMismatch)
-        ));
+        );
         assert_eq!(
             publish_at(endpoint, &Topic::<u64>::new("notes"), 42).expect("resolves"),
             1

@@ -511,6 +511,7 @@ mod tests {
         mailbox::make_mailbox,
         watch::Watcher,
     };
+    use std::assert_matches;
     use tokio::time::Instant;
 
     fn watcher(id: ActorId) -> Watcher {
@@ -559,11 +560,9 @@ mod tests {
             let (mut incoming_rx, _watcher_registration) = mailbox.split();
             let watcher = Watcher::new(ActorId::new(), mailbox_handle.terminated_handler());
             endpoint::with_current(endpoint, || watch_remote(peer, target, watcher));
-            assert!(
-                matches!(
-                    incoming_rx.try_recv().map(|envelope| envelope.incoming),
-                    Some(Incoming::Terminated(id)) if id == target
-                ),
+            assert_matches!(
+                incoming_rx.try_recv().map(|envelope| envelope.incoming),
+                Some(Incoming::Terminated(id)) if id == target,
                 "a watch on {peer} did not fire at once"
             );
         }

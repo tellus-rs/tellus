@@ -199,6 +199,7 @@ mod tests {
     };
     use serde::{Deserialize, Serialize, Serializer, ser};
     use std::{
+        assert_matches,
         borrow::Cow,
         num::NonZeroUsize,
         pin::pin,
@@ -216,10 +217,10 @@ mod tests {
             remote_ref::<Request>(NodeId::new("127.0.0.1:2".parse().expect("valid address")));
 
         assert!(asked(endpoint, &responder).is_pending());
-        assert!(matches!(
+        assert_matches!(
             asked(endpoint, &responder),
             Poll::Ready(Err(AskError::MailboxFull))
-        ));
+        );
     }
 
     /// A request toward an unreachable node, here another incarnation at this node's address,
@@ -231,10 +232,10 @@ mod tests {
         );
         let responder = remote_ref::<Request>(NodeId::new(endpoint.node().addr()));
 
-        assert!(matches!(
+        assert_matches!(
             asked(endpoint, &responder),
             Poll::Ready(Err(AskError::ActorTerminated))
-        ));
+        );
     }
 
     /// A request the codec cannot encode fails the ask as `NotEncodable` at the send.
@@ -246,10 +247,10 @@ mod tests {
         let responder =
             remote_ref::<Unencodable>(NodeId::new("127.0.0.1:2".parse().expect("valid address")));
 
-        assert!(matches!(
+        assert_matches!(
             asked(endpoint, &responder),
             Poll::Ready(Err(AskError::NotEncodable(CodecError::Encode(_))))
-        ));
+        );
     }
 
     /// A request toward another node carries the trace of the span its ask is polled in, and no
@@ -303,16 +304,16 @@ mod tests {
 
         assert!(admit_frame(frame(), len).is_ok());
 
-        assert!(matches!(
+        assert_matches!(
             admit_frame(frame(), len - 1),
             Err(RemoteSendError::FrameTooLarge { len: actual, max })
                 if actual == len && max == len - 1
-        ));
+        );
         assert!(31 < len);
-        assert!(matches!(
+        assert_matches!(
             admit_frame(frame(), 32),
             Err(RemoteSendError::FrameTooLarge { len: actual, max: 32 }) if actual == len
-        ));
+        );
     }
 
     #[derive(Serialize, Deserialize)]

@@ -104,7 +104,7 @@ pub enum InvalidPersistence {
 #[cfg(all(test, feature = "persistence-in-memory"))]
 mod tests {
     use crate::{InMemoryStore, InvalidPersistence, Persistence};
-    use std::time::Duration;
+    use std::{assert_matches, time::Duration};
 
     /// A new wiring bounds its store calls by the default timeout, and `with_timeout` replaces it.
     #[test]
@@ -126,6 +126,6 @@ mod tests {
     fn with_timeout_refuses_zero() {
         let refused = Persistence::new(InMemoryStore::default()).with_timeout(Duration::ZERO);
 
-        assert!(matches!(refused, Err(InvalidPersistence::ZeroTimeout)));
+        assert_matches!(refused, Err(InvalidPersistence::ZeroTimeout));
     }
 }

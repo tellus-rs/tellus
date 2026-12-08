@@ -135,6 +135,7 @@ mod tests {
         AppendError, EncodedEvent, EncodedSnapshot, EventStore, PersistenceId, SchemaVersion,
         SeqNo, SnapshotStore, persistence::in_memory_store::InMemoryStore,
     };
+    use std::assert_matches;
 
     #[tokio::test]
     async fn appended_events_are_returned_in_order() {
@@ -164,7 +165,7 @@ mod tests {
             .append(&id, SeqNo::new(u64::MAX), vec![event(1)])
             .await;
 
-        assert!(matches!(appended, Err(AppendError::Conflict)));
+        assert_matches!(appended, Err(AppendError::Conflict));
         assert!(store.events(&id).is_empty());
     }
 

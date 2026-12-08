@@ -11,6 +11,7 @@ use hickory_server::{
     zone_handler::{AxfrPolicy, Catalog, ZoneHandler, ZoneType},
 };
 use std::{
+    assert_matches,
     cell::RefCell,
     io,
     net::{IpAddr, Ipv4Addr, SocketAddr},
@@ -114,28 +115,16 @@ async fn test_blank_query() -> anyhow::Result<()> {
     for query in [Query::Srv("".to_string()), ip_query(" \t")] {
         let error = DnsSeeds::with_resolver(query.clone(), resolver_at(dns_addr)?)
             .expect_err("a blank name is refused");
-        assert!(matches!(
-            error,
-            DnsSeedsError::Config(InvalidQuery::BlankName)
-        ));
+        assert_matches!(error, DnsSeedsError::Config(InvalidQuery::BlankName));
 
         let error = DnsSeeds::new(query).expect_err("a blank name is refused");
-        assert!(matches!(
-            error,
-            DnsSeedsError::Config(InvalidQuery::BlankName)
-        ));
+        assert_matches!(error, DnsSeedsError::Config(InvalidQuery::BlankName));
     }
 
     let error = DnsSeeds::srv(" ").expect_err("a blank name is refused");
-    assert!(matches!(
-        error,
-        DnsSeedsError::Config(InvalidQuery::BlankName)
-    ));
+    assert_matches!(error, DnsSeedsError::Config(InvalidQuery::BlankName));
     let error = DnsSeeds::ip("", SHARED_PORT).expect_err("a blank name is refused");
-    assert!(matches!(
-        error,
-        DnsSeedsError::Config(InvalidQuery::BlankName)
-    ));
+    assert_matches!(error, DnsSeedsError::Config(InvalidQuery::BlankName));
     Ok(())
 }
 
@@ -151,23 +140,21 @@ async fn test_malformed_query() -> anyhow::Result<()> {
         for query in [Query::Srv(name.to_string()), ip_query(name)] {
             let error = DnsSeeds::with_resolver(query.clone(), resolver_at(dns_addr)?)
                 .expect_err("a malformed name is refused");
-            assert!(
-                matches!(
-                    &error,
-                    DnsSeedsError::Config(InvalidQuery::MalformedName { name: refused, .. })
-                        if refused == name
-                ),
+            assert_matches!(
+                &error,
+                DnsSeedsError::Config(InvalidQuery::MalformedName { name: refused, .. })
+                    if refused == name,
                 "{name} was not refused as malformed: {error:?}"
             );
         }
-        assert!(matches!(
+        assert_matches!(
             DnsSeeds::srv(name),
             Err(DnsSeedsError::Config(InvalidQuery::MalformedName { .. }))
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             DnsSeeds::ip(name, SHARED_PORT),
             Err(DnsSeedsError::Config(InvalidQuery::MalformedName { .. }))
-        ));
+        );
     }
 
     for literal in ["127.0.0.1", "::1"] {

@@ -1107,6 +1107,7 @@ mod tests {
         stash::Stash,
     };
     use std::{
+        assert_matches,
         cell::RefCell,
         collections::HashMap,
         future,
@@ -1169,11 +1170,9 @@ mod tests {
 
         let (mut incoming_rx, _watcher_registration) = mailbox.split();
         let terminated_id = terminated.actor_ref().actor_id();
-        assert!(
-            matches!(
-                incoming_rx.try_recv().map(|envelope| envelope.incoming),
-                Some(Incoming::Terminated(id)) if id == terminated_id
-            ),
+        assert_matches!(
+            incoming_rx.try_recv().map(|envelope| envelope.incoming),
+            Some(Incoming::Terminated(id)) if id == terminated_id,
             "the first signal is not the terminated actor's"
         );
         assert!(

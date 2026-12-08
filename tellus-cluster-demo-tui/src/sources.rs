@@ -248,7 +248,7 @@ async fn poll<T, W>(
 mod tests {
     use crate::sources::{Input, MIN_BACKOFF, Position, StreamInput, VerifierInput, follow};
     use futures_util::stream;
-    use std::time::Duration;
+    use std::{assert_matches, time::Duration};
     use tellus_cluster_demo::VerifierEvent;
     use tellus_cluster_inspect::events::Cursor;
     use tokio::sync::mpsc;
@@ -301,12 +301,12 @@ mod tests {
         )
         .await;
         assert_eq!(reason, Some("stream ended".to_string()));
-        assert!(matches!(
+        assert_matches!(
             rx.try_recv(),
             Ok(Input::Verifier(VerifierInput::Stream(
                 StreamInput::Unreadable(_, Some(Cursor { seq: 1, .. }))
             )))
-        ));
+        );
         assert_eq!(position.last_id.as_deref(), Some("7:1"));
         assert_eq!(position.backoff, Duration::from_secs(4));
 
@@ -315,13 +315,13 @@ mod tests {
                 .to_vec(),
         );
         follow(stream::iter([readable]), SILENCE, &mut position, &tx, &wrap).await;
-        assert!(matches!(
+        assert_matches!(
             rx.try_recv(),
             Ok(Input::Verifier(VerifierInput::Stream(StreamInput::Event(
                 _,
                 Some(Cursor { seq: 2, .. })
             ))))
-        ));
+        );
         assert_eq!(position.last_id.as_deref(), Some("7:2"));
         assert_eq!(position.backoff, MIN_BACKOFF);
     }

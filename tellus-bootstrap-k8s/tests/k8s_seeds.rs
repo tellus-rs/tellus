@@ -2,7 +2,7 @@ use anyhow::Context;
 use http::{Request, Response, StatusCode};
 use kube::{Client, client::Body};
 use serde_json::{Value, json};
-use std::{net::SocketAddr, num::NonZeroU16, pin::pin, time::Duration};
+use std::{assert_matches, net::SocketAddr, num::NonZeroU16, pin::pin, time::Duration};
 use tellus::cluster::SeedDiscovery;
 use tellus_bootstrap_k8s::{InvalidPods, K8sSeeds, K8sSeedsError, Pods, Port};
 use tokio::{task::JoinHandle, time::Instant};
@@ -112,7 +112,7 @@ async fn test_no_addresses() -> anyhow::Result<()> {
 
     let error = seeds.resolve().await.expect_err("no pod contributes");
 
-    assert!(matches!(error, K8sSeedsError::NoAddresses { .. }));
+    assert_matches!(error, K8sSeedsError::NoAddresses { .. });
     Ok(())
 }
 
@@ -157,7 +157,7 @@ async fn test_api_error() -> anyhow::Result<()> {
 
     let error = seeds.resolve().await.expect_err("the API server refuses");
 
-    assert!(matches!(error, K8sSeedsError::Client(_)));
+    assert_matches!(error, K8sSeedsError::Client(_));
     Ok(())
 }
 
@@ -179,8 +179,9 @@ async fn test_list_timeout() -> anyhow::Result<()> {
         .await
         .expect_err("the listing is never answered");
 
-    assert!(
-        matches!(error, K8sSeedsError::ListTimeout { timeout } if timeout == list_timeout),
+    assert_matches!(
+        error,
+        K8sSeedsError::ListTimeout { timeout } if timeout == list_timeout,
         "{error:?}"
     );
     assert_eq!(start.elapsed(), list_timeout);
@@ -215,8 +216,9 @@ async fn test_invalid_pods() -> anyhow::Result<()> {
         let error =
             K8sSeeds::with_client(pods, disconnected_client()).expect_err("invalid pods refused");
 
-        assert!(
-            matches!(error, K8sSeedsError::Config(error) if error.to_string() == expected.to_string())
+        assert_matches!(
+            error,
+            K8sSeedsError::Config(error) if error.to_string() == expected.to_string()
         );
     }
     Ok(())
@@ -233,10 +235,10 @@ async fn test_invalid_pods_before_client() -> anyhow::Result<()> {
 
     let error = K8sSeeds::new(pods).await.expect_err("invalid pods refused");
 
-    assert!(matches!(
+    assert_matches!(
         error,
         K8sSeedsError::Config(InvalidPods::BlankLabelSelector)
-    ));
+    );
     Ok(())
 }
 

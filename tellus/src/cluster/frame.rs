@@ -615,7 +615,7 @@ mod tests {
         },
         traces::{TRAILER_LEN, Trace},
     };
-    use std::borrow::Cow;
+    use std::{assert_matches, borrow::Cow};
 
     /// A terminated signal rides the watcher's stream: routing it by target would break its
     /// ordering behind the messages the terminated actor sent to that watcher. A reply rides the
@@ -759,7 +759,7 @@ mod tests {
         let bytes = [7, 0, 0];
 
         let frame = Frame::from_bytes(&bytes).expect("frame decodes");
-        assert!(matches!(frame, Frame::Gossip { members, more } if members.is_empty() && !more));
+        assert_matches!(frame, Frame::Gossip { members, more } if members.is_empty() && !more);
 
         assert_eq!(
             Frame::Gossip {
@@ -849,7 +849,7 @@ mod tests {
         assert!(reply_tags.is_empty());
         assert_eq!(*schema_version, SchemaVersion::new(2));
         assert_eq!(payload.as_ref(), &[1, 2, 3][..]);
-        assert!(matches!(payload, Cow::Borrowed(_)));
+        assert_matches!(payload, Cow::Borrowed(_));
         assert_eq!(frame.encode_into(Vec::new()).expect("frame encodes"), bytes);
 
         let bytes = [
@@ -1285,10 +1285,10 @@ mod tests {
         let bytes = [10, 0, 0, 1, 0];
 
         let frame = Frame::from_bytes(&bytes).expect("frame decodes");
-        assert!(matches!(
+        assert_matches!(
             frame,
             Frame::Registrations { version: 0, chunk: 0, chunks: 1, ref groups } if groups.is_empty()
-        ));
+        );
         assert_eq!(
             Frame::Registrations {
                 version: 0,
@@ -1362,11 +1362,11 @@ mod tests {
             (Some(StreamKey::Nonce(Nonce::first())), vec![11, 0, 1, 1, 0]),
         ] {
             let frame = Frame::from_bytes(&bytes).expect("frame decodes");
-            assert!(matches!(
+            assert_matches!(
                 frame,
                 Frame::ReplyCanceled { nonce, stream: decoded }
                     if nonce == Nonce::first() && decoded == stream
-            ));
+            );
             assert_eq!(
                 Frame::ReplyCanceled {
                     nonce: Nonce::first(),
@@ -1432,7 +1432,7 @@ mod tests {
         );
         assert_eq!(*schema_version, SchemaVersion::new(4));
         assert_eq!(payload.as_ref(), &[1, 2, 3][..]);
-        assert!(matches!(payload, Cow::Borrowed(_)));
+        assert_matches!(payload, Cow::Borrowed(_));
         assert_eq!(frame.encode_into(Vec::new()).expect("frame encodes"), bytes);
     }
 
@@ -1721,17 +1721,14 @@ mod tests {
         assert_eq!(len, Handshake::MAX_ENCODED_LEN);
 
         body.codec.push('c');
-        assert!(matches!(
+        assert_matches!(
             body.validate(),
             Err(HandshakeError::StringTooLong { len, max })
                 if len == Handshake::MAX_STRING_LEN + 1 && max == Handshake::MAX_STRING_LEN
-        ));
+        );
         body.codec.pop();
         body.app_version = Some("v".repeat(Handshake::MAX_STRING_LEN + 1));
-        assert!(matches!(
-            body.validate(),
-            Err(HandshakeError::StringTooLong { .. })
-        ));
+        assert_matches!(body.validate(), Err(HandshakeError::StringTooLong { .. }));
     }
 
     /// A peer advertising a frame size below the minimum could not receive a handshake or a
@@ -1750,16 +1747,16 @@ mod tests {
         assert_eq!(MIN_FRAME_SIZE, Handshake::MAX_ENCODED_LEN);
 
         body.max_frame_size -= 1;
-        assert!(matches!(
+        assert_matches!(
             body.validate(),
             Err(HandshakeError::FrameSizeTooSmall { max_frame_size, min })
                 if max_frame_size == MIN_FRAME_SIZE as u64 - 1 && min == MIN_FRAME_SIZE
-        ));
+        );
         body.max_frame_size = 0;
-        assert!(matches!(
+        assert_matches!(
             body.validate(),
             Err(HandshakeError::FrameSizeTooSmall { .. })
-        ));
+        );
     }
 
     /// The newest version both ranges hold wins; ranges which do not overlap have none, and an
@@ -1805,10 +1802,10 @@ mod tests {
             ..HandshakeEnvelope::this_build()
         };
 
-        assert!(matches!(
+        assert_matches!(
             HandshakeEnvelope::this_build().negotiate(alien),
             Err(HandshakeError::Magic(magic)) if magic == !PROTOCOL_MAGIC
-        ));
+        );
     }
 
     /// A frame other than a handshake has no envelope, and its bytes are not read as one.
