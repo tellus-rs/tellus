@@ -184,6 +184,8 @@ pub(crate) fn make_channel<T>() -> (Sender<T>, Receiver<T>) {
         sender_count: AtomicUsize::new(1),
         batch_len: CachePadded::new(AtomicUsize::new(0)),
     });
+    // On macOS std allocates a mutex on its first lock, which `recv` must not do.
+    drop(shared.lock());
 
     (
         Sender {
