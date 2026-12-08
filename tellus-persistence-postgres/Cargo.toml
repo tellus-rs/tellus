@@ -19,10 +19,10 @@ thiserror = { workspace = true }
 tellus    = { workspace = true, features = [ "persistence" ] }
 
 [dev-dependencies]
-anyhow                 = { workspace = true }
+anyhow                 = { workspace = true, features = [ "std" ] }
 composed               = { workspace = true }
-serde                  = { workspace = true, features = [ "derive" ] }
-testcontainers-modules = { workspace = true, features = [ "postgres" ] }
+serde                  = { workspace = true, features = [ "derive", "std" ] }
+testcontainers-modules = { workspace = true, features = [ "postgres", "ring" ] }
 tokio                  = { workspace = true, features = [ "macros", "rt-multi-thread" ] }
 tracing-subscriber     = { workspace = true, features = [ "ansi", "env-filter", "fmt", "json", "smallvec", "tracing-log" ] }
 tellus                 = { workspace = true, features = [ "persistence-tests" ] }

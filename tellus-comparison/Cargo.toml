@@ -11,15 +11,15 @@ documentation = { workspace = true }
 publish       = { workspace = true }
 
 [dependencies]
-anyhow     = { workspace = true }
-serde      = { workspace = true, features = [ "derive" ] }
-serde_json = { workspace = true }
+anyhow     = { workspace = true, features = [ "std" ] }
+serde      = { workspace = true, features = [ "derive", "std" ] }
+serde_json = { workspace = true, features = [ "std" ] }
 
 [dev-dependencies]
-criterion = { workspace = true, features = [ "async_tokio" ] }
+criterion = { workspace = true, features = [ "async_tokio", "cargo_bench_support", "plotters", "rayon" ] }
 kameo     = { workspace = true }
 ractor    = { workspace = true, features = [ "tokio_runtime" ] }
-tokio     = { workspace = true, features = [ "macros", "rt-multi-thread", "sync" ] }
+tokio     = { workspace = true, features = [ "rt-multi-thread", "sync" ] }
 tellus    = { workspace = true }
 
 [[bench]]
