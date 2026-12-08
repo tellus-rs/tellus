@@ -713,6 +713,7 @@ mod tests {
         },
     };
     use std::{
+        assert_matches,
         collections::BTreeSet,
         io, mem,
         net::SocketAddr,
@@ -1336,10 +1337,10 @@ mod tests {
         let mut config = BootstrapConfig::new();
         config.resolve_interval = Duration::ZERO;
 
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidBootstrapConfig::ZeroResolveInterval)
-        ));
+        );
 
         let seeds = FixedSeeds::new(vec![addr(1), addr(2)]).expect("seeds");
         assert!(
@@ -1349,17 +1350,17 @@ mod tests {
 
         let mut config = BootstrapConfig::new();
         config.join_attempt_timeout = Duration::ZERO;
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidBootstrapConfig::ZeroJoinAttemptTimeout)
-        ));
+        );
 
         let mut config = BootstrapConfig::new();
         config.probe_interval = Some(Duration::ZERO);
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidBootstrapConfig::ZeroProbeInterval)
-        ));
+        );
         config.probe_interval = None;
         assert!(validate(&config).is_ok());
     }

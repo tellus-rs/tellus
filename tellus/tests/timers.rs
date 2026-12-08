@@ -2,6 +2,7 @@ mod logs;
 
 use crate::logs::Logs;
 use std::{
+    assert_matches,
     collections::HashMap,
     fmt::Debug,
     num::{NonZeroU32, NonZeroUsize},
@@ -351,7 +352,7 @@ async fn a_reply_to_in_a_pending_timer_resolves_as_no_reply_at_termination() {
         .await
         .expect("the ask did not resolve")
         .expect("the asking task panicked");
-    assert!(matches!(reply, Err(AskError::NoReply)), "{reply:?}");
+    assert_matches!(reply, Err(AskError::NoReply), "{reply:?}");
 }
 
 /// A mailbox which never runs empty does not starve a due timer. The run loop fires a due timer

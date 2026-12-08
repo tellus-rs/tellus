@@ -384,6 +384,7 @@ mod tests {
     };
     use serde::{Deserialize, Serialize};
     use std::{
+        assert_matches,
         sync::{Arc, mpsc},
         thread,
         time::Duration,
@@ -457,14 +458,14 @@ mod tests {
         registry.bind(&actor_ref);
 
         assert!(registry.local_ref::<u32>(id).is_ok());
-        assert!(matches!(
+        assert_matches!(
             registry.local_ref::<String>(id),
             Err(LocalRefError::MessageType)
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             registry.local_ref::<u32>(ActorId::new()),
             Err(LocalRefError::Unbound)
-        ));
+        );
     }
 
     /// Every observable change of the names bumps the version once: a repeated registration of
@@ -652,10 +653,7 @@ mod tests {
                 .expect("the evictor accepts the signal");
         }
 
-        assert!(matches!(
-            registry.local_ref::<u32>(id),
-            Err(LocalRefError::Unbound)
-        ));
+        assert_matches!(registry.local_ref::<u32>(id), Err(LocalRefError::Unbound));
         assert!(registry.registrations().groups.is_empty());
     }
 
@@ -696,7 +694,7 @@ mod tests {
                 .deliver(target, Carrier::VERSION, &payload, codec, Trace::default())
         })
         .expect_err("a reference to a terminated actor does not decode");
-        assert!(matches!(error, DeliverError::Codec(CodecError::Decode(_))));
+        assert_matches!(error, DeliverError::Codec(CodecError::Decode(_)));
         assert!(target_mailbox.split().0.is_empty());
     }
 

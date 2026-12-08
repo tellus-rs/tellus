@@ -2665,6 +2665,7 @@ mod tests {
     };
     use semver::Version;
     use std::{
+        assert_matches,
         borrow::Cow,
         collections::{BTreeSet, HashMap, HashSet},
         net::SocketAddr,
@@ -2703,10 +2704,10 @@ mod tests {
         assert!(endpoint.node().incarnation() < successor.incarnation());
 
         for other in [predecessor, successor] {
-            assert!(matches!(
+            assert_matches!(
                 endpoint.send(other, gossip()),
                 Err(LaneError::NodeUnreachable(node)) if node == other
-            ));
+            );
         }
         assert!(dial_requests.is_empty());
     }
@@ -2725,10 +2726,10 @@ mod tests {
             membership.merge(&[Member::new(peer, MemberState::Left)], Instant::now())
         });
 
-        assert!(matches!(
+        assert_matches!(
             endpoint.send(peer, gossip()),
             Err(LaneError::NodeUnreachable(node)) if node == peer
-        ));
+        );
         assert!(lane.control_rx.is_empty());
     }
 
@@ -2754,10 +2755,10 @@ mod tests {
         });
         let successor = NodeId::new(addr(2));
 
-        assert!(matches!(
+        assert_matches!(
             endpoint.send(predecessor, gossip()),
             Err(LaneError::NodeUnreachable(node)) if node == predecessor
-        ));
+        );
         endpoint
             .send(successor, gossip())
             .expect("the successor is reached through the dialing lane");
@@ -2777,10 +2778,10 @@ mod tests {
         endpoint.refuse(peer.addr());
 
         for _ in 0..2 {
-            assert!(matches!(
+            assert_matches!(
                 endpoint.send(peer, gossip()),
                 Err(LaneError::NodeUnreachable(node)) if node == peer
-            ));
+            );
         }
         assert!(dial_requests.is_empty());
 
@@ -2800,10 +2801,10 @@ mod tests {
 
         assert_eq!(endpoint.refuse(peer.addr()), REFUSAL_BACKOFF);
         sleep(REFUSAL_BACKOFF - Duration::from_millis(1)).await;
-        assert!(matches!(
+        assert_matches!(
             endpoint.send(peer, gossip()),
             Err(LaneError::NodeUnreachable(node)) if node == peer
-        ));
+        );
         assert!(dial_requests.is_empty());
 
         sleep(Duration::from_millis(1)).await;
@@ -3368,10 +3369,10 @@ mod tests {
                 trace: Trace::default(),
             },
         );
-        assert!(matches!(
+        assert_matches!(
             sent,
             Err(RemoteSendError::FrameTooLarge { max, .. }) if max == MIN_FRAME_SIZE
-        ));
+        );
 
         endpoint.gossip_tick();
         let observations = others
@@ -3484,58 +3485,58 @@ mod tests {
         config.max_frame_size =
             NonZeroUsize::new(required_min - 1).expect("the minimum is above one");
 
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::MaxFrameSizeTooSmall { max_frame_size, min })
                 if max_frame_size == required_min - 1
                     && min == required_min
-        ));
+        );
 
         config.max_frame_size = NonZeroUsize::new(required_min).expect("the minimum is not zero");
         assert!(validate(&config).is_ok());
 
         config.heartbeat_interval = Duration::ZERO;
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::ZeroHeartbeatInterval)
-        ));
+        );
 
         config.heartbeat_interval = EndpointConfig::DEFAULT_HEARTBEAT_INTERVAL;
         config.watch_refresh_interval = Duration::ZERO;
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::ZeroWatchRefreshInterval)
-        ));
+        );
 
         config.watch_refresh_interval = EndpointConfig::DEFAULT_WATCH_REFRESH_INTERVAL;
         config.down_retention = Duration::ZERO;
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::ZeroDownRetention)
-        ));
+        );
 
         config.down_retention = EndpointConfig::DEFAULT_DOWN_RETENTION;
         config.leave_timeout = Duration::ZERO;
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::ZeroLeaveTimeout)
-        ));
+        );
 
         config.leave_timeout = EndpointConfig::DEFAULT_LEAVE_TIMEOUT;
         config.ambiguous_join_bound = Duration::ZERO;
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::ZeroAmbiguousJoinBound)
-        ));
+        );
 
         config.ambiguous_join_bound = EndpointConfig::DEFAULT_AMBIGUOUS_JOIN_BOUND;
         for rejected in [3, MAX_CHANGE_CAPACITY * 2, 1 << 62, 1 << (usize::BITS - 1)] {
             config.change_capacity = NonZeroUsize::new(rejected).expect("not zero");
-            assert!(matches!(
+            assert_matches!(
                 validate(&config),
                 Err(InvalidEndpointConfig::ChangeCapacity { change_capacity, max })
                     if change_capacity == rejected && max == MAX_CHANGE_CAPACITY
-            ));
+            );
         }
         for accepted in [1, 1_024, MAX_CHANGE_CAPACITY] {
             config.change_capacity = NonZeroUsize::new(accepted).expect("not zero");
@@ -3560,20 +3561,20 @@ mod tests {
     fn an_undialable_advertised_addr_is_refused() {
         for unspecified in ["0.0.0.0:2552", "[::]:2552", "0.0.0.0:0"] {
             let advertised = unspecified.parse().expect("valid address");
-            assert!(matches!(
+            assert_matches!(
                 validate(&EndpointConfig::new(advertised)),
                 Err(InvalidEndpointConfig::UnspecifiedAdvertisedIp { advertised_addr })
                     if advertised_addr == advertised
-            ));
+            );
         }
 
         for zero_port in ["127.0.0.1:0", "[::1]:0"] {
             let advertised = zero_port.parse().expect("valid address");
-            assert!(matches!(
+            assert_matches!(
                 validate(&EndpointConfig::new(advertised)),
                 Err(InvalidEndpointConfig::ZeroAdvertisedPort { advertised_addr })
                     if advertised_addr == advertised
-            ));
+            );
         }
 
         assert!(validate(&EndpointConfig::new(addr(2552))).is_ok());
@@ -3745,7 +3746,7 @@ mod tests {
         let (endpoint, _dial_requests, _join_requests) =
             EndpointInner::for_tests(EndpointConfig::new(addr(1)));
 
-        assert!(matches!(endpoint.leave().await, Err(LeaveError::Unformed)));
+        assert_matches!(endpoint.leave().await, Err(LeaveError::Unformed));
         assert_eq!(endpoint.lifecycle(), Lifecycle::Unformed);
         assert!(!endpoint.leaving());
 
@@ -3761,7 +3762,7 @@ mod tests {
             EndpointInner::for_tests(EndpointConfig::new(addr(1)));
         assert!(endpoint.enter_join());
 
-        assert!(matches!(endpoint.leave().await, Err(LeaveError::Unformed)));
+        assert_matches!(endpoint.leave().await, Err(LeaveError::Unformed));
         assert_eq!(endpoint.lifecycle(), Lifecycle::Unformed);
         assert!(!endpoint.leaving());
     }
@@ -3772,7 +3773,7 @@ mod tests {
             EndpointInner::for_tests(EndpointConfig::new(addr(1)));
         endpoint.self_down();
 
-        assert!(matches!(endpoint.leave().await, Err(LeaveError::Downed)));
+        assert_matches!(endpoint.leave().await, Err(LeaveError::Downed));
         assert_eq!(
             state_of(&endpoint.state_rx().borrow(), endpoint.node()),
             Some(MemberState::Down)
@@ -3798,10 +3799,10 @@ mod tests {
         }
 
         assert!(!endpoint.enter_join());
-        assert!(matches!(
+        assert_matches!(
             endpoint.finish_join(addr(2), Err(ConnectError::Refused(RefusalReason::Down))),
             Err(ConnectError::Refused(RefusalReason::Down))
-        ));
+        );
         assert!(!endpoint.downed());
         assert_eq!(
             state_of(&endpoint.state_rx().borrow(), endpoint.node()),
@@ -3957,17 +3958,14 @@ mod tests {
         let severed = sever_rx.has_changed().expect("the sever sender is alive");
         let downed = endpoint.downed();
 
-        assert!(matches!(first, Err(LeaveError::Incomplete)));
+        assert_matches!(first, Err(LeaveError::Incomplete));
         assert!(downed);
         assert!(severed);
-        assert!(matches!(
+        assert_matches!(
             concurrent.await.expect("the concurrent leave completes"),
             Err(LeaveError::Incomplete)
-        ));
-        assert!(matches!(
-            endpoint.leave().await,
-            Err(LeaveError::Incomplete)
-        ));
+        );
+        assert_matches!(endpoint.leave().await, Err(LeaveError::Incomplete));
         assert_eq!(
             state_of(&endpoint.state_rx().borrow(), endpoint.node()),
             Some(MemberState::Down)
@@ -4016,26 +4014,26 @@ mod tests {
 
         let too_slow = Duration::from_secs(5);
         config.heartbeat_interval = too_slow;
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::FailureDetectorTooEager { silence }) if silence == too_slow
-        ));
+        );
 
         config.heartbeat_interval = EndpointConfig::DEFAULT_HEARTBEAT_INTERVAL;
         config.watch_refresh_interval = too_slow;
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::FailureDetectorTooEager { silence }) if silence == too_slow
-        ));
+        );
 
         config.watch_refresh_interval = EndpointConfig::DEFAULT_WATCH_REFRESH_INTERVAL;
         let deadline = Deadline::new(Duration::from_millis(500)).expect("not zero");
         config.failure_detector =
             Arc::new(move || Box::new(DeadlineFailureDetector::new(deadline)));
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::FailureDetectorTooEager { .. })
-        ));
+        );
 
         let deadline = Deadline::new(Duration::from_secs(3)).expect("not zero");
         config.failure_detector =
@@ -4049,19 +4047,19 @@ mod tests {
     fn an_interval_of_duration_max_is_judged() {
         let mut config = EndpointConfig::new(addr(1));
         config.heartbeat_interval = Duration::MAX;
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::FailureDetectorTooEager { silence })
                 if silence == Duration::MAX
-        ));
+        );
 
         config.heartbeat_interval = EndpointConfig::DEFAULT_HEARTBEAT_INTERVAL;
         config.watch_refresh_interval = Duration::MAX;
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::FailureDetectorTooEager { silence })
                 if silence == Duration::MAX
-        ));
+        );
 
         config.heartbeat_interval = Duration::MAX;
         config.failure_detector = unbounded_detector();
@@ -4120,10 +4118,10 @@ mod tests {
 
         endpoint.record_ambiguous_join(addr(2));
 
-        assert!(matches!(
+        assert_matches!(
             endpoint.form_cluster(),
             Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == addr(2)
-        ));
+        );
     }
 
     /// A sighting retained for `Duration::MAX` survives the sweep of every membership tick.
@@ -4497,14 +4495,14 @@ mod tests {
     fn an_endpoint_forms_once() {
         let mut coordinator = Coordinator::default();
 
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Ok(Lifecycle::Formed)
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Err(FormError::AlreadyFormed)
-        ));
+        );
     }
 
     /// A join attempt which has sent its handshake may already have been admitted somewhere,
@@ -4516,16 +4514,16 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Err(FormError::JoinInFlight)
-        ));
+        );
 
         coordinator.finish_join(addr(1), Err(ConnectError::Closed));
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Ok(Lifecycle::Formed)
-        ));
+        );
     }
 
     /// An ambiguous join blocks forming; a refusal from that address proving it has restarted
@@ -4541,34 +4539,34 @@ mod tests {
         for refusal in restarted {
             let mut coordinator = Coordinator::default();
             assert!(coordinator.record_ambiguous_join(addr(1), until));
-            assert!(matches!(
+            assert_matches!(
                 coordinator.form(tokio_time::Instant::now()),
                 Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == addr(1)
-            ));
+            );
 
             coordinator.enter_join();
             coordinator.finish_join(
                 addr(2),
                 Err(ConnectError::Refused(RefusalReason::NoCluster)),
             );
-            assert!(matches!(
+            assert_matches!(
                 coordinator.form(tokio_time::Instant::now()),
                 Err(FormError::JoinAmbiguous(_))
-            ));
+            );
 
             coordinator.enter_join();
             coordinator.finish_join(addr(1), Err(ConnectError::Closed));
-            assert!(matches!(
+            assert_matches!(
                 coordinator.form(tokio_time::Instant::now()),
                 Err(FormError::JoinAmbiguous(_))
-            ));
+            );
 
             coordinator.enter_join();
             coordinator.finish_join(addr(1), Err(refusal));
-            assert!(matches!(
+            assert_matches!(
                 coordinator.form(tokio_time::Instant::now()),
                 Ok(Lifecycle::Formed)
-            ));
+            );
         }
 
         let mut coordinator = Coordinator::default();
@@ -4598,10 +4596,10 @@ mod tests {
                 coordinator.release_pin_if_gone(&BTreeSet::new()),
                 Some(addr(2))
             );
-            assert!(matches!(
+            assert_matches!(
                 coordinator.form(tokio_time::Instant::now()),
                 Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == addr(1)
-            ));
+            );
         }
     }
 
@@ -4614,14 +4612,11 @@ mod tests {
         let mut coordinator = Coordinator::default();
         coordinator.record_ambiguous_join(addr(1), now + bound);
 
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(now + bound - Duration::from_millis(1)),
             Err(FormError::JoinAmbiguous(_))
-        ));
-        assert!(matches!(
-            coordinator.form(now + bound),
-            Ok(Lifecycle::Formed)
-        ));
+        );
+        assert_matches!(coordinator.form(now + bound), Ok(Lifecycle::Formed));
         assert!(!coordinator.record_ambiguous_join(addr(1), now + bound));
 
         let mut coordinator = Coordinator::default();
@@ -4631,15 +4626,15 @@ mod tests {
             coordinator.release_ambiguous_joins_if_gone(&BTreeSet::from([addr(2), addr(3)])),
             vec![addr(1)]
         );
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(now),
             Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == addr(2)
-        ));
+        );
         assert_eq!(
             coordinator.release_ambiguous_joins_if_gone(&BTreeSet::from([addr(3)])),
             vec![addr(2)]
         );
-        assert!(matches!(coordinator.form(now), Ok(Lifecycle::Formed)));
+        assert_matches!(coordinator.form(now), Ok(Lifecycle::Formed));
     }
 
     #[test]
@@ -4653,28 +4648,22 @@ mod tests {
             let at = now + second * elapsed;
             assert!(!coordinator.record_ambiguous_join(addr(1), at + bound));
         }
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(now + bound - Duration::from_millis(1)),
             Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == addr(1)
-        ));
-        assert!(matches!(
-            coordinator.form(now + bound),
-            Ok(Lifecycle::Formed)
-        ));
+        );
+        assert_matches!(coordinator.form(now + bound), Ok(Lifecycle::Formed));
 
         let mut coordinator = Coordinator::default();
         let later = Duration::from_secs(10);
         assert!(coordinator.record_ambiguous_join(addr(1), now + bound));
         assert!(coordinator.record_ambiguous_join(addr(2), now + later + bound));
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(now + bound),
             Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == addr(2)
-        ));
+        );
         assert!(!coordinator.record_ambiguous_join(addr(1), now + bound + second + bound));
-        assert!(matches!(
-            coordinator.form(now + later + bound),
-            Ok(Lifecycle::Formed)
-        ));
+        assert_matches!(coordinator.form(now + later + bound), Ok(Lifecycle::Formed));
     }
 
     /// An ambiguous join which a restart has ended starts over with the next ambiguous attempt at
@@ -4693,10 +4682,10 @@ mod tests {
         );
 
         assert!(coordinator.record_ambiguous_join(addr(1), now + later + bound));
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(now + later + bound - Duration::from_millis(1)),
             Err(FormError::JoinAmbiguous(ambiguous)) if ambiguous == addr(1)
-        ));
+        );
     }
 
     /// A sighting of another cluster is published at once, stays while it is confirmed within
@@ -4789,10 +4778,10 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Err(FormError::ClusterPinned(_))
-        ));
+        );
     }
 
     /// A completed join is what the pin was held for, so committing it makes a member and
@@ -4828,7 +4817,7 @@ mod tests {
         assert!(coordinator.down());
 
         let finished = coordinator.finish_join(addr(1), Ok(()));
-        assert!(matches!(finished.result, Err(ConnectError::SelfDowned)));
+        assert_matches!(finished.result, Err(ConnectError::SelfDowned));
         assert!(!finished.newly_downed);
         assert_eq!(coordinator.lifecycle, Lifecycle::Downed);
     }
@@ -4845,18 +4834,18 @@ mod tests {
 
         let finished =
             coordinator.finish_join(addr(1), Err(ConnectError::Refused(RefusalReason::Down)));
-        assert!(matches!(
+        assert_matches!(
             finished.result,
             Err(ConnectError::Refused(RefusalReason::Down))
-        ));
+        );
         assert!(finished.newly_downed);
         assert_eq!(coordinator.lifecycle, Lifecycle::Downed);
         assert_eq!(coordinator.pinned, None);
         assert!(!coordinator.join_in_flight);
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Err(FormError::Downed)
-        ));
+        );
 
         let finished =
             coordinator.finish_join(addr(1), Err(ConnectError::Refused(RefusalReason::Down)));
@@ -4935,25 +4924,25 @@ mod tests {
         let mut coordinator = Coordinator::default();
         assert!(coordinator.enter_join());
         assert!(coordinator.down());
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Err(FormError::Downed)
-        ));
+        );
 
         coordinator.pin(addr(1), ClusterId::new());
         assert_eq!(coordinator.pinned, None);
 
         let finished = coordinator.finish_join(addr(1), Err(ConnectError::Closed));
-        assert!(matches!(finished.result, Err(ConnectError::SelfDowned)));
+        assert_matches!(finished.result, Err(ConnectError::SelfDowned));
         assert!(!finished.newly_downed);
         assert_eq!(coordinator.pinned, None);
         assert!(!coordinator.join_in_flight);
 
         assert!(!coordinator.enter_join());
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Err(FormError::Downed)
-        ));
+        );
     }
 
     /// Forming mints the cluster ID and commits it, so the formed node has an effective ID at
@@ -4963,18 +4952,18 @@ mod tests {
         let mut coordinator = Coordinator::default();
         assert_eq!(coordinator.effective_cluster(), None);
 
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Ok(Lifecycle::Formed)
-        ));
+        );
         let committed = coordinator.committed.expect("forming commits an ID");
         assert_eq!(coordinator.effective_cluster(), Some(committed));
 
         let mut other = Coordinator::default();
-        assert!(matches!(
+        assert_matches!(
             other.form(tokio_time::Instant::now()),
             Ok(Lifecycle::Formed)
-        ));
+        );
         assert_ne!(other.committed, Some(committed));
     }
 
@@ -5002,10 +4991,10 @@ mod tests {
             Some(addr(2))
         );
         assert_eq!(coordinator.effective_cluster(), None);
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Ok(Lifecycle::Formed)
-        ));
+        );
         assert_ne!(coordinator.committed, Some(pinned));
     }
 
@@ -5029,10 +5018,10 @@ mod tests {
             Err(ConnectError::Refused(RefusalReason::ForeignCluster)),
         );
         assert!(coordinator.record_ambiguous_join(addr(3), until));
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Err(FormError::ClusterPinned(_))
-        ));
+        );
         assert_eq!(coordinator.release_disproven_pin(), Some(addr(2)));
         assert_eq!(coordinator.effective_cluster(), None);
         assert_eq!(
@@ -5043,10 +5032,10 @@ mod tests {
                 .collect::<Vec<_>>(),
             [addr(2), addr(3)]
         );
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Err(FormError::JoinAmbiguous(_))
-        ));
+        );
     }
 
     /// A committed ID outlives the pin it came with and is what a completed join leaves behind.
@@ -5062,10 +5051,10 @@ mod tests {
         assert_eq!(coordinator.pinned, None);
         assert_eq!(coordinator.committed, Some(cluster));
         assert_eq!(coordinator.effective_cluster(), Some(cluster));
-        assert!(matches!(
+        assert_matches!(
             coordinator.form(tokio_time::Instant::now()),
             Err(FormError::AlreadyFormed)
-        ));
+        );
     }
 
     /// The endpoint publishes the committed ID in its cluster state the moment it forms.
@@ -5095,11 +5084,11 @@ mod tests {
         config.app_version = Some(with_build(max));
         assert!(validate(&config).is_ok());
         config.app_version = Some(with_build(max + 1));
-        assert!(matches!(
+        assert_matches!(
             validate(&config),
             Err(InvalidEndpointConfig::AppVersionTooLong { len, max: limit })
                 if len == max + 1 && limit == max
-        ));
+        );
     }
 
     /// docs/cluster.md, Leaving: "The whole exchange is bounded by `leave_timeout`: one deadline

@@ -199,6 +199,7 @@ mod tests {
         ActorConfig, Backoff, MailboxCapacity, RestartPolicy, SupervisionStrategy, TraceRelation,
     };
     use std::{
+        assert_matches,
         num::{NonZeroU32, NonZeroUsize},
         time::Duration,
     };
@@ -235,14 +236,14 @@ mod tests {
                 .with_supervision_strategy(supervision_strategy)
                 .with_mailbox_capacity(mailbox_capacity),
         ] {
-            assert!(matches!(
+            assert_matches!(
                 config.mailbox_capacity,
                 MailboxCapacity::Bounded(capacity) if capacity == NonZeroUsize::MIN
-            ));
-            assert!(matches!(
+            );
+            assert_matches!(
                 config.supervision_strategy,
                 SupervisionStrategy::Restart(policy) if policy.max_restarts == NonZeroU32::MIN
-            ));
+            );
             assert_eq!(config.trace_relation, TraceRelation::Link);
         }
     }
@@ -282,10 +283,10 @@ mod tests {
         )
         .expect("the documented config form deserializes");
 
-        assert!(matches!(
+        assert_matches!(
             config.mailbox_capacity,
             MailboxCapacity::Bounded(capacity) if capacity.get() == 42
-        ));
+        );
 
         let SupervisionStrategy::Restart(policy) = config.supervision_strategy else {
             panic!("expected a restart strategy")

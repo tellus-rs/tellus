@@ -136,6 +136,7 @@ mod tests {
     };
     use serde_json::Value;
     use std::{
+        assert_matches,
         collections::BTreeMap,
         error::Error,
         fmt::{self, Formatter},
@@ -452,8 +453,9 @@ mod tests {
             let payload = codec.encode("hello").expect("encodes");
 
             assert_eq!(codec.decode::<String>(&payload).expect("decodes"), "hello");
-            assert!(
-                matches!(codec.decode::<u64>(&payload), Err(CodecError::Decode(_))),
+            assert_matches!(
+                codec.decode::<u64>(&payload),
+                Err(CodecError::Decode(_)),
                 "{codec:?}"
             );
         }
@@ -491,7 +493,7 @@ mod tests {
                 panic!("{codec:?} decoded a bool from a u64 payload");
             };
 
-            assert!(matches!(error, CodecError::Decode(_)), "{codec:?}");
+            assert_matches!(error, CodecError::Decode(_), "{codec:?}");
         }
     }
 
@@ -504,7 +506,7 @@ mod tests {
                 panic!("{codec:?} encoded a failing serialization");
             };
 
-            assert!(matches!(error, CodecError::Encode(_)), "{codec:?}");
+            assert_matches!(error, CodecError::Encode(_), "{codec:?}");
         }
     }
 
@@ -535,7 +537,7 @@ mod tests {
                 panic!("{codec:?} decoded a payload with trailing bytes");
             };
 
-            assert!(matches!(error, CodecError::Decode(_)), "{codec:?}");
+            assert_matches!(error, CodecError::Decode(_), "{codec:?}");
         }
     }
 
@@ -548,8 +550,9 @@ mod tests {
             truncated.pop();
 
             for garbage in [&[][..], &truncated, &[0xff; 16]] {
-                assert!(
-                    matches!(codec.decode::<Sample>(garbage), Err(CodecError::Decode(_))),
+                assert_matches!(
+                    codec.decode::<Sample>(garbage),
+                    Err(CodecError::Decode(_)),
                     "{codec:?} decoded {garbage:?}"
                 );
             }
@@ -617,14 +620,14 @@ mod tests {
             received::<SignedCount, _>(Codec::Cbor, &Count { n: 7 }).expect("decodes"),
             SignedCount { n: 7 }
         );
-        assert!(matches!(
+        assert_matches!(
             received::<SignedCount, _>(Codec::Cbor, &Count { n: 3_000_000_000 }),
             Err(CodecError::Decode(_))
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             received::<Count, _>(Codec::Cbor, &SignedCount { n: -1 }),
             Err(CodecError::Decode(_))
-        ));
+        );
 
         assert_eq!(
             received::<SignedCount, _>(Codec::Postcard, &Count { n: 7 }).expect("decodes"),
@@ -666,14 +669,14 @@ mod tests {
             }
         );
 
-        assert!(matches!(
+        assert_matches!(
             received::<Note, _>(Codec::Postcard, &prioritized),
             Err(CodecError::Decode(_))
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             received::<PrioritizedNote, _>(Codec::Postcard, &note),
             Err(CodecError::Decode(_))
-        ));
+        );
     }
 
     /// Under CBOR a removed field fails to decode at old code, and so does a field replaced by
@@ -689,14 +692,14 @@ mod tests {
             rank: 3,
         };
 
-        assert!(matches!(
+        assert_matches!(
             received::<StrictNote, _>(Codec::Cbor, &note),
             Err(CodecError::Decode(_))
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             received::<StrictNote, _>(Codec::Cbor, &ranked),
             Err(CodecError::Decode(_))
-        ));
+        );
         assert_eq!(
             received::<PrioritizedNote, _>(Codec::Cbor, &ranked).expect("decodes"),
             PrioritizedNote {
@@ -712,10 +715,10 @@ mod tests {
             }
         );
 
-        assert!(matches!(
+        assert_matches!(
             received::<StrictNote, _>(Codec::Postcard, &note),
             Err(CodecError::Decode(_))
-        ));
+        );
         assert_eq!(
             received::<StrictNote, _>(Codec::Postcard, &ranked).expect("decodes"),
             StrictNote {
@@ -729,10 +732,10 @@ mod tests {
     /// inserted before others as the old variant at its index.
     #[test]
     fn a_new_variant_fails_to_decode_at_old_code_under_cbor() {
-        assert!(matches!(
+        assert_matches!(
             received::<Command, _>(Codec::Cbor, &PausableCommand::Pause),
             Err(CodecError::Decode(_))
-        ));
+        );
 
         assert_eq!(
             received::<Command, _>(Codec::Postcard, &PausableCommand::Pause).expect("decodes"),
@@ -794,13 +797,13 @@ mod tests {
         let error = Codec::Cbor
             .decode::<Value>(&payload)
             .expect_err("the receiver refuses 257 levels");
-        assert!(matches!(error, CodecError::Decode(_)));
-        assert!(matches!(
+        assert_matches!(error, CodecError::Decode(_));
+        assert_matches!(
             error
                 .source()
                 .and_then(|source| source.downcast_ref::<ciborium::de::Error<io::Error>>()),
             Some(ciborium::de::Error::RecursionLimitExceeded)
-        ));
+        );
 
         let payload = Codec::Cbor
             .encode(&tree(256))
@@ -808,13 +811,13 @@ mod tests {
         let error = Codec::Cbor
             .decode::<Tree>(&payload)
             .expect_err("the receiver refuses 256 nodes");
-        assert!(matches!(error, CodecError::Decode(_)));
-        assert!(matches!(
+        assert_matches!(error, CodecError::Decode(_));
+        assert_matches!(
             error
                 .source()
                 .and_then(|source| source.downcast_ref::<ciborium::de::Error<io::Error>>()),
             Some(ciborium::de::Error::RecursionLimitExceeded)
-        ));
+        );
     }
 
     /// CBOR reads back a text or a byte string of any length. Ciborium hands one to a type which

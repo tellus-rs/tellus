@@ -1,6 +1,7 @@
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{
+    assert_matches,
     error::{self, Error as _},
     fmt::{self, Display, Formatter},
     future::pending,
@@ -550,7 +551,7 @@ async fn a_failed_append_discards_the_stash_requests_of_its_command() {
         .root()
         .ask(TIMEOUT, |reply_to| Command::IncrementAndDefer(1, reply_to))
         .await;
-    assert!(matches!(deferred, Err(AskError::NoReply)));
+    assert_matches!(deferred, Err(AskError::NoReply));
     for expected in [Probe::Handled, Probe::Init, Probe::Recovered] {
         assert_eq!(
             recv(&mut probe_rx, "no probe around the failed append").await,

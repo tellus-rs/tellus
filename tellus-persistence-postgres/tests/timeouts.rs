@@ -9,7 +9,7 @@ use sqlx::{
     PgPool, Postgres as Database, Transaction,
     postgres::{PgConnectOptions, PgPoolOptions},
 };
-use std::{num::NonZeroUsize, sync::LazyLock, time::Duration};
+use std::{assert_matches, num::NonZeroUsize, sync::LazyLock, time::Duration};
 use tellus::{AppendError, EncodedEvent, EventStore, PersistenceId, SchemaVersion, SeqNo};
 use tellus_persistence_postgres::{Error, PostgresStore};
 use testcontainers_modules::{
@@ -67,8 +67,9 @@ async fn without_bounds_a_dropped_append_lands_after_a_later_read() {
         "the dropped append must land once nothing holds it up"
     );
     let next = store.append(&id, SeqNo::ZERO, vec![event()]).await;
-    assert!(
-        matches!(next, Err(AppendError::Conflict)),
+    assert_matches!(
+        next,
+        Err(AppendError::Conflict),
         "the next append at the same position must conflict, got {next:?}"
     );
 }
@@ -248,11 +249,9 @@ async fn with_bounds_an_append_which_gets_no_connection_fails_definitely() {
     let appended = timeout(BACKSTOP, store.append(&id, SeqNo::ZERO, vec![event()]))
         .await
         .expect("the acquire timeout must end the append before the backstop");
-    assert!(
-        matches!(
-            appended,
-            Err(AppendError::Store(Error::Sqlx(sqlx::Error::PoolTimedOut)))
-        ),
+    assert_matches!(
+        appended,
+        Err(AppendError::Store(Error::Sqlx(sqlx::Error::PoolTimedOut))),
         "the append must fail waiting for a connection, got {appended:?}"
     );
 
@@ -304,8 +303,9 @@ async fn with_bounds_a_stalled_commit_stays_ambiguous() {
         "the given up append must have landed"
     );
     let next = store.append(&id, SeqNo::ZERO, vec![event()]).await;
-    assert!(
-        matches!(next, Err(AppendError::Conflict)),
+    assert_matches!(
+        next,
+        Err(AppendError::Conflict),
         "the next append at the same position must conflict, got {next:?}"
     );
     store

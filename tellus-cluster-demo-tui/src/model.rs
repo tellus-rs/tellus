@@ -857,7 +857,7 @@ fn describe(transition: &Transition) -> (Severity, String) {
 mod tests {
     use crate::model::*;
     use serde_json::{Value, json};
-    use std::iter;
+    use std::{assert_matches, iter};
     use tellus_cluster_demo::ClusterView;
 
     const NOW: u64 = 1_700_000_000_000;
@@ -1614,14 +1614,8 @@ mod tests {
             inspect_stream(StreamInput::Disconnected("gone".to_string())),
             NOW + 6,
         );
-        assert!(matches!(
-            app.nodes[0].connection,
-            Connection::Connected { .. }
-        ));
-        assert!(matches!(
-            app.nodes[0].inspect_connection,
-            Connection::Disconnected(_)
-        ));
+        assert_matches!(app.nodes[0].connection, Connection::Connected { .. });
+        assert_matches!(app.nodes[0].inspect_connection, Connection::Disconnected(_));
         assert_eq!(app.nodes[0].stale_since, Some(NOW + 5));
         assert!(app.nodes[0].snapshot.is_some());
         assert_eq!(

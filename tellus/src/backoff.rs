@@ -100,7 +100,7 @@ impl TryFrom<UncheckedBackoff> for Backoff {
 #[cfg(test)]
 mod tests {
     use crate::backoff::{Backoff, InvalidBackoff};
-    use std::time::Duration;
+    use std::{assert_matches, time::Duration};
 
     const MIN: Duration = Duration::from_millis(250);
     const MAX: Duration = Duration::from_secs(3);
@@ -123,14 +123,14 @@ mod tests {
     /// spin through its whole limit; it is refused instead of yielding a backoff which is none.
     #[test]
     fn a_zero_minimum_is_rejected() {
-        assert!(matches!(
+        assert_matches!(
             Backoff::new(Duration::ZERO, MAX),
             Err(InvalidBackoff::ZeroMin)
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             Backoff::new(Duration::ZERO, Duration::ZERO),
             Err(InvalidBackoff::ZeroMin)
-        ));
+        );
     }
 
     /// Every reachable backoff delays, whatever the step: what lets the restart loop await it
@@ -148,10 +148,10 @@ mod tests {
     /// itself and a config file naming inverted bounds is reported instead of quietly rewritten.
     #[test]
     fn a_cap_below_the_minimum_is_rejected() {
-        assert!(matches!(
+        assert_matches!(
             Backoff::new(MAX, MIN),
             Err(InvalidBackoff::MaxBelowMin { .. })
-        ));
+        );
         assert!(Backoff::new(MIN, MIN).is_ok());
     }
 

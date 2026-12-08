@@ -10,6 +10,7 @@ use sqlx::{
     migrate::{MigrateError, Migration, MigrationType, Migrator},
 };
 use std::{
+    assert_matches,
     num::NonZeroUsize,
     sync::LazyLock,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -80,14 +81,16 @@ async fn a_position_beyond_bigint_is_a_conflict_and_an_empty_page() {
         for events in [Vec::new(), vec![event.clone()]] {
             let len = events.len();
             let appended = store.append(&id, beyond, events).await;
-            assert!(
-                matches!(appended, Err(AppendError::Conflict)),
+            assert_matches!(
+                appended,
+                Err(AppendError::Conflict),
                 "an append of {len} events at {beyond} must fail with Conflict, got {appended:?}"
             );
         }
         let read = store.read(&id, beyond, NonZeroUsize::MIN).await;
-        assert!(
-            matches!(read.as_deref(), Ok([])),
+        assert_matches!(
+            read.as_deref(),
+            Ok([]),
             "a read from {beyond} must be an empty page, got {read:?}"
         );
     }
@@ -122,8 +125,9 @@ async fn a_stale_writer_at_the_bigint_limit_is_a_conflict() {
     for events in [Vec::new(), vec![event]] {
         let len = events.len();
         let appended = store.append(&id, stale, events).await;
-        assert!(
-            matches!(appended, Err(AppendError::Conflict)),
+        assert_matches!(
+            appended,
+            Err(AppendError::Conflict),
             "an append of {len} events at {stale} must fail with Conflict, got {appended:?}"
         );
     }
@@ -214,8 +218,9 @@ async fn a_database_of_an_earlier_release_keeps_its_old_tables_and_its_old_row()
         .close()
         .await
         .expect("the connection which holds the lock closes");
-    assert!(
-        matches!(migrated, Err(MigrateError::VersionMissing(1))),
+    assert_matches!(
+        migrated,
+        Err(MigrateError::VersionMissing(1)),
         "the old row did not stop the application's migrations: {migrated:?}"
     );
     let mut tolerant_migrator = application_migrator();
@@ -429,11 +434,9 @@ async fn migrate_fails_where_a_table_has_one_of_the_stores_names() {
 
         let migrated = PostgresStore::new(pool.clone()).migrate().await;
 
-        assert!(
-            matches!(
-                migrated,
-                Err(Error::Migrate(MigrateError::ExecuteMigration(_, 1)))
-            ),
+        assert_matches!(
+            migrated,
+            Err(Error::Migrate(MigrateError::ExecuteMigration(_, 1))),
             "migrate did not fail on a table which exists: {migrated:?}"
         );
         assert_eq!(table_names(&pool).await, tables_afterward);

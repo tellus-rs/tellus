@@ -369,6 +369,7 @@ mod tests {
         MajorityWithFallback, Unanimous,
     };
     use std::{
+        assert_matches,
         collections::BTreeSet,
         net::SocketAddr,
         time::{Duration, Instant},
@@ -501,10 +502,10 @@ mod tests {
     fn majority_refuses_a_round_which_asked_one_address() {
         let formation = formation(1, &[1, 2, 3, 4, 5], &[(2, JoinOutcome::NoCluster)]);
 
-        assert!(matches!(
+        assert_matches!(
             Majority.form(&formation),
             Decision::Decline(Declined::NoMajority { .. })
-        ));
+        );
     }
 
     /// A discovery resolving nothing but this node is a cluster of one, deliberately.
@@ -692,13 +693,13 @@ mod tests {
             (4, JoinOutcome::NoCluster),
         ];
 
-        assert!(matches!(
+        assert_matches!(
             observed_decision(
                 &mut provider,
                 &formation_at(3, &[1, 2, 3, 4], &outcomes, start)
             ),
             Decision::Decline(_)
-        ));
+        );
         assert_eq!(
             observed_decision(
                 &mut provider,
@@ -758,17 +759,14 @@ mod tests {
 
         let config = serde_json::from_str::<FormationProviderConfig>(r#""unanimous""#)
             .expect("the unanimous provider is valid");
-        assert!(matches!(
-            config.factory()().form(&majority),
-            Decision::Decline(_)
-        ));
+        assert_matches!(config.factory()().form(&majority), Decision::Decline(_));
 
         let config = serde_json::from_str::<FormationProviderConfig>(r#""explicit""#)
             .expect("the explicit provider is valid");
-        assert!(matches!(
+        assert_matches!(
             config.factory()().form(&majority),
             Decision::Decline(Declined::Explicit)
-        ));
+        );
 
         assert!(serde_json::from_str::<FormationProviderConfig>(r#""majorty""#).is_err());
     }
@@ -790,13 +788,13 @@ mod tests {
         let start = Instant::now();
         let mut provider = config.factory()();
         let outcomes = [(1, JoinOutcome::Unavailable), (3, JoinOutcome::NoCluster)];
-        assert!(matches!(
+        assert_matches!(
             observed_decision(
                 provider.as_mut(),
                 &formation_at(2, &[1, 2, 3], &outcomes, start)
             ),
             Decision::Decline(Declined::NotLowest { .. })
-        ));
+        );
         assert_eq!(
             observed_decision(
                 provider.as_mut(),

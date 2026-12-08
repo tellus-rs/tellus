@@ -1,4 +1,5 @@
 use std::{
+    assert_matches,
     fmt::Debug,
     num::{NonZeroU32, NonZeroUsize},
     sync::{
@@ -142,7 +143,7 @@ async fn termination_drops_the_stash() {
 
     stop(system).await;
     let asked = asked.await.expect("the ask task panicked");
-    assert!(matches!(asked, Err(AskError::NoReply)));
+    assert_matches!(asked, Err(AskError::NoReply));
 }
 
 /// A stashed terminated signal is received after unstashing: a watcher defers it like a message.

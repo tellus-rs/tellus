@@ -151,6 +151,7 @@ mod tests {
     };
     use opentelemetry_semantic_conventions::attribute;
     use std::{
+        assert_matches,
         fmt::Debug,
         sync::{
             Arc, Mutex,
@@ -237,7 +238,7 @@ mod tests {
             .find(|key_value| key_value.key.as_str() == attribute::HTTP_RESPONSE_STATUS_CODE)
             .map(|key_value| key_value.value.clone());
         assert_eq!(status_code, Some(Value::I64(500)));
-        assert!(matches!(server.status, Status::Error { .. }));
+        assert_matches!(server.status, Status::Error { .. });
     }
 
     /// A failure sets the span's status to Error with its reason as the description, and a server

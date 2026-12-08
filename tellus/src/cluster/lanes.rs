@@ -389,6 +389,7 @@ mod tests {
         traces::Trace,
     };
     use std::{
+        assert_matches,
         borrow::Cow,
         collections::HashMap,
         net::SocketAddr,
@@ -604,10 +605,10 @@ mod tests {
         let peer = NodeId::new("127.0.0.1:2552".parse().expect("valid address"));
 
         assert!(try_send_on(&lane, message(target), peer).is_ok());
-        assert!(matches!(
+        assert_matches!(
             try_send_on(&lane, message(target), peer),
             Err(LaneError::OutboundQueueFull(full)) if full == peer
-        ));
+        );
 
         assert!(try_send_on(&lane, Frame::Terminated { target, watcher }, peer).is_ok());
         assert!(try_send_on(&lane, Frame::Watch { target, watcher }, peer).is_ok());
@@ -626,14 +627,14 @@ mod tests {
         let peer = NodeId::new("127.0.0.1:2552".parse().expect("valid address"));
         drop(control_rx);
 
-        assert!(matches!(
+        assert_matches!(
             try_send_on(&lane, message(target), peer),
             Err(LaneError::NodeUnreachable(unreachable)) if unreachable == peer
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             try_send_on(&lane, gossip(), peer),
             Err(LaneError::NodeUnreachable(unreachable)) if unreachable == peer
-        ));
+        );
     }
 
     /// A dial which lost the race against node death removes its lane instead of binding it to

@@ -2,7 +2,7 @@ mod logs;
 
 use crate::logs::Logs;
 use std::{
-    hint,
+    assert_matches, hint,
     num::NonZeroUsize,
     sync::mpsc as std_mpsc,
     thread,
@@ -296,8 +296,9 @@ fn a_root_dropped_with_its_runtime_fails_terminated() {
         .expect("the runtime builds")
         .block_on(async { timeout(TIMEOUT, system.terminated()).await })
         .expect("`terminated` pends although the root's task is gone");
-    assert!(
-        matches!(terminated, Err(TerminatedError::WatchRoot(_))),
+    assert_matches!(
+        terminated,
+        Err(TerminatedError::WatchRoot(_)),
         "{terminated:?}"
     );
 }
