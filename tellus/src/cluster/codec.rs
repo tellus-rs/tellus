@@ -303,6 +303,46 @@ mod tests {
     }
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct Position(i32, i32);
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct ElevatedPosition(i32, i32, #[serde(default)] i32);
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct StrictElevatedPosition(i32, i32, i32);
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    enum Move {
+        To(i32, i32),
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    enum ElevatedMove {
+        To(i32, i32, #[serde(default)] i32),
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    enum StrictElevatedMove {
+        To(i32, i32, i32),
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct DefaultedPosition(i32, #[serde(default)] i32);
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct FlatPosition(i32);
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    enum DefaultedMove {
+        To(i32, #[serde(default)] i32),
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    enum FlatMove {
+        To(i32),
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Ack;
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -631,7 +671,7 @@ mod tests {
         );
     }
 
-    /// Under CBOR a field added with `#[serde(default)]` decodes in both directions: old code
+    /// Under CBOR a named field added with `#[serde(default)]` decodes in both directions: old code
     /// skips it, and new code defaults it where it is missing. Under postcard both directions
     /// fail.
     #[test]
@@ -666,8 +706,31 @@ mod tests {
         );
     }
 
+    /// Under CBOR a field added to a tuple struct or a tuple variant fails to decode at old code,
+    /// with or without `#[serde(default)]`.
+    #[test]
+    fn a_field_added_to_a_tuple_struct_or_variant_fails_to_decode_at_old_code_under_cbor() {
+        assert_matches!(
+            received::<Position, _>(Codec::Cbor, &StrictElevatedPosition(1, 2, 3)),
+            Err(CodecError::Decode(_))
+        );
+        assert_matches!(
+            received::<Position, _>(Codec::Cbor, &ElevatedPosition(1, 2, 3)),
+            Err(CodecError::Decode(_))
+        );
+
+        assert_matches!(
+            received::<Move, _>(Codec::Cbor, &StrictElevatedMove::To(1, 2, 3)),
+            Err(CodecError::Decode(_))
+        );
+        assert_matches!(
+            received::<Move, _>(Codec::Cbor, &ElevatedMove::To(1, 2, 3)),
+            Err(CodecError::Decode(_))
+        );
+    }
+
     /// Under CBOR a removed field fails to decode at old code, and so does a field replaced by
-    /// another, unless old code defaults the field. An `Option` field counts as defaulted.
+    /// another, unless old code defaults the field. A named `Option` field counts as defaulted.
     /// Postcard decodes the replacement as the old field.
     #[test]
     fn a_removed_or_replaced_field_fails_to_decode_at_old_code_under_cbor() {
@@ -712,6 +775,30 @@ mod tests {
                 text: "hello".to_string(),
                 priority: 3,
             }
+        );
+    }
+
+    /// Under CBOR a tuple struct or a tuple variant reduced to one field becomes a newtype struct
+    /// or a newtype variant, which fails to decode at old code even with `#[serde(default)]` on the
+    /// removed field. With two fields left, old code defaults it.
+    #[test]
+    fn a_tuple_struct_or_variant_reduced_to_one_field_fails_to_decode_at_old_code_under_cbor() {
+        assert_matches!(
+            received::<DefaultedPosition, _>(Codec::Cbor, &FlatPosition(1)),
+            Err(CodecError::Decode(_))
+        );
+        assert_matches!(
+            received::<DefaultedMove, _>(Codec::Cbor, &FlatMove::To(1)),
+            Err(CodecError::Decode(_))
+        );
+
+        assert_eq!(
+            received::<ElevatedPosition, _>(Codec::Cbor, &Position(1, 2)).expect("decodes"),
+            ElevatedPosition(1, 2, 0)
+        );
+        assert_eq!(
+            received::<ElevatedMove, _>(Codec::Cbor, &Move::To(1, 2)).expect("decodes"),
+            ElevatedMove::To(1, 2, 0)
         );
     }
 
