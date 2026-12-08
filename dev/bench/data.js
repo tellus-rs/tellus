@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796749578624,
+  "lastUpdate": 1796749580997,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -46909,6 +46909,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 138442,
             "range": "± 4493",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "08bb31f4aa77a9e942cfcd03e8671784a7ee8be2",
+          "message": "Merge pull request #643 from tellus-rs/build/remove-unused-dependencies\n\nbuild: declare dependency features per crate and drop unused ones",
+          "timestamp": "2026-12-08T17:58:29+01:00",
+          "tree_id": "96a8fb401d2f32819567055f3812a4f04ba1bb57",
+          "url": "https://github.com/tellus-rs/tellus/commit/08bb31f4aa77a9e942cfcd03e8671784a7ee8be2"
+        },
+        "date": 1796749580727,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3072450,
+            "range": "± 73785",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3286531,
+            "range": "± 161470",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1123140,
+            "range": "± 6571",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 132754,
+            "range": "± 3009",
             "unit": "ns/iter"
           }
         ]
