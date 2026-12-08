@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796719794233,
+  "lastUpdate": 1796719796137,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -54435,6 +54435,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4983707,
             "range": "± 348675",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "160987e2306df0bd12b60daaf6dad73af32e212e",
+          "message": "Merge pull request #640 from tellus-rs/fix/rustsec-serde-json\n\nfix(deps): bump serde_json to 1.0.157 for RUSTSEC-2026-0649 and 0650",
+          "timestamp": "2026-12-08T09:41:15+01:00",
+          "tree_id": "7323b0f83e10e54ea9209425855c78aa3e5aaf25",
+          "url": "https://github.com/tellus-rs/tellus/commit/160987e2306df0bd12b60daaf6dad73af32e212e"
+        },
+        "date": 1796719795700,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 26911845,
+            "range": "± 1975137",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 27591141,
+            "range": "± 1529325",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 5392392,
+            "range": "± 406928",
             "unit": "ns/iter"
           }
         ]
