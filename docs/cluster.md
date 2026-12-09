@@ -1053,6 +1053,9 @@ one type swapped decode crosswise under both codecs.
 CBOR writes `Some(None)`, `Some(())` and `Some` of a unit struct as null and reads them back as
 `None` without an error, as the codecs of persistence do, see [persistence.md](persistence.md).
 `Option<()>`, one of the types tellus implements `Schema` for, hence delivers `Some(())` as `None`.
+Under CBOR, an application's own `SocketAddr` or `IpAddr` inside an internally tagged enum, an
+untagged enum or a flattened struct encodes and fails to decode, a dead letter.
+
 The names make a payload larger, the more so the smaller its values: the variant `Ping { seq: 7 }`
 takes 12 bytes instead of postcard's 2, the struct `Order { id: 2, item: "pen", quantity: 3 }` 24
 instead of 6, and a hundred readings of a device number, a float like 20.37 and a millisecond

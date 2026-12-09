@@ -113,7 +113,10 @@ impl CodecError {
 #[cfg(test)]
 mod tests {
     use crate::{
-        cbor::SCRATCH_LEN,
+        cbor::{
+            SCRATCH_LEN,
+            shapes::{Flattened, InternallyTagged, Untagged},
+        },
         cluster::codec::{Codec, CodecError},
     };
     use serde::{
@@ -592,6 +595,27 @@ mod tests {
 
     fn nested(depth: usize) -> Value {
         (0..depth).fold(Value::Null, |value, _| Value::Array(vec![value]))
+    }
+
+    fn assert_fails_to_decode_in_buffered_shapes<T>(value: T)
+    where
+        T: Copy + Debug + Serialize + DeserializeOwned,
+    {
+        assert_matches!(
+            received::<InternallyTagged<T>, _>(Codec::Cbor, &InternallyTagged::new(value)),
+            Err(CodecError::Decode(_)),
+            "{value:?}"
+        );
+        assert_matches!(
+            received::<Untagged<T>, _>(Codec::Cbor, &Untagged::new(value)),
+            Err(CodecError::Decode(_)),
+            "{value:?}"
+        );
+        assert_matches!(
+            received::<Flattened<T>, _>(Codec::Cbor, &Flattened::new(value)),
+            Err(CodecError::Decode(_)),
+            "{value:?}"
+        );
     }
 
     /// A typed decode yields the value, and a payload of another type is a decoding failure.
@@ -1156,5 +1180,16 @@ mod tests {
                 bytes
             );
         }
+    }
+
+    /// CBOR writes a `SocketAddr` and an `IpAddr` in their compact form. Serde decodes an
+    /// internally tagged enum, an untagged enum and a flattened struct from a buffered copy, which
+    /// asks for the string form. So an address in one of these shapes encodes and fails to decode.
+    #[test]
+    fn cbor_fails_to_decode_an_address_in_a_buffered_shape() {
+        let addr = SocketAddr::from(([10, 0, 0, 1], 7));
+
+        assert_fails_to_decode_in_buffered_shapes(addr);
+        assert_fails_to_decode_in_buffered_shapes(addr.ip());
     }
 }

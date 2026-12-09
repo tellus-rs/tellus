@@ -271,7 +271,7 @@ rejected on read, and the store is never rewritten. A stored manifest other than
 fails recovery; a snapshot that can no longer be decoded is discarded and recovery falls back to
 full replay, so snapshots never need migration code.
 
-Both provided codecs write three kinds of value which they do not read back:
+Both provided codecs write three kinds of value which they do not read back, and `Cbor` a fourth:
 
 - **Nesting:** an event or snapshot can nest at most 127 sequences, maps, structs or newtype
   variants with `Json`. With `Cbor` it is 256, or 255 when the nesting is in newtype variants. A
@@ -304,6 +304,9 @@ Both provided codecs write three kinds of value which they do not read back:
   then still decodes. With `#[serde(skip)]` the field is not written either. Without
   `#[serde(deny_unknown_fields)]`, a struct with named fields reads a `skip_deserializing` field
   back as its default.
+- **Addresses:** `Cbor` writes a `SocketAddr` or an `IpAddr` inside an internally tagged enum, an
+  untagged enum or a flattened struct, but does not read it back. Such an event is stored, but every
+  recovery fails on it, and such a snapshot is discarded at every recovery.
 
 `EncodedEvent::manifest` and `EncodedSnapshot::manifest` are `Cow<'static, str>`: framework-created
 values borrow `Versioned::MANIFEST` without allocating per event, while stores use the owned form
