@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796854412560,
+  "lastUpdate": 1796854414664,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -56115,6 +56115,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 5780410,
             "range": "± 390333",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "96c95ee85b3afc9666ffffd77041f158888f06c7",
+          "message": "Merge pull request #662 from tellus-rs/docs/docsrs-serde-features\n\ndocs(bootstrap): show the serde impls and their feature on docs.rs",
+          "timestamp": "2026-12-09T23:02:01+01:00",
+          "tree_id": "02b44cdd6911d034186aed65f4abd0cb99c0a0ed",
+          "url": "https://github.com/tellus-rs/tellus/commit/96c95ee85b3afc9666ffffd77041f158888f06c7"
+        },
+        "date": 1796854414345,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 22420295,
+            "range": "± 1158898",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 22642030,
+            "range": "± 841533",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 4300656,
+            "range": "± 187382",
             "unit": "ns/iter"
           }
         ]
