@@ -811,34 +811,6 @@ where
     )
 }
 
-pub(crate) fn catch_and_log<T, E, F>(actor_id: ActorId, failure: &str, f: F) -> Option<T>
-where
-    E: Error,
-    F: FnOnce() -> Result<T, E>,
-{
-    log_failure(actor_id, failure, catch_panic_and_log(actor_id, failure, f))
-}
-
-pub(crate) fn log_failure<T, E>(
-    actor_id: ActorId,
-    failure: &str,
-    result: Option<Result<T, E>>,
-) -> Option<T>
-where
-    E: Error,
-{
-    match result? {
-        Ok(value) => Some(value),
-
-        Err(error) => {
-            dispose_error(actor_id, error, |error| {
-                error!(%actor_id, error = error.as_chain(), "{failure}");
-            });
-            None
-        }
-    }
-}
-
 /// Separate unwind boundaries: dropping while unwinding a formatting panic would abort.
 pub(crate) fn dispose_error<E, L>(actor_id: ActorId, error: E, log: L)
 where
@@ -853,25 +825,6 @@ where
     F: FnOnce() -> T,
 {
     match catch_unwind(AssertUnwindSafe(f)) {
-        Ok(value) => Some(value),
-
-        Err(panic) => {
-            error!(%actor_id, panic = %PanicPayload(panic.as_ref()), "{failure}");
-            drop_panic_payload(Some(actor_id), panic);
-            None
-        }
-    }
-}
-
-pub(crate) async fn catch_panic_and_log_async<T, Fut>(
-    actor_id: ActorId,
-    failure: &str,
-    fut: Fut,
-) -> Option<T>
-where
-    Fut: Future<Output = T>,
-{
-    match catch_unwind_async(fut).await {
         Ok(value) => Some(value),
 
         Err(panic) => {
@@ -1036,6 +989,21 @@ enum Interrupted {
     StoppedByParent,
 }
 
+async fn catch_panic_and_log_async<T, Fut>(actor_id: ActorId, failure: &str, fut: Fut) -> Option<T>
+where
+    Fut: Future<Output = T>,
+{
+    match catch_unwind_async(fut).await {
+        Ok(value) => Some(value),
+
+        Err(panic) => {
+            error!(%actor_id, panic = %PanicPayload(panic.as_ref()), "{failure}");
+            drop_panic_payload(Some(actor_id), panic);
+            None
+        }
+    }
+}
+
 fn unwatch(watcher_id: ActorId, other_id: ActorId, watched: Watched) {
     match (watched, other_id) {
         (Watched::Local(registry), _) => registry.remove(watcher_id),
@@ -1059,6 +1027,30 @@ where
     catch_and_log(actor_id, "actor failed", || {
         actor.receive(context, incoming, state)
     })
+}
+
+fn catch_and_log<T, E, F>(actor_id: ActorId, failure: &str, f: F) -> Option<T>
+where
+    E: Error,
+    F: FnOnce() -> Result<T, E>,
+{
+    log_failure(actor_id, failure, catch_panic_and_log(actor_id, failure, f))
+}
+
+fn log_failure<T, E>(actor_id: ActorId, failure: &str, result: Option<Result<T, E>>) -> Option<T>
+where
+    E: Error,
+{
+    match result? {
+        Ok(value) => Some(value),
+
+        Err(error) => {
+            dispose_error(actor_id, error, |error| {
+                error!(%actor_id, error = error.as_chain(), "{failure}");
+            });
+            None
+        }
+    }
 }
 
 fn next_restart(

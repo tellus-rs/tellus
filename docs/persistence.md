@@ -185,6 +185,11 @@ A failure to save a snapshot, the store timeout included, is logged and never fa
 losing a snapshot only makes the next recovery replay more events. `NoSnapshots`, the snapshot store
 of a `Persistence` without one, drops an offered snapshot with a warning.
 
+The log events of the failures above, and of a discarded snapshot, also name the actor's event
+stream in the field `persistence_id`. Where a failure concerns a position in the stream, such as the
+event a replay failed on, the log event carries that position too.
+[observability.md](observability.md#logging) names the fields.
+
 ## Store timeout
 
 Every store call is bounded by the timeout of its `Persistence`, which is

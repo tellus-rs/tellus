@@ -157,6 +157,17 @@ and the details of connections and handshakes at debug level.
 An event about an error carries it in the field `error`: the error's message followed by the
 messages of all its sources, joined with ": ", in text and in JSON alike.
 
+An event-sourced actor logs at error level a failed recovery, a failure of `handle` or of a
+continuation, and a failure to encode, append or apply its events. At warn level it logs a snapshot
+which it discarded or did not save. These events also name the actor's event stream in the field
+`persistence_id`, unless `persistence_id` itself panicked or the error failed to display. An event
+which concerns a position in the stream carries it as well, under the name the store traits give it.
+`seq_no` is the event a replay failed on, and `from_seq_no` the start of a page whose read failed or
+whose replay panicked. `next_seq_no` is the position of the first event an append wrote or would
+have written, or the position at which a snapshot resumes replay. `NoSnapshots`, the snapshot store
+of a `Persistence` without one, logs a dropped snapshot at warn level with `persistence_id` and
+`next_seq_no`. A store does not know the actor, so that event has no `actor_id`.
+
 The cluster logs at warn level a member which another member reports directly unreachable, every
 minute while the link stays broken, and at error level a foreign cluster found at a discovered
 address. Both are also part of the cluster state below.
