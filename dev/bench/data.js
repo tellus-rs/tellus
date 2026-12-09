@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796750054065,
+  "lastUpdate": 1796812059080,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -32339,6 +32339,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 27532277,
             "range": "± 356366",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "21819fc88af574c745b5f02cbc4ebe79f27f0dee",
+          "message": "Merge pull request #645 from tellus-rs/docs/rolling-upgrades-tuple-elements\n\ndocs(cluster): say old code refuses a field added to a tuple struct",
+          "timestamp": "2026-12-09T11:19:26+01:00",
+          "tree_id": "228129038d51176c117d0f037e263fb8c2662015",
+          "url": "https://github.com/tellus-rs/tellus/commit/21819fc88af574c745b5f02cbc4ebe79f27f0dee"
+        },
+        "date": 1796812056182,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 9578957,
+            "range": "± 615614",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9711715,
+            "range": "± 599446",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 731756,
+            "range": "± 13846",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 579179,
+            "range": "± 10933",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4852916,
+            "range": "± 92216",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3387986,
+            "range": "± 346966",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18372302,
+            "range": "± 349042",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 18890418,
+            "range": "± 481956",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18487631,
+            "range": "± 411617",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 19025885,
+            "range": "± 617253",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 17630697,
+            "range": "± 690411",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 19126794,
+            "range": "± 508009",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 25321218,
+            "range": "± 932901",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 17693878,
+            "range": "± 762592",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 19395009,
+            "range": "± 466251",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 25312085,
+            "range": "± 973847",
             "unit": "ns/iter"
           }
         ]
