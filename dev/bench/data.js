@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796812062059,
+  "lastUpdate": 1796812064091,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -55275,6 +55275,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 3835554,
             "range": "± 42561",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "21819fc88af574c745b5f02cbc4ebe79f27f0dee",
+          "message": "Merge pull request #645 from tellus-rs/docs/rolling-upgrades-tuple-elements\n\ndocs(cluster): say old code refuses a field added to a tuple struct",
+          "timestamp": "2026-12-09T11:19:26+01:00",
+          "tree_id": "228129038d51176c117d0f037e263fb8c2662015",
+          "url": "https://github.com/tellus-rs/tellus/commit/21819fc88af574c745b5f02cbc4ebe79f27f0dee"
+        },
+        "date": 1796812063786,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 27376332,
+            "range": "± 1381279",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 27947759,
+            "range": "± 2769510",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 4994178,
+            "range": "± 329024",
             "unit": "ns/iter"
           }
         ]
