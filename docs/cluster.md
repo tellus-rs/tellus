@@ -1033,15 +1033,18 @@ name of every named field and every enum variant into the payload, and the recei
 name. Fields in another order and a variant inserted or reordered hence decode correctly. An integer
 field whose type changed decodes as the same number where the new type holds it, a `u32` 7 as an
 `i32` 7. Where the new type does not hold the number, as for a `u32` holding 3,000,000,000 read as
-an `i32`, the payload fails to decode. A field added with `#[serde(default)]` decodes in both
+an `i32`, the payload fails to decode. A named field added with `#[serde(default)]` decodes in both
 directions: old code skips it, and new code defaults it where it is missing. A `ReplyTo` in a
-skipped field is never answered, so its ask resolves by its timeout. A removed field still fails to
-decode at old code unless old code defaults it, and so does a field replaced by another. An `Option`
-field counts as defaulted, since a derived `Deserialize` reads a missing one as `None`. A new
-variant sent to old code fails to decode too. Each of these failures to decode is a dead letter,
-so every change to a shape bumps `VERSION` under CBOR as well, and one rule covers both codecs. The
-fields of a tuple, a tuple struct and a tuple variant have no names, so two of them of one type
-swapped decode crosswise under both codecs.
+skipped field is never answered, so its ask resolves by its timeout. A field added to a tuple struct
+or a tuple variant fails to decode at old code, with or without `#[serde(default)]`. A removed field
+still fails to decode at old code unless old code defaults it, and so does a field replaced by
+another. A tuple struct or a tuple variant reduced to one field becomes a newtype struct or a
+newtype variant, which fails to decode at old code even with `#[serde(default)]` on the removed
+field. A named `Option` field counts as defaulted, since a derived `Deserialize` reads a missing one
+as `None`. A new variant sent to old code fails to decode too. Each of these failures to decode is a
+dead letter, so every change to a shape bumps `VERSION` under CBOR as well, and one rule covers both
+codecs. The fields of a tuple, a tuple struct and a tuple variant have no names, so two of them of
+one type swapped decode crosswise under both codecs.
 
 CBOR writes `Some(None)`, `Some(())` and `Some` of a unit struct as null and reads them back as
 `None` without an error, as the codecs of persistence do, see [persistence.md](persistence.md).
