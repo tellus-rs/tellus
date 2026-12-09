@@ -911,7 +911,9 @@ where
 #[cfg(test)]
 mod tests {
     use crate::{
-        ActorId, MailboxCapacity, ReplyTo, SchemaVersion, channel,
+        ActorId, MailboxCapacity, ReplyTo, SchemaVersion,
+        cbor::shapes::{self, InternallyTagged},
+        channel,
         cluster::{
             codec::{Codec, CodecError},
             endpoint::{self, EndpointConfig, EndpointInner},
@@ -1949,5 +1951,50 @@ mod tests {
             assert_eq!(reply_to.recipient.is_some(), nonce == 41);
             assert_eq!(Codec::Postcard.encode(&reply_to).expect("encodes"), payload);
         }
+    }
+
+    /// CBOR writes the address of a reply-to's node in its compact form, which serde hands to a
+    /// human-readable deserializer inside an internally tagged enum, an untagged enum and a
+    /// flattened struct. Each decode takes the pending entry its encode added.
+    #[test]
+    fn a_reply_to_decodes_in_every_shape_under_cbor() {
+        let (endpoint, _dial_requests, _join_requests) = EndpointInner::for_tests(
+            EndpointConfig::new("[::1]:1".parse().expect("valid address")),
+        );
+        let reply_to = || ReplyTo::<u64>::new(|_, _| ());
+
+        endpoint::with_current(endpoint, || {
+            let payload = Codec::Cbor
+                .encode(&InternallyTagged::new(reply_to()))
+                .expect("encodes");
+            assert_eq!(endpoint.pending_replies().len(), 1);
+            Codec::Cbor
+                .decode::<InternallyTagged<ReplyTo<u64>>>(&payload)
+                .expect("decodes");
+            shapes::decoded_under_cbor(reply_to)
+        });
+
+        assert_eq!(endpoint.pending_replies().len(), 0);
+    }
+
+    /// Postcard, which serves no self-describing decode, reads the address of a reply-to's node in
+    /// its compact form. The decode takes the pending entry the encode added.
+    #[test]
+    fn a_reply_to_round_trips_under_postcard() {
+        let (endpoint, _dial_requests, _join_requests) = EndpointInner::for_tests(
+            EndpointConfig::new("[::1]:1".parse().expect("valid address")),
+        );
+
+        endpoint::with_current(endpoint, || {
+            let payload = Codec::Postcard
+                .encode(&ReplyTo::<u64>::new(|_, _| ()))
+                .expect("encodes");
+            assert_eq!(endpoint.pending_replies().len(), 1);
+            Codec::Postcard
+                .decode::<ReplyTo<u64>>(&payload)
+                .expect("decodes")
+        });
+
+        assert_eq!(endpoint.pending_replies().len(), 0);
     }
 }

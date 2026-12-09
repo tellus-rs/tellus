@@ -169,12 +169,16 @@ struct WireRef {
 #[cfg(test)]
 mod tests {
     use crate::{
+        ActorId, ActorRef,
         actor_ref::Sink,
+        cbor::shapes::{self, InternallyTagged, Shapes},
         cluster::{
             codec::Codec,
             endpoint::{self, EndpointConfig, EndpointInner},
             manifest::Manifest,
+            node::NodeId,
             schema::Schema,
+            sink::RemoteSink,
             wire::{WireRef, deserialize_ref, serialize_ref},
         },
     };
@@ -242,6 +246,63 @@ mod tests {
                 bytes
             );
         });
+    }
+
+    /// CBOR writes the address of a reference's node in its compact form, which serde hands to a
+    /// human-readable deserializer inside an internally tagged enum, an untagged enum and a
+    /// flattened struct.
+    #[test]
+    fn a_ref_decodes_in_every_shape_under_cbor() {
+        let (endpoint, _dial_requests, _join_requests) = EndpointInner::for_tests(
+            EndpointConfig::new("127.0.0.1:1".parse().expect("valid address")),
+        );
+        let node = NodeId::new("127.0.0.1:2552".parse().expect("valid address"));
+        let actor_ref = ActorRef::<u64>::remote(ActorId::new(), RemoteSink::new(node));
+
+        let decoded = endpoint::with_current(endpoint, || {
+            shapes::decoded_under_cbor(|| actor_ref.clone())
+        });
+        let InternallyTagged::Value { value: tagged_ref } =
+            endpoint::with_current(endpoint, || {
+                let payload = Codec::Cbor
+                    .encode(&InternallyTagged::new(actor_ref.clone()))
+                    .expect("encodes");
+                Codec::Cbor
+                    .decode::<InternallyTagged<ActorRef<u64>>>(&payload)
+                    .expect("decodes")
+            });
+
+        for decoded in decoded {
+            assert_eq!(decoded, Shapes::new(|| actor_ref.clone()));
+        }
+        let Sink::Remote(sink) = tagged_ref.sink() else {
+            panic!("not a remote reference");
+        };
+        assert_eq!(sink.node(), node);
+    }
+
+    /// Postcard, which serves no self-describing decode, reads the address of a reference's node
+    /// in its compact form.
+    #[test]
+    fn a_ref_round_trips_under_postcard() {
+        let (endpoint, _dial_requests, _join_requests) = EndpointInner::for_tests(
+            EndpointConfig::new("127.0.0.1:1".parse().expect("valid address")),
+        );
+        let node = NodeId::new("[::1]:2552".parse().expect("valid address"));
+        let actor_ref = ActorRef::<u64>::remote(ActorId::new(), RemoteSink::new(node));
+
+        let decoded = endpoint::with_current(endpoint, || {
+            let payload = Codec::Postcard.encode(&actor_ref).expect("encodes");
+            Codec::Postcard
+                .decode::<ActorRef<u64>>(&payload)
+                .expect("decodes")
+        });
+
+        assert_eq!(decoded, actor_ref);
+        let Sink::Remote(sink) = decoded.sink() else {
+            panic!("not a remote reference");
+        };
+        assert_eq!(sink.node(), node);
     }
 
     #[derive(Serialize, Deserialize)]

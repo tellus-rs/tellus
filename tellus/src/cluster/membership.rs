@@ -3,7 +3,7 @@ use crate::{
         endpoint::{self, EndpointInner},
         formation::JoinOutcome,
         frame::{Frame, RefusalReason},
-        node::{Incarnation, NodeId},
+        node::{Incarnation, NodeId, deserialize_addr},
         peer::{ConnectError, JoinRequest},
         reachability::Reachability,
     },
@@ -616,6 +616,7 @@ pub(crate) fn on_gossip(endpoint: &'static EndpointInner, members: &[Member]) {
 
 #[derive(Serialize, Deserialize)]
 struct MemberRepr {
+    #[serde(deserialize_with = "deserialize_addr")]
     addr: SocketAddr,
     incarnation: Incarnation,
     state: MemberState,
@@ -1064,6 +1065,7 @@ fn join_result(
 mod tests {
     use crate::{
         ActorId, MailboxCapacity,
+        cbor::shapes::{self, Shapes},
         cluster::{
             endpoint::{EndpointConfig, EndpointInner},
             frame::Frame,
@@ -1555,6 +1557,17 @@ mod tests {
         let len = postcard::experimental::serialized_size(&widest).expect("member size");
 
         assert!(len <= Member::MAX_ENCODED_LEN, "{len} exceeds the bound");
+    }
+
+    /// CBOR writes a member's address in its compact form, which serde hands to a human-readable
+    /// deserializer inside an internally tagged enum, an untagged enum and a flattened struct.
+    #[test]
+    fn a_member_decodes_in_every_shape_under_cbor() {
+        let member = Member::new(NodeId::new(addr(1)), MemberState::Up);
+
+        for decoded in shapes::decoded_under_cbor(|| member) {
+            assert_eq!(decoded, Shapes::new(|| member));
+        }
     }
 
     /// Chunking bounds every frame, loses no member, keeps the order, and marks every chunk but

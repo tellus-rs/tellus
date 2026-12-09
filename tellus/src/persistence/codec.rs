@@ -327,17 +327,21 @@ where
 #[cfg(test)]
 mod tests {
     use crate::{
-        cbor::SCRATCH_LEN,
+        cbor::{
+            SCRATCH_LEN,
+            shapes::{Flattened, InternallyTagged, Shapes, Untagged},
+        },
         persistence::codec::{Cbor, Codec, Json},
     };
     use serde::{
         Deserialize, Deserializer, Serialize, Serializer,
-        de::{self, Visitor},
+        de::{self, DeserializeOwned, Visitor},
     };
     use std::{
         collections::BTreeMap,
         error::Error,
-        fmt::{self, Formatter},
+        fmt::{self, Debug, Formatter},
+        net::SocketAddr,
     };
 
     #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -738,10 +742,50 @@ mod tests {
         }
     }
 
+    /// With `Cbor`, a `SocketAddr` or an `IpAddr` inside an internally tagged enum, an untagged
+    /// enum or a flattened struct is written but not read back, see docs/persistence.md. `Json`
+    /// reads it back.
+    #[test]
+    fn only_json_reads_back_an_address_in_a_buffered_shape() {
+        let addr = SocketAddr::from(([10, 0, 0, 1], 7));
+
+        assert_read_back_by_json_only(addr);
+        assert_read_back_by_json_only(addr.ip());
+    }
+
     fn value() -> Value {
         Value {
             name: "tellus".to_string(),
             count: 42,
         }
+    }
+
+    fn assert_read_back_by_json_only<T>(value: T)
+    where
+        T: Copy + Debug + PartialEq + Serialize + DeserializeOwned,
+    {
+        let payload = Cbor
+            .encode(&InternallyTagged::new(value))
+            .expect("the value is CBOR encodable");
+        assert!(
+            Cbor.decode::<InternallyTagged<T>>(&payload).is_err(),
+            "{value:?}"
+        );
+        let payload = Cbor
+            .encode(&Untagged::new(value))
+            .expect("the value is CBOR encodable");
+        assert!(Cbor.decode::<Untagged<T>>(&payload).is_err(), "{value:?}");
+        let payload = Cbor
+            .encode(&Flattened::new(value))
+            .expect("the value is CBOR encodable");
+        assert!(Cbor.decode::<Flattened<T>>(&payload).is_err(), "{value:?}");
+
+        let shapes = Shapes::new(|| value);
+        let payload = Json.encode(&shapes).expect("the value is JSON encodable");
+        assert_eq!(
+            Json.decode::<Shapes<T>>(&payload)
+                .expect("the payload is JSON decodable"),
+            shapes
+        );
     }
 }

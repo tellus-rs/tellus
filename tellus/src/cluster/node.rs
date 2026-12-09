@@ -1,6 +1,12 @@
 use derive_more::Display;
-use serde::{Deserialize, Serialize};
-use std::net::SocketAddr;
+use serde::{
+    Deserialize, Deserializer, Serialize,
+    de::{self, MapAccess, Visitor, value::MapAccessDeserializer},
+};
+use std::{
+    fmt::{self, Formatter},
+    net::SocketAddr,
+};
 use uuid::Uuid;
 
 /// The identity of one process at an address, opaque: it can be compared, ordered, hashed,
@@ -36,6 +42,7 @@ impl ClusterId {
 #[derive(Debug, Display, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[display("{addr}#{incarnation}")]
 pub(crate) struct NodeId {
+    #[serde(deserialize_with = "deserialize_addr")]
     addr: SocketAddr,
     incarnation: Incarnation,
 }
@@ -65,10 +72,67 @@ impl NodeId {
     }
 }
 
+/// Deserializes a `SocketAddr` as its `Deserialize` does, but also takes the compact form from a
+/// human-readable deserializer. Serde decodes an internally tagged enum, an untagged enum and a
+/// flattened struct from a buffered copy, which is human readable whatever the format.
+pub(crate) fn deserialize_addr<'de, D>(deserializer: D) -> Result<SocketAddr, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    if deserializer.is_human_readable() {
+        deserializer.deserialize_any(AddrVisitor)
+    } else {
+        SocketAddr::deserialize(deserializer)
+    }
+}
+
+struct AddrVisitor;
+
+impl<'de> Visitor<'de> for AddrVisitor {
+    type Value = SocketAddr;
+
+    fn expecting(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("socket address")
+    }
+
+    fn visit_str<E>(self, addr: &str) -> Result<SocketAddr, E>
+    where
+        E: de::Error,
+    {
+        addr.parse().map_err(E::custom)
+    }
+
+    fn visit_map<A>(self, map: A) -> Result<SocketAddr, A::Error>
+    where
+        A: MapAccess<'de>,
+    {
+        match CompactAddr::deserialize(MapAccessDeserializer::new(map))? {
+            CompactAddr::V4(addr) => Ok(SocketAddr::from(addr)),
+            CompactAddr::V6(addr) => Ok(SocketAddr::from(addr)),
+        }
+    }
+}
+
+// Serde's compact form of a `SocketAddr` names its variants `V4` and `V6`!
+#[derive(Deserialize)]
+enum CompactAddr {
+    V4(([u8; 4], u16)),
+    V6(([u8; 16], u16)),
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::cluster::node::{ClusterId, NodeId};
+    use crate::{
+        cbor::shapes::{self, Shapes},
+        cluster::{
+            codec::Codec,
+            node::{ClusterId, NodeId},
+        },
+    };
+    use serde_json::json;
     use std::cmp::Ordering;
+
+    const ADDRS: [&str; 2] = ["127.0.0.1:1234", "[::1]:1234"];
 
     #[test]
     fn a_cluster_formed_later_compares_greater() {
@@ -105,5 +169,58 @@ mod tests {
             format!("127.0.0.1:1234#{}", node.incarnation())
         );
         assert_ne!(node.to_string(), restarted.to_string());
+    }
+
+    /// CBOR writes a node's address in its compact form, which serde hands to a human-readable
+    /// deserializer inside an internally tagged enum, an untagged enum and a flattened struct.
+    #[test]
+    fn a_node_decodes_in_every_shape_under_cbor() {
+        for addr in ADDRS {
+            let node = NodeId::new(addr.parse().expect("valid address"));
+
+            for decoded in shapes::decoded_under_cbor(|| node) {
+                assert_eq!(decoded, Shapes::new(|| node), "{addr}");
+            }
+        }
+    }
+
+    /// Postcard, which serves no self-describing decode, reads a node's address in its compact
+    /// form.
+    #[test]
+    fn a_node_round_trips_under_postcard() {
+        for addr in ADDRS {
+            let node = NodeId::new(addr.parse().expect("valid address"));
+
+            let payload = Codec::Postcard.encode(&node).expect("encodes");
+            assert_eq!(
+                Codec::Postcard.decode::<NodeId>(&payload).expect("decodes"),
+                node
+            );
+        }
+    }
+
+    /// JSON writes a node's address as a string, which decodes on its own and in every shape.
+    #[test]
+    fn a_node_writes_its_address_as_a_string_in_json() {
+        for addr in ADDRS {
+            let node = NodeId::new(addr.parse().expect("valid address"));
+
+            let value = serde_json::to_value(node).expect("serializes");
+            assert_eq!(
+                value,
+                json!({ "addr": addr, "incarnation": node.incarnation().to_string() })
+            );
+            assert_eq!(
+                serde_json::from_value::<NodeId>(value).expect("deserializes"),
+                node
+            );
+
+            let shapes = Shapes::new(|| node);
+            let text = serde_json::to_string(&shapes).expect("serializes");
+            assert_eq!(
+                serde_json::from_str::<Shapes<NodeId>>(&text).expect("deserializes"),
+                shapes
+            );
+        }
     }
 }

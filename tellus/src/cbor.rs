@@ -1,3 +1,6 @@
+#[cfg(test)]
+pub(crate) mod shapes;
+
 use serde::de::DeserializeOwned;
 use std::io;
 

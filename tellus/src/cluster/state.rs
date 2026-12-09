@@ -202,6 +202,10 @@ impl BrokenLink {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ForeignCluster {
+    #[cfg_attr(
+        feature = "serde",
+        serde(deserialize_with = "crate::cluster::node::deserialize_addr")
+    )]
     addr: SocketAddr,
     cluster: ClusterId,
 }
@@ -469,9 +473,12 @@ pub fn changes() -> Result<Changes, ClusterStateError> {
 #[cfg(test)]
 mod tests {
     #[cfg(feature = "serde")]
-    use crate::cluster::{
-        node::ClusterId,
-        state::{BrokenLink, ForeignCluster},
+    use crate::{
+        cbor::shapes::{self, Shapes},
+        cluster::{
+            node::ClusterId,
+            state::{BrokenLink, ForeignCluster},
+        },
     };
     use crate::{
         cluster::{
@@ -922,6 +929,42 @@ mod tests {
             parsed.this_member(),
             Some(&Member::new(this, MemberState::Up))
         );
+    }
+
+    /// `Change` is internally tagged, so serde decodes it from a buffered copy in every shape.
+    /// CBOR writes each address in a state in its compact form, which that copy hands to a
+    /// human-readable deserializer.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn a_change_of_state_decodes_in_every_shape_under_cbor() {
+        let this = NodeId::new(addr(1));
+        let peer = NodeId::new(addr(2));
+        let change = Change::State(ClusterState::new(
+            7,
+            this,
+            Some(ClusterId::new()),
+            vec![up(this), up(peer)],
+            vec![up(peer)],
+            vec![BrokenLink::new(up(peer), up(this))],
+            vec![ForeignCluster::new(addr(3), ClusterId::new())],
+        ));
+
+        for decoded in shapes::decoded_under_cbor(|| change.clone()) {
+            assert_eq!(decoded, Shapes::new(|| change.clone()));
+        }
+    }
+
+    /// CBOR writes a foreign cluster's address in its compact form, which serde hands to a
+    /// human-readable deserializer inside an internally tagged enum, an untagged enum and a
+    /// flattened struct.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn a_foreign_cluster_decodes_in_every_shape_under_cbor() {
+        let foreign_cluster = ForeignCluster::new(addr(3), ClusterId::new());
+
+        for decoded in shapes::decoded_under_cbor(|| foreign_cluster) {
+            assert_eq!(decoded, Shapes::new(|| foreign_cluster));
+        }
     }
 
     /// A state from a subscription holds no lock of the endpoint. A node death publishes on the
