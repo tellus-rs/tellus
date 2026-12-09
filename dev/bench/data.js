@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796853950499,
+  "lastUpdate": 1796853953372,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -47749,6 +47749,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 103561,
             "range": "± 3509",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bd258f3ef55f6743783146474096074676d269ef",
+          "message": "Merge pull request #654 from tellus-rs/docs/traces-application-spans\n\ndocs(traces): say which spans an application writes and asks' traces",
+          "timestamp": "2026-12-09T22:56:03+01:00",
+          "tree_id": "2fe9cd85111be8de096794d441d89f3b158acc73",
+          "url": "https://github.com/tellus-rs/tellus/commit/bd258f3ef55f6743783146474096074676d269ef"
+        },
+        "date": 1796853953024,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 4061381,
+            "range": "± 181191",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 4095672,
+            "range": "± 175718",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1333958,
+            "range": "± 6782",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 183176,
+            "range": "± 3234",
             "unit": "ns/iter"
           }
         ]
