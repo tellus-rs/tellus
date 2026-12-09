@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796853456451,
+  "lastUpdate": 1796853458642,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -55695,6 +55695,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4250715,
             "range": "± 202027",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0bdd8035cc7e207a02a0c2f13d24792e92afa37d",
+          "message": "Merge pull request #659 from tellus-rs/fix/cbor-addresses\n\nfix(cluster): decode ActorRef and ReplyTo in all serde shapes under CBOR",
+          "timestamp": "2026-12-09T22:50:06+01:00",
+          "tree_id": "c5f39f686aa9c966b37a663fbf3d8a80c054f0e6",
+          "url": "https://github.com/tellus-rs/tellus/commit/0bdd8035cc7e207a02a0c2f13d24792e92afa37d"
+        },
+        "date": 1796853458309,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 19270384,
+            "range": "± 769557",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 18960167,
+            "range": "± 1019978",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 3677986,
+            "range": "± 213830",
             "unit": "ns/iter"
           }
         ]
