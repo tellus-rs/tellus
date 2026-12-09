@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796828024171,
+  "lastUpdate": 1796828027027,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -47413,6 +47413,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 163496,
             "range": "± 4061",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "31c72c40a2d4d80cd3e5ca17212eef6f489a7b3c",
+          "message": "Merge pull request #653 from tellus-rs/docs/cbor-byte-payloads\n\ndocs(cluster): correct the CBOR bench numbers and advise byte strings",
+          "timestamp": "2026-12-09T15:46:00+01:00",
+          "tree_id": "088248ad3a720244c9bd75dfab782e7c10f39a00",
+          "url": "https://github.com/tellus-rs/tellus/commit/31c72c40a2d4d80cd3e5ca17212eef6f489a7b3c"
+        },
+        "date": 1796828026155,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3244760,
+            "range": "± 162245",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3211636,
+            "range": "± 96155",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1138317,
+            "range": "± 14325",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 135731,
+            "range": "± 2220",
             "unit": "ns/iter"
           }
         ]
