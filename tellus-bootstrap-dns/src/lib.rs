@@ -1,3 +1,5 @@
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 //! DNS seed discovery for tellus cluster bootstrap: [DnsSeeds] implements [SeedDiscovery],
 //! resolving seed addresses from SRV records, which carry address and port (e.g. a Kubernetes
 //! headless service), or from A/AAAA records paired with a configured port. Pass it to

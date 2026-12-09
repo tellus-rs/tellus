@@ -10,6 +10,10 @@ repository    = { workspace = true }
 documentation = "https://docs.rs/tellus-bootstrap-dns/latest/tellus_bootstrap_dns/"
 publish       = true
 
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = [ "--cfg", "docsrs" ]
+
 [features]
 serde = [ "dep:serde" ]
 

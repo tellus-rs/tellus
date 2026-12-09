@@ -1,3 +1,5 @@
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 //! Kubernetes seed discovery for tellus cluster bootstrap: [K8sSeeds] implements [SeedDiscovery],
 //! listing the pods matching a label selector through the Kubernetes API and pairing each pod's
 //! address with a port. That port is either one number for all pods or the number a named container

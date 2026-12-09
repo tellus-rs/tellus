@@ -11,7 +11,9 @@ documentation = "https://docs.rs/tellus-bootstrap-k8s/latest/tellus_bootstrap_k8
 publish       = true
 
 [package.metadata.docs.rs]
-features = [ "k8s-openapi/latest" ]
+all-features = true
+features     = [ "k8s-openapi/latest" ]
+rustdoc-args = [ "--cfg", "docsrs" ]
 
 [features]
 serde = [ "dep:jiff", "dep:serde" ]
