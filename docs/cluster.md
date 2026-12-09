@@ -1016,7 +1016,11 @@ the one thing nothing catches. Two fields of one type swapped, a field replaced 
 same type, a field whose type changed, or a variant inserted or reordered decode silently wrong; a
 `u32` read as `i32` turns 7 into -4, since postcard zigzag-encodes signed integers. A field added or
 removed at the end is a dead letter, and elsewhere usually one: a field added in front of a string
-or a vec can be absorbed by it. So every change to a shape bumps `VERSION`.
+or a vec can be absorbed by it. So every change to a shape bumps `VERSION`. Under postcard a field
+must not be skipped with `#[serde(skip_serializing_if = ...)]`, since postcard writes nothing for a
+skipped field and the receiver reads the next field's bytes in its place. The payload's shape hence
+varies with the value under one `VERSION`, even with the same type on both sides, and the payload
+can decode as another value without an error.
 
 A rolling upgrade then takes one rollout: the new binary bumps `VERSION`, decodes the old version
 and encodes it for peers whose application version predates the change, and the operator rolls it
@@ -1054,9 +1058,36 @@ takes 12 bytes instead of postcard's 2, the struct `Order { id: 2, item: "pen", 
 instead of 6, and a hundred readings of a device number, a float like 20.37 and a millisecond
 timestamp 3,902 instead of 1,501. CBOR writes a float in 3, 5 or 9 bytes, the fewest which keep its
 value, so readings like 20.25, which half precision holds, take 3,302. A long string costs about as
-much as under postcard, but a `Vec<u8>` up to twice as much, since CBOR writes a byte from 24 up in
-two bytes. Under CBOR, `just bench-cluster` measures a lower throughput of pipelined tells and asks
-than under postcard, while a single round trip takes as long.
+much as under postcard, and so does a byte string, but a `Vec<u8>` up to twice as much, since CBOR
+writes a byte from 24 up in two bytes.
+
+`just bench-cluster` ran five times under each codec on two Linux machines with 8 vCPUs, one x86_64
+(AMD EPYC 9R14) and one arm64 (Neoverse-V1), with every node of a run on the machine's loopback.
+Under CBOR, the median throughput of pipelined tells was 50 to 55% lower than under postcard, that
+of pipelined asks 9 to 10% lower and that of pipelined actor-origin requests 20 to 37% lower. A
+single round trip of each kind took 1.9 to 4.9 us longer in the median, 4 to 13%. The bulk transfer
+moved a median of 592 MiB/s under postcard and 32 MiB/s under CBOR on the x86_64 machine, and 454
+and 28 MiB/s on the arm64 one.
+
+The bulk transfer's messages carry a `Vec<u8>` of 64 KiB of zeros. Under both codecs, serde writes a
+`Vec<u8>` element by element, as a sequence of `u8` values, and reads it back the same way. Postcard
+writes each element as one byte, the same bytes as for a byte string. CBOR writes each element as an
+integer of its own. On machines of the same two kinds, the codec alone took 96 us under postcard and
+2,204 us under CBOR to encode and decode one such message on x86_64, and 128 and 2,639 us on arm64.
+With the payload declared as a byte string, it took 2.5 and 5.3 us on x86_64, and 2.2 and 5.6 us on
+arm64.
+
+Under CBOR, a byte payload should therefore be written as a byte string, for example as a `Vec<u8>`
+field declared with `#[serde(with = "serde_bytes")]` of the `serde_bytes` crate. CBOR then writes
+one header holding the length, followed by the bytes. Postcard writes the same bytes for either
+declaration, so under postcard declaring an existing `Vec<u8>` field with `serde_bytes` changes no
+shape. Under CBOR it changes the field from an array to a byte string, which bumps `VERSION` like
+every change to a shape. Without the bump, either declaration still decodes the other's payload in a
+struct and in an externally or adjacently tagged enum. Inside an internally tagged or untagged enum
+or a flattened struct, which serde decodes from a buffered copy, old code fails to decode the byte
+string, while new code still decodes the array. A message of type `Vec<u8>`, one of the types tellus
+implements `Schema` for, is written element by element too, so a byte payload sent as a message of
+its own should be wrapped in a type of the application.
 
 Every node of a cluster uses one codec. Its name rides every handshake, and a peer naming another
 one is refused as `CodecMismatch`, terminal like `ForeignCluster`, so switching the codec is no
