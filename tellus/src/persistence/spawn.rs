@@ -1,9 +1,8 @@
 use crate::{
     ActorConfig, ActorContext, ActorId, ActorRef, ActorSystem, StashMode, TimerMode,
     actor_context::{
-        PanicPayload, STATE_FAILED_TO_DROP, catch_and_log, catch_panic_and_log,
-        catch_panic_and_log_async, catch_unwind_async, dispose_error, drop_containing_panic,
-        drop_panic_payload, log_failure, new_context, next_incoming, next_incoming_timed,
+        PanicPayload, STATE_FAILED_TO_DROP, catch_panic_and_log, catch_unwind_async, dispose_error,
+        drop_containing_panic, drop_panic_payload, new_context, next_incoming, next_incoming_timed,
         should_restart, terminate,
     },
     actor_ref::SelfRef,
@@ -44,11 +43,12 @@ use tokio::{
     task::{self, consume_budget},
     time::{Instant, error::Elapsed, timeout_at},
 };
-use tracing::{debug, warn};
+use tracing::{debug, error, field, warn};
 
 pub(crate) const REPLAY_PAGE: NonZeroUsize = NonZeroUsize::new(512).unwrap();
 const FAILED_TO_RECOVER: &str = "actor failed to recover";
 const FAILED_TO_APPEND: &str = "actor failed to append events";
+const SNAPSHOT_DISCARDED: &str = "snapshot discarded, replaying in full";
 const SNAPSHOT_NOT_SAVED: &str = "snapshot not saved";
 const VALUES_FAILED_TO_DROP: &str = "actor values failed to drop";
 
@@ -212,7 +212,8 @@ macro_rules! run_event_sourced {
                         break 'run;
                     }
 
-                    let state = catch_and_log(actor_id, FAILED_TO_RECOVER, || {
+                    let log_fields = LogFields::new(actor_id, &id);
+                    let state = log_fields.catch_and_log(FAILED_TO_RECOVER, || {
                         $actor.recovered(&context, state)
                     });
 
@@ -243,7 +244,7 @@ macro_rules! run_event_sourced {
 
                             #[cfg(feature = "traces")]
                             let (effect, handle_trace) = handle_span.in_scope(|| {
-                                let effect = catch_and_log(actor_id, "actor failed", || {
+                                let effect = log_fields.catch_and_log("actor failed", || {
                                     $actor.handle(&context, incoming, &state)
                                 });
                                 (effect, Trace::current())
@@ -251,7 +252,7 @@ macro_rules! run_event_sourced {
                             #[cfg(feature = "traces")]
                             drop(handle_span);
                             #[cfg(not(feature = "traces"))]
-                            let effect = catch_and_log(actor_id, "actor failed", || {
+                            let effect = log_fields.catch_and_log("actor failed", || {
                                 $actor.handle(&context, incoming, &state)
                             });
                             #[cfg(not(feature = "traces"))]
@@ -508,14 +509,23 @@ struct Settled<S> {
 
 #[derive(Debug, Error)]
 enum ReplayError {
-    #[error(transparent)]
-    Decode(#[from] DecodeError),
+    #[error("event not decodable")]
+    Decode { seq_no: SeqNo, source: DecodeError },
 
     #[error("event stream gap: sequence number {seq_no}, expected {expected}")]
     Gap { seq_no: SeqNo, expected: SeqNo },
 
     #[error(transparent)]
     Overflow(#[from] SeqNoOverflow),
+}
+
+impl ReplayError {
+    fn seq_no(&self) -> SeqNo {
+        match self {
+            Self::Decode { seq_no, .. } | Self::Gap { seq_no, .. } => *seq_no,
+            Self::Overflow(overflow) => overflow.seq_no,
+        }
+    }
 }
 
 #[derive(Debug, Error)]
@@ -552,6 +562,170 @@ where
 
     #[error(transparent)]
     Encode(#[from] EncodeError),
+}
+
+#[derive(Clone, Copy)]
+struct LogFields<'a> {
+    actor_id: ActorId,
+    persistence_id: &'a PersistenceId,
+    seq_no: Option<SeqNo>,
+    from_seq_no: Option<SeqNo>,
+    next_seq_no: Option<SeqNo>,
+}
+
+impl<'a> LogFields<'a> {
+    fn new(actor_id: ActorId, persistence_id: &'a PersistenceId) -> Self {
+        Self {
+            actor_id,
+            persistence_id,
+            seq_no: None,
+            from_seq_no: None,
+            next_seq_no: None,
+        }
+    }
+
+    fn with_seq_no(self, seq_no: SeqNo) -> Self {
+        Self {
+            seq_no: Some(seq_no),
+            ..self
+        }
+    }
+
+    fn with_from_seq_no(self, from_seq_no: SeqNo) -> Self {
+        Self {
+            from_seq_no: Some(from_seq_no),
+            ..self
+        }
+    }
+
+    fn with_next_seq_no(self, next_seq_no: SeqNo) -> Self {
+        Self {
+            next_seq_no: Some(next_seq_no),
+            ..self
+        }
+    }
+
+    fn catch_and_log<T, E, F>(self, failure: &str, f: F) -> Option<T>
+    where
+        E: Error,
+        F: FnOnce() -> Result<T, E>,
+    {
+        self.log_failure(failure, self.catch_panic_and_log(failure, f))
+    }
+
+    fn catch_panic_and_log<T, F>(self, failure: &str, f: F) -> Option<T>
+    where
+        F: FnOnce() -> T,
+    {
+        match catch_unwind(AssertUnwindSafe(f)) {
+            Ok(value) => Some(value),
+
+            Err(panic) => {
+                self.log_panic(failure, panic);
+                None
+            }
+        }
+    }
+
+    async fn catch_panic_and_log_async<T, Fut>(self, failure: &str, fut: Fut) -> Option<T>
+    where
+        Fut: Future<Output = T>,
+    {
+        match catch_unwind_async(fut).await {
+            Ok(value) => Some(value),
+
+            Err(panic) => {
+                self.log_panic(failure, panic);
+                None
+            }
+        }
+    }
+
+    fn log_failure<T, E>(self, failure: &str, result: Option<Result<T, E>>) -> Option<T>
+    where
+        E: Error,
+    {
+        match result? {
+            Ok(value) => Some(value),
+
+            Err(error) => {
+                self.log_error(failure, error);
+                None
+            }
+        }
+    }
+
+    fn warn_failure<T, E>(
+        self,
+        warning: &str,
+        result: Result<Result<T, E>, Box<dyn Any + Send>>,
+    ) -> Option<T>
+    where
+        E: Error,
+    {
+        match result {
+            Ok(Ok(value)) => Some(value),
+
+            Ok(Err(error)) => {
+                dispose_error(self.actor_id, error, |error| {
+                    warn!(
+                        actor_id = %self.actor_id,
+                        persistence_id = %self.persistence_id,
+                        seq_no = self.seq_no.map(field::display),
+                        from_seq_no = self.from_seq_no.map(field::display),
+                        next_seq_no = self.next_seq_no.map(field::display),
+                        error = error.as_chain(),
+                        "{warning}"
+                    );
+                });
+                None
+            }
+
+            Err(panic) => {
+                warn!(
+                    actor_id = %self.actor_id,
+                    persistence_id = %self.persistence_id,
+                    seq_no = self.seq_no.map(field::display),
+                    from_seq_no = self.from_seq_no.map(field::display),
+                    next_seq_no = self.next_seq_no.map(field::display),
+                    panic = %PanicPayload(panic.as_ref()),
+                    "{warning}"
+                );
+                drop_panic_payload(Some(self.actor_id), panic);
+                None
+            }
+        }
+    }
+
+    fn log_panic(self, failure: &str, panic: Box<dyn Any + Send>) {
+        error!(
+            actor_id = %self.actor_id,
+            persistence_id = %self.persistence_id,
+            seq_no = self.seq_no.map(field::display),
+            from_seq_no = self.from_seq_no.map(field::display),
+            next_seq_no = self.next_seq_no.map(field::display),
+            panic = %PanicPayload(panic.as_ref()),
+            "{failure}"
+        );
+        drop_panic_payload(Some(self.actor_id), panic);
+    }
+
+    fn log_error<E>(self, failure: &str, error: E)
+    where
+        E: Error,
+    {
+        dispose_error(self.actor_id, error, |error| {
+            error!(
+                actor_id = %self.actor_id,
+                persistence_id = %self.persistence_id,
+                seq_no = self.seq_no.map(field::display),
+                from_seq_no = self.from_seq_no.map(field::display),
+                next_seq_no = self.next_seq_no.map(field::display),
+                error = error.as_chain(),
+                "{failure}"
+            );
+        });
+    }
 }
 
 fn spawn_event_sourced<A, E, S, C>(
@@ -592,14 +766,15 @@ where
     C: Codec,
 {
     let id = catch_panic_and_log(actor_id, FAILED_TO_RECOVER, || actor.persistence_id())?;
+    let log_fields = LogFields::new(actor_id, &id);
 
-    let loaded = catch_panic_and_log_async(
-        actor_id,
-        FAILED_TO_RECOVER,
-        load_snapshot(&persistence.snapshot_store, &id, persistence.timeout),
-    )
-    .await;
-    let snapshot = log_failure(actor_id, FAILED_TO_RECOVER, loaded)?;
+    let loaded = log_fields
+        .catch_panic_and_log_async(
+            FAILED_TO_RECOVER,
+            load_snapshot(&persistence.snapshot_store, &id, persistence.timeout),
+        )
+        .await;
+    let snapshot = log_fields.log_failure(FAILED_TO_RECOVER, loaded)?;
 
     let decoded = snapshot.and_then(|stored| {
         let StoredSnapshot {
@@ -607,76 +782,68 @@ where
             snapshot,
         } = stored;
 
-        match catch_unwind(AssertUnwindSafe(|| {
+        let decoded = catch_unwind(AssertUnwindSafe(|| {
             decode_versioned::<A::Snapshot, C>(
                 &persistence.codec,
                 &snapshot.manifest,
                 snapshot.schema_version,
                 &snapshot.payload,
             )
-        })) {
-            Ok(Ok(snapshot)) => Some((snapshot, next_seq_no)),
-
-            Ok(Err(error)) => {
-                dispose_error(actor_id, error, |error| {
-                    warn!(
-                        %actor_id,
-                        error = error.as_chain(),
-                        "snapshot discarded, replaying in full"
-                    );
-                });
-                None
-            }
-
-            Err(panic) => {
-                warn!(
-                    %actor_id,
-                    panic = %PanicPayload(panic.as_ref()),
-                    "snapshot discarded, replaying in full"
-                );
-                drop_panic_payload(Some(actor_id), panic);
-                None
-            }
-        }
+        }));
+        log_fields
+            .with_next_seq_no(next_seq_no)
+            .warn_failure(SNAPSHOT_DISCARDED, decoded)
+            .map(|snapshot| (snapshot, next_seq_no))
     });
 
     let (mut state, mut next_seq_no) = match decoded {
         Some((snapshot, next_seq_no)) => {
-            let state = catch_and_log(actor_id, FAILED_TO_RECOVER, || {
-                actor.init_from_snapshot(snapshot)
-            })?;
+            let state = log_fields
+                .with_next_seq_no(next_seq_no)
+                .catch_and_log(FAILED_TO_RECOVER, || actor.init_from_snapshot(snapshot))?;
 
             (state, next_seq_no)
         }
 
         None => {
-            let state = catch_and_log(actor_id, FAILED_TO_RECOVER, || actor.init())?;
+            let state = log_fields.catch_and_log(FAILED_TO_RECOVER, || actor.init())?;
 
             (state, SeqNo::ZERO)
         }
     };
 
     loop {
-        let page = catch_panic_and_log_async(
-            actor_id,
-            FAILED_TO_RECOVER,
-            read_page(
-                &persistence.event_store,
-                &id,
-                next_seq_no,
-                persistence.timeout,
-            ),
-        )
-        .await;
-        let Some(page) = log_failure(actor_id, FAILED_TO_RECOVER, page) else {
+        let page_fields = log_fields.with_from_seq_no(next_seq_no);
+        let page = page_fields
+            .catch_panic_and_log_async(
+                FAILED_TO_RECOVER,
+                read_page(
+                    &persistence.event_store,
+                    &id,
+                    next_seq_no,
+                    persistence.timeout,
+                ),
+            )
+            .await;
+        let Some(page) = page_fields.log_failure(FAILED_TO_RECOVER, page) else {
             drop_containing_panic(actor_id, STATE_FAILED_TO_DROP, state);
             return None;
         };
         let page_len = page.len();
 
-        (state, next_seq_no) = catch_and_log(actor_id, FAILED_TO_RECOVER, || {
+        let replayed = page_fields.catch_panic_and_log(FAILED_TO_RECOVER, || {
             replay_page(actor, &persistence.codec, state, next_seq_no, page)
         })?;
+        (state, next_seq_no) = match replayed {
+            Ok(replayed) => replayed,
+
+            Err(error) => {
+                log_fields
+                    .with_seq_no(error.seq_no())
+                    .log_error(FAILED_TO_RECOVER, error);
+                return None;
+            }
+        };
 
         if page_len < REPLAY_PAGE.get() {
             break;
@@ -708,6 +875,7 @@ where
     S: SnapshotStore,
     C: Codec,
 {
+    let log_fields = LogFields::new(actor_id, id);
     let Effect {
         events,
         stop,
@@ -716,17 +884,18 @@ where
     let appended = !events.is_empty();
 
     if appended {
+        let append_fields = log_fields.with_next_seq_no(next_seq_no);
         let count = events.len();
         let head = next_seq_no.advanced_by(count).ok_or(SeqNoOverflow {
             seq_no: next_seq_no,
             count,
         });
-        let Some(head) = log_failure(actor_id, FAILED_TO_APPEND, Some(head)) else {
+        let Some(head) = append_fields.log_failure(FAILED_TO_APPEND, Some(head)) else {
             drop_containing_panic(actor_id, VALUES_FAILED_TO_DROP, (state, events, thens));
             return Settlement::FailedBeforeDurable;
         };
 
-        let encoded = catch_and_log(actor_id, "actor failed to encode events", || {
+        let encoded = append_fields.catch_and_log("actor failed to encode events", || {
             encode_events::<A, C>(&persistence.codec, &events)
         });
         let Some(encoded) = encoded else {
@@ -734,24 +903,27 @@ where
             return Settlement::FailedBeforeDurable;
         };
 
-        let appended_events = catch_panic_and_log_async(
-            actor_id,
-            FAILED_TO_APPEND,
-            append_events(
-                &persistence.event_store,
-                id,
-                next_seq_no,
-                encoded,
-                persistence.timeout,
-            ),
-        )
-        .await;
-        if log_failure(actor_id, FAILED_TO_APPEND, appended_events).is_none() {
+        let appended_events = append_fields
+            .catch_panic_and_log_async(
+                FAILED_TO_APPEND,
+                append_events(
+                    &persistence.event_store,
+                    id,
+                    next_seq_no,
+                    encoded,
+                    persistence.timeout,
+                ),
+            )
+            .await;
+        if append_fields
+            .log_failure(FAILED_TO_APPEND, appended_events)
+            .is_none()
+        {
             drop_containing_panic(actor_id, VALUES_FAILED_TO_DROP, (state, events, thens));
             return Settlement::FailedBeforeDurable;
         }
 
-        let applied = catch_panic_and_log(actor_id, "actor failed to apply events", || {
+        let applied = append_fields.catch_panic_and_log("actor failed to apply events", || {
             apply_events(actor, state, events)
         });
         let Some(applied) = applied else {
@@ -766,7 +938,7 @@ where
     let ran = {
         let has_thens = !thens.is_empty();
         let run_thens = || {
-            catch_panic_and_log(actor_id, "actor continuation failed", || {
+            log_fields.catch_panic_and_log("actor continuation failed", || {
                 for then in thens {
                     then(&state);
                 }
@@ -781,7 +953,7 @@ where
     #[cfg(not(feature = "traces"))]
     let _ = handle_trace;
     #[cfg(not(feature = "traces"))]
-    let ran = catch_panic_and_log(actor_id, "actor continuation failed", || {
+    let ran = log_fields.catch_panic_and_log("actor continuation failed", || {
         for then in thens {
             then(&state);
         }
@@ -792,11 +964,12 @@ where
     }
 
     if appended {
+        let snapshot_fields = log_fields.with_next_seq_no(next_seq_no);
         let encoded = catch_unwind(AssertUnwindSafe(|| {
             encode_snapshot(actor, &persistence.codec, &state)
         }));
 
-        if let Some(Some(snapshot)) = warn_unless_snapshot_saved(actor_id, encoded) {
+        if let Some(Some(snapshot)) = snapshot_fields.warn_failure(SNAPSHOT_NOT_SAVED, encoded) {
             let saved = catch_unwind_async(save_snapshot(
                 &persistence.snapshot_store,
                 id,
@@ -805,7 +978,7 @@ where
                 persistence.timeout,
             ))
             .await;
-            warn_unless_snapshot_saved(actor_id, saved);
+            snapshot_fields.warn_failure(SNAPSHOT_NOT_SAVED, saved);
         }
     }
 
@@ -814,31 +987,6 @@ where
         next_seq_no,
         stop,
     })
-}
-
-fn warn_unless_snapshot_saved<T, E>(
-    actor_id: ActorId,
-    result: Result<Result<T, E>, Box<dyn Any + Send>>,
-) -> Option<T>
-where
-    E: Error,
-{
-    match result {
-        Ok(Ok(value)) => Some(value),
-
-        Ok(Err(error)) => {
-            dispose_error(actor_id, error, |error| {
-                warn!(%actor_id, error = error.as_chain(), "{SNAPSHOT_NOT_SAVED}");
-            });
-            None
-        }
-
-        Err(panic) => {
-            warn!(%actor_id, panic = %PanicPayload(panic.as_ref()), "{SNAPSHOT_NOT_SAVED}");
-            drop_panic_payload(Some(actor_id), panic);
-            None
-        }
-    }
 }
 
 async fn load_snapshot<S>(
@@ -897,7 +1045,11 @@ where
                 &stored.event.manifest,
                 stored.event.schema_version,
                 &stored.event.payload,
-            )?;
+            )
+            .map_err(|source| ReplayError::Decode {
+                seq_no: stored.seq_no,
+                source,
+            })?;
 
             let succ = next_seq_no.succ().ok_or(SeqNoOverflow {
                 seq_no: next_seq_no,

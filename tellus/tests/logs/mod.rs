@@ -1,10 +1,10 @@
-//! Captures the tracing events which name an actor, so a test can assert what tellus logged for
-//! it. One global subscriber serves every test of a binary, each test receiving the events of the
-//! actors it asked for.
+//! Captures the tracing events which carry a given value in a given field, e.g. the actor they
+//! name, so a test can assert what tellus logged for it. One global subscriber serves every test of
+//! a binary, each test receiving the events it asked for.
 
 use std::{
     collections::HashMap,
-    fmt::Debug,
+    fmt::{Debug, Display},
     sync::{Mutex, Once},
     time::Duration,
 };
@@ -22,27 +22,38 @@ use tracing_subscriber::{
 const TIMEOUT: Duration = Duration::from_secs(5);
 
 static SUBSCRIBER: Once = Once::new();
-static SINKS: Mutex<Vec<(String, mpsc::UnboundedSender<Fields>)>> = Mutex::new(Vec::new());
+static SINKS: Mutex<Vec<(&'static str, String, mpsc::UnboundedSender<Fields>)>> =
+    Mutex::new(Vec::new());
 
 /// The fields of one event by name, its level under `level` and its text under `message`.
 pub type Fields = HashMap<&'static str, String>;
 
-/// The events logged with the `actor_id` field naming one actor, in the order they were logged.
+/// The events logged with one value in one field, in the order they were logged.
 pub struct Logs(mpsc::UnboundedReceiver<Fields>);
 
 impl Logs {
-    /// Receive the events logged for the given actor from now on.
+    /// Receive the events logged for the given actor, the ones naming it in the field `actor_id`,
+    /// from now on.
     pub fn of(actor_id: ActorId) -> Self {
+        Self::with("actor_id", actor_id)
+    }
+
+    /// Receive the events logged with the given value in the given field from now on.
+    pub fn with<V>(field: &'static str, value: V) -> Self
+    where
+        V: Display,
+    {
         SUBSCRIBER.call_once(|| {
             tracing::subscriber::set_global_default(Registry::default().with(Capture))
                 .expect("no other global subscriber is set");
         });
 
         let (events_tx, events_rx) = mpsc::unbounded_channel();
-        SINKS
-            .lock()
-            .expect("the sinks are not poisoned")
-            .push((actor_id.to_string(), events_tx));
+        SINKS.lock().expect("the sinks are not poisoned").push((
+            field,
+            value.to_string(),
+            events_tx,
+        ));
         Self(events_rx)
     }
 
@@ -72,13 +83,13 @@ where
     fn on_event(&self, event: &Event<'_>, _: Context<'_, S>) {
         let mut fields = Fields::new();
         event.record(&mut Recorder(&mut fields));
-        let Some(actor_id) = fields.get("actor_id").cloned() else {
-            return;
-        };
         fields.insert("level", event.metadata().level().to_string());
 
         let sinks = SINKS.lock().expect("the sinks are not poisoned");
-        for (_, sink) in sinks.iter().filter(|(id, _)| *id == actor_id) {
+        for (_, _, sink) in sinks
+            .iter()
+            .filter(|(field, value, _)| fields.get(field) == Some(value))
+        {
             let _ = sink.send(fields.clone());
         }
     }

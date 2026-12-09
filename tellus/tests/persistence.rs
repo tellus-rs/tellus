@@ -1,3 +1,6 @@
+mod logs;
+
+use crate::logs::{Fields, Logs};
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{
@@ -8,7 +11,7 @@ use std::{
     num::{NonZeroU32, NonZeroUsize},
     panic,
     sync::{
-        Arc, Mutex, Once,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst},
         mpsc as std_mpsc,
     },
@@ -31,7 +34,6 @@ use tokio::{
 const TIMEOUT: Duration = Duration::from_secs(5);
 const STORE_TIMEOUT: Duration = Duration::from_secs(1);
 
-static TRACING: Once = Once::new();
 static DECODE_PANICS: AtomicUsize = AtomicUsize::new(0);
 
 /// Replay reconstructs the live state: a counter increments across single and atomic multi-event
@@ -201,7 +203,8 @@ async fn recovery_reads_across_the_replay_page_boundary() {
 }
 
 /// A failure to save a snapshot never fails the actor: commands keep settling, and with no
-/// snapshot stored the next recovery seeds via `init` and replays in full.
+/// snapshot stored the next recovery seeds via `init` and replays in full. The failure is logged
+/// with the persistence ID and the snapshot's next sequence number.
 #[tokio::test]
 async fn a_failed_snapshot_save_never_fails_the_actor() {
     let store = FaultyStore::default().with_failing_saves();
@@ -211,6 +214,7 @@ async fn a_failed_snapshot_save_never_fails_the_actor() {
         Counter::new("8", probe_tx.clone()).with_snapshot_every(1),
         Persistence::new(store.clone()).with_snapshot_store(store.clone()),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     system.root().tell(Command::Increment(1));
     system.root().tell(Command::Increment(2));
     let count = system
@@ -219,6 +223,18 @@ async fn a_failed_snapshot_save_never_fails_the_actor() {
         .await
         .expect("no reply to first get");
     assert_eq!(count, 3);
+    let not_saved = assert_logged(
+        &mut logs,
+        "snapshot not saved",
+        "WARN",
+        "8",
+        Some(("next_seq_no", 1)),
+    )
+    .await;
+    assert_eq!(
+        not_saved.get("error").map(String::as_str),
+        Some("injected store failure")
+    );
 
     system.root().tell(Command::Stop);
     assert_terminates(system, "first incarnation did not terminate").await;
@@ -253,11 +269,13 @@ async fn a_failed_snapshot_save_never_fails_the_actor() {
 }
 
 /// A snapshot offered without a configured snapshot store is dropped, not a failure: commands
-/// keep settling and every recovery replays in full.
+/// keep settling and every recovery replays in full. The drop is logged with the persistence ID
+/// and the snapshot's next sequence number.
 #[tokio::test]
 async fn an_offered_snapshot_without_a_store_is_dropped() {
     let store = FaultyStore::default();
     let (probe_tx, mut probe_rx) = mpsc::unbounded_channel();
+    let mut logs = Logs::with("persistence_id", persistence_id("9"));
 
     let system = ActorSystem::event_sourced(
         Counter::new("9", probe_tx.clone()).with_snapshot_every(1),
@@ -270,6 +288,14 @@ async fn an_offered_snapshot_without_a_store_is_dropped() {
         .await
         .expect("no reply to first get");
     assert_eq!(count, 1);
+    assert_logged(
+        &mut logs,
+        "snapshot dropped, no snapshot store configured",
+        "WARN",
+        "9",
+        Some(("next_seq_no", 1)),
+    )
+    .await;
 
     system.root().tell(Command::Stop);
     assert_terminates(system, "first incarnation did not terminate").await;
@@ -396,7 +422,8 @@ async fn continuations_never_run_on_replay() {
 
 /// A stale append is fenced: an event appended by another writer makes the actor's next append
 /// conflict, the conflict goes through supervision, and the restarted actor replays onto the
-/// winner's events instead of overwriting them; the conflicting command is consumed.
+/// winner's events instead of overwriting them; the conflicting command is consumed. The conflict
+/// is logged with the persistence ID and the next sequence number the append claimed.
 #[tokio::test]
 async fn append_conflict_restarts_onto_the_winners_events() {
     let store = FaultyStore::default();
@@ -407,6 +434,7 @@ async fn append_conflict_restarts_onto_the_winners_events() {
         Persistence::new(store.clone()),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
 
     system.root().tell(Command::Increment(1));
     loop {
@@ -433,6 +461,18 @@ async fn append_conflict_restarts_onto_the_winners_events() {
     assert_eq!(
         recv(&mut probe_rx, "no recovered probe after the conflict").await,
         Probe::Recovered
+    );
+    let conflict = assert_logged(
+        &mut logs,
+        "actor failed to append events",
+        "ERROR",
+        "4",
+        Some(("next_seq_no", 1)),
+    )
+    .await;
+    assert_eq!(
+        conflict.get("error").map(String::as_str),
+        Some("append at a next sequence number not matching the stream head")
     );
 
     let count = system
@@ -579,7 +619,8 @@ async fn a_failed_append_discards_the_stash_requests_of_its_command() {
 
 /// A store panic on append, like a store error, is an actor failure: supervision restarts the
 /// actor instead of the panic unwinding its task, replay reconciles with the store, and the
-/// command whose append panicked is consumed.
+/// command whose append panicked is consumed. The panic is logged with the persistence ID and the
+/// next sequence number the append claimed.
 #[tokio::test]
 async fn an_append_store_panic_restarts_and_consumes_the_command() {
     let store = FaultyStore::default().with_append_panics(1);
@@ -590,6 +631,7 @@ async fn an_append_store_panic_restarts_and_consumes_the_command() {
         Persistence::new(store.clone()),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     assert_eq!(recv(&mut probe_rx, "no init probe").await, Probe::Init);
     assert_eq!(
         recv(&mut probe_rx, "no recovered probe").await,
@@ -612,6 +654,18 @@ async fn an_append_store_panic_restarts_and_consumes_the_command() {
         )
         .await,
         Probe::Recovered
+    );
+    let panicked = assert_logged(
+        &mut logs,
+        "actor failed to append events",
+        "ERROR",
+        "12",
+        Some(("next_seq_no", 0)),
+    )
+    .await;
+    assert_eq!(
+        panicked.get("panic").map(String::as_str),
+        Some("append panicked")
     );
 
     let count = system
@@ -778,7 +832,8 @@ async fn a_stop_during_the_last_stretch_of_recovery_skips_recovered() {
 
 /// A command whose events would advance the stream beyond the last position fails the actor
 /// before anything is appended, even with a store which would accept the append: a saturating
-/// position would have stored the event at `u64::MAX` and carried on.
+/// position would have stored the event at `u64::MAX` and carried on. The failure is logged with
+/// the persistence ID and the next sequence number the append would have claimed.
 #[tokio::test]
 async fn a_command_beyond_the_last_position_fails_without_appending() {
     let store = LastPositionStore::default();
@@ -788,6 +843,7 @@ async fn a_command_beyond_the_last_position_fails_without_appending() {
         Counter::new("last-position", probe_tx),
         Persistence::new(store.clone()).with_snapshot_store(store.clone()),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     assert_eq!(
         recv(&mut probe_rx, "no init from snapshot probe").await,
         Probe::InitFromSnapshot
@@ -804,10 +860,23 @@ async fn a_command_beyond_the_last_position_fails_without_appending() {
     );
     assert_terminates(system, "the overflowing command must fail the actor").await;
     assert_eq!(*store.appended.lock().expect("appended lock poisoned"), 0);
+    let overflow = assert_logged(
+        &mut logs,
+        "actor failed to append events",
+        "ERROR",
+        "last-position",
+        Some(("next_seq_no", u64::MAX)),
+    )
+    .await;
+    assert_eq!(
+        overflow.get("error").map(String::as_str),
+        Some("sequence number 18446744073709551615 cannot advance by 1")
+    );
 }
 
 /// Recovery fails at an event stored at `u64::MAX`, since replay cannot advance past it, rather
-/// than resuming at a position it has already applied.
+/// than resuming at a position it has already applied. The failure is logged with the persistence
+/// ID and the sequence number of that event.
 #[tokio::test]
 async fn recovery_fails_at_an_event_at_the_last_position() {
     let store = LastPositionStore {
@@ -820,6 +889,7 @@ async fn recovery_fails_at_an_event_at_the_last_position() {
         Counter::new("last-position", probe_tx),
         Persistence::new(store.clone()).with_snapshot_store(store),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     assert_eq!(
         recv(&mut probe_rx, "no init from snapshot probe").await,
         Probe::InitFromSnapshot
@@ -829,10 +899,23 @@ async fn recovery_fails_at_an_event_at_the_last_position() {
         probe_rx.try_recv().is_err(),
         "recovery must fail before `recovered` runs"
     );
+    let overflow = assert_logged(
+        &mut logs,
+        "actor failed to recover",
+        "ERROR",
+        "last-position",
+        Some(("seq_no", u64::MAX)),
+    )
+    .await;
+    assert_eq!(
+        overflow.get("error").map(String::as_str),
+        Some("sequence number 18446744073709551615 cannot advance by 1")
+    );
 }
 
 /// A failure of `recovered` is an ordinary startup failure: under `Restart` the next attempt
-/// runs recovery again, and once `recovered` succeeds the actor handles commands normally.
+/// runs recovery again, and once `recovered` succeeds the actor handles commands normally. The
+/// failure is logged with the persistence ID.
 #[tokio::test]
 async fn a_recovered_failure_restarts_into_a_working_actor() {
     let store = FaultyStore::default();
@@ -843,6 +926,7 @@ async fn a_recovered_failure_restarts_into_a_working_actor() {
         Persistence::new(store.clone()),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     assert_eq!(recv(&mut probe_rx, "no init probe").await, Probe::Init);
     assert_eq!(
         recv(&mut probe_rx, "no init probe after restart").await,
@@ -852,6 +936,8 @@ async fn a_recovered_failure_restarts_into_a_working_actor() {
         recv(&mut probe_rx, "no recovered probe").await,
         Probe::Recovered
     );
+    let failed = assert_logged(&mut logs, "actor failed to recover", "ERROR", "11", None).await;
+    assert_eq!(failed.get("error").map(String::as_str), Some("boom"));
 
     system.root().tell(Command::Increment(1));
     let count = system
@@ -1293,7 +1379,8 @@ async fn unwatch_drops_an_enqueued_terminated_signal() {
 }
 
 /// An undecodable snapshot is not a failure: it is discarded, recovery falls back to full
-/// replay seeded by `init`, and the state still comes out right.
+/// replay seeded by `init`, and the state still comes out right. The discard is logged with the
+/// persistence ID and the snapshot's next sequence number.
 #[tokio::test]
 async fn undecodable_snapshot_falls_back_to_full_replay() {
     let store = FaultyStore::default();
@@ -1327,10 +1414,23 @@ async fn undecodable_snapshot_falls_back_to_full_replay() {
         Counter::new("7", probe_tx),
         Persistence::new(store.clone()).with_snapshot_store(store.clone()),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     assert_eq!(recv(&mut probe_rx, "no init probe").await, Probe::Init);
     assert_eq!(
         recv(&mut probe_rx, "no recovered probe").await,
         Probe::Recovered
+    );
+    let discarded = assert_logged(
+        &mut logs,
+        "snapshot discarded, replaying in full",
+        "WARN",
+        "7",
+        Some(("next_seq_no", 2)),
+    )
+    .await;
+    assert_eq!(
+        discarded.get("error").map(String::as_str),
+        Some("unsupported schema version 99 for manifest count")
     );
 
     let count = system
@@ -1345,7 +1445,8 @@ async fn undecodable_snapshot_falls_back_to_full_replay() {
 }
 
 /// A history the current code cannot decode is a recovery failure: under the default `Stop`
-/// strategy the actor stops without ever running `recovered`, and its watchers learn about it.
+/// strategy the actor stops without ever running `recovered`, and its watchers learn about it. The
+/// failure is logged with the persistence ID and the sequence number of the undecodable event.
 #[tokio::test]
 async fn undecodable_history_stops_the_actor() {
     let store = FaultyStore::default();
@@ -1357,18 +1458,34 @@ async fn undecodable_history_stops_the_actor() {
         .append(
             &id,
             SeqNo::ZERO,
-            vec![EncodedEvent {
-                manifest: Increased::MANIFEST.into(),
-                schema_version: SchemaVersion::new(99),
-                payload: Vec::new(),
-            }],
+            vec![
+                encoded(&Increased(1)),
+                EncodedEvent {
+                    manifest: Increased::MANIFEST.into(),
+                    schema_version: SchemaVersion::new(99),
+                    payload: Vec::new(),
+                },
+            ],
         )
         .await
-        .expect("the seeded event is appended");
+        .expect("the seeded events are appended");
 
     let system =
         ActorSystem::event_sourced(Counter::new("6", probe_tx), Persistence::new(store.clone()));
+    let mut logs = Logs::of(system.root().actor_id());
     assert_terminates(system, "the actor must stop on an undecodable history").await;
+    let failed = assert_logged(
+        &mut logs,
+        "actor failed to recover",
+        "ERROR",
+        "6",
+        Some(("seq_no", 1)),
+    )
+    .await;
+    assert_eq!(
+        failed.get("error").map(String::as_str),
+        Some("event not decodable: unsupported schema version 99 for manifest increased")
+    );
 
     let mut probes = Vec::new();
     while let Ok(probe) = probe_rx.try_recv() {
@@ -1519,7 +1636,6 @@ fn encoded(event: &Increased) -> EncodedEvent {
 /// unwind.
 #[tokio::test]
 async fn a_panicking_append_error_is_contained() {
-    init_tracing();
     let store = FaultyStore::default()
         .with_append_failures(1)
         .with_panicking_errors();
@@ -1530,6 +1646,7 @@ async fn a_panicking_append_error_is_contained() {
         Persistence::new(store.clone()),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     assert_eq!(recv(&mut probe_rx, "no init probe").await, Probe::Init);
     assert_eq!(
         recv(&mut probe_rx, "no recovered probe").await,
@@ -1545,6 +1662,7 @@ async fn a_panicking_append_error_is_contained() {
         recv(&mut probe_rx, "no init probe after the failed append").await,
         Probe::Init
     );
+    logs.until("error failed to display").await;
     assert!(
         store.error_hooks().displayed.load(SeqCst),
         "the error was not displayed"
@@ -1562,7 +1680,6 @@ async fn a_panicking_append_error_is_contained() {
 /// panic: the actor keeps handling commands without restarting.
 #[tokio::test]
 async fn a_panicking_snapshot_save_error_keeps_the_actor_running() {
-    init_tracing();
     let store = FaultyStore::default()
         .with_failing_saves()
         .with_panicking_errors();
@@ -1572,6 +1689,7 @@ async fn a_panicking_snapshot_save_error_keeps_the_actor_running() {
         Counter::new("20", probe_tx).with_snapshot_every(1),
         Persistence::new(store.clone()).with_snapshot_store(store.clone()),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     system.root().tell(Command::Increment(1));
     system.root().tell(Command::Increment(2));
     let count = system
@@ -1580,6 +1698,7 @@ async fn a_panicking_snapshot_save_error_keeps_the_actor_running() {
         .await
         .expect("no reply to get");
     assert_eq!(count, 3);
+    logs.until("error failed to display").await;
     assert!(
         store.error_hooks().displayed.load(SeqCst),
         "the error was not displayed"
@@ -1740,7 +1859,8 @@ async fn all_events_of_an_effect_go_into_one_append() {
 }
 
 /// A panic in `handle` is an actor failure: supervision restarts the actor instead of the panic
-/// unwinding its task, and the command is consumed without an event.
+/// unwinding its task, and the command is consumed without an event. The panic is logged with the
+/// persistence ID.
 #[tokio::test]
 async fn a_panic_in_handle_restarts_and_consumes_the_command() {
     let store = FaultyStore::default();
@@ -1751,6 +1871,7 @@ async fn a_panic_in_handle_restarts_and_consumes_the_command() {
         Persistence::new(store.clone()),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     system.root().tell(Command::Increment(1));
     for expected in [
         Probe::Init,
@@ -1764,6 +1885,11 @@ async fn a_panic_in_handle_restarts_and_consumes_the_command() {
             expected
         );
     }
+    let failed = assert_logged(&mut logs, "actor failed", "ERROR", "handle-panics", None).await;
+    assert_eq!(
+        failed.get("panic").map(String::as_str),
+        Some("handle panics on purpose")
+    );
     assert_eq!(ask_count(&system).await, 0);
 
     system.root().tell(Command::Stop);
@@ -1777,7 +1903,8 @@ async fn a_panic_in_handle_restarts_and_consumes_the_command() {
 }
 
 /// A panic in `apply` after the append is an actor failure, here under `Stop`, and the event stays
-/// durable: the actor terminates without settling the command, and the store holds the event.
+/// durable: the actor terminates without settling the command, and the store holds the event. The
+/// panic is logged with the persistence ID and the next sequence number the append claimed.
 #[tokio::test]
 async fn a_panic_in_apply_fails_the_actor_with_its_event_durable() {
     let store = FaultyStore::default();
@@ -1787,8 +1914,21 @@ async fn a_panic_in_apply_fails_the_actor_with_its_event_durable() {
         Fragile::new("apply-panics", Fault::ApplyPanics, probe_tx),
         Persistence::new(store.clone()),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     system.root().tell(Command::Increment(1));
     assert_terminates(system, "the panic in apply must stop the actor").await;
+    let panicked = assert_logged(
+        &mut logs,
+        "actor failed to apply events",
+        "ERROR",
+        "apply-panics",
+        Some(("next_seq_no", 0)),
+    )
+    .await;
+    assert_eq!(
+        panicked.get("panic").map(String::as_str),
+        Some("apply panics on purpose")
+    );
 
     assert_eq!(
         received(&mut probe_rx),
@@ -1801,7 +1941,8 @@ async fn a_panic_in_apply_fails_the_actor_with_its_event_durable() {
 }
 
 /// A panicking continuation fails the actor. Its event stays durable, and the continuation after
-/// it is lost: the restarted actor replays the event, while `Settled` is never probed.
+/// it is lost: the restarted actor replays the event, while `Settled` is never probed. The panic is
+/// logged with the persistence ID.
 #[tokio::test]
 async fn a_panicking_continuation_fails_the_actor_and_loses_the_later_ones() {
     let store = FaultyStore::default();
@@ -1812,6 +1953,7 @@ async fn a_panicking_continuation_fails_the_actor_and_loses_the_later_ones() {
         Persistence::new(store.clone()),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     system.root().tell(Command::Increment(1));
     for expected in [
         Probe::Init,
@@ -1825,6 +1967,18 @@ async fn a_panicking_continuation_fails_the_actor_and_loses_the_later_ones() {
             expected
         );
     }
+    let failed = assert_logged(
+        &mut logs,
+        "actor continuation failed",
+        "ERROR",
+        "then-panics",
+        None,
+    )
+    .await;
+    assert_eq!(
+        failed.get("panic").map(String::as_str),
+        Some("a continuation panics on purpose")
+    );
     assert_eq!(ask_count(&system).await, 1);
 
     system.root().tell(Command::Stop);
@@ -1833,7 +1987,8 @@ async fn a_panicking_continuation_fails_the_actor_and_loses_the_later_ones() {
 }
 
 /// A failure to encode an event is an actor failure: supervision restarts the actor, and nothing
-/// is appended.
+/// is appended. The failure is logged with the persistence ID and the next sequence number the
+/// append would have claimed.
 #[tokio::test]
 async fn an_event_encode_failure_restarts_and_appends_nothing() {
     let store = FaultyStore::default();
@@ -1844,6 +1999,7 @@ async fn an_event_encode_failure_restarts_and_appends_nothing() {
         Persistence::new(store.clone()).with_codec(Failing),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     system.root().tell(Command::Increment(1));
     for expected in [
         Probe::Init,
@@ -1857,6 +2013,18 @@ async fn an_event_encode_failure_restarts_and_appends_nothing() {
             expected
         );
     }
+    let failed = assert_logged(
+        &mut logs,
+        "actor failed to encode events",
+        "ERROR",
+        "unencodable",
+        Some(("next_seq_no", 0)),
+    )
+    .await;
+    assert_eq!(
+        failed.get("error").map(String::as_str),
+        Some("value not encodable: boom")
+    );
 
     system.root().tell(Command::Stop);
     assert_terminates(system, "system did not terminate").await;
@@ -1865,15 +2033,21 @@ async fn an_event_encode_failure_restarts_and_appends_nothing() {
 
 /// A failing or panicking `snapshot` is a failed snapshot save, which never fails the actor:
 /// commands keep settling, and the actor never restarts. That holds for a panic payload whose
-/// destructor panics, too.
+/// destructor panics, too. The failure is logged with the persistence ID and the next sequence
+/// number of the snapshot.
 #[tokio::test]
 async fn a_failing_snapshot_never_fails_the_actor() {
-    for (entity_id, fault) in [
-        ("snapshot-fails", Fault::SnapshotFails),
-        ("snapshot-panics", Fault::SnapshotPanics),
+    for (entity_id, fault, (field, text)) in [
+        ("snapshot-fails", Fault::SnapshotFails, ("error", "boom")),
+        (
+            "snapshot-panics",
+            Fault::SnapshotPanics,
+            ("panic", "snapshot panics on purpose"),
+        ),
         (
             "snapshot-panics-with-panicking-payload",
             Fault::SnapshotPanicsWithPanickingPayload,
+            ("panic", "<non-string panic payload>"),
         ),
     ] {
         let store = FaultyStore::default();
@@ -1884,9 +2058,19 @@ async fn a_failing_snapshot_never_fails_the_actor() {
             Persistence::new(store.clone()).with_snapshot_store(store.clone()),
             restart_config(),
         );
+        let mut logs = Logs::of(system.root().actor_id());
         system.root().tell(Command::Increment(1));
         system.root().tell(Command::Increment(2));
         assert_eq!(ask_count(&system).await, 3, "{fault:?}");
+        let not_saved = assert_logged(
+            &mut logs,
+            "snapshot not saved",
+            "WARN",
+            entity_id,
+            Some(("next_seq_no", 1)),
+        )
+        .await;
+        assert_eq!(not_saved.get(field).map(String::as_str), Some(text));
 
         system.root().tell(Command::Stop);
         assert_terminates(system, "system did not terminate").await;
@@ -1902,7 +2086,8 @@ async fn a_failing_snapshot_never_fails_the_actor() {
 }
 
 /// A failing `init` is a deterministic recovery failure: every restart fails identically, so it
-/// escalates through the restart limit of five to a stop.
+/// escalates through the restart limit of five to a stop. The failure is logged with the
+/// persistence ID.
 #[tokio::test]
 async fn a_failing_init_escalates_through_the_restart_limit() {
     let (probe_tx, mut probe_rx) = mpsc::unbounded_channel();
@@ -1912,12 +2097,23 @@ async fn a_failing_init_escalates_through_the_restart_limit() {
         Persistence::new(FaultyStore::default()),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     assert_terminates(system, "the failing init must escalate to a stop").await;
     assert_eq!(received(&mut probe_rx), [Probe::Init; 6]);
+    let failed = assert_logged(
+        &mut logs,
+        "actor failed to recover",
+        "ERROR",
+        "init-fails",
+        None,
+    )
+    .await;
+    assert_eq!(failed.get("error").map(String::as_str), Some("boom"));
 }
 
 /// A failing `init_from_snapshot` escalates through the restart limit like a failing `init`,
-/// rather than falling back to `init` and a full replay as an undecodable snapshot does.
+/// rather than falling back to `init` and a full replay as an undecodable snapshot does. The
+/// failure is logged with the persistence ID and the snapshot's next sequence number.
 #[tokio::test]
 async fn a_failing_init_from_snapshot_escalates_without_replaying_in_full() {
     let store = FaultyStore::default();
@@ -1933,6 +2129,7 @@ async fn a_failing_init_from_snapshot_escalates_without_replaying_in_full() {
         Persistence::new(store.clone()).with_snapshot_store(store.clone()),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     assert_terminates(
         system,
         "the failing init_from_snapshot must escalate to a stop",
@@ -1940,10 +2137,20 @@ async fn a_failing_init_from_snapshot_escalates_without_replaying_in_full() {
     .await;
     assert_eq!(received(&mut probe_rx), [Probe::InitFromSnapshot; 6]);
     assert_eq!(store.reads(), []);
+    let failed = assert_logged(
+        &mut logs,
+        "actor failed to recover",
+        "ERROR",
+        "init-from-snapshot-fails",
+        Some(("next_seq_no", 0)),
+    )
+    .await;
+    assert_eq!(failed.get("error").map(String::as_str), Some("boom"));
 }
 
 /// A panic in `apply` during replay is a deterministic recovery failure: it escalates through the
-/// restart limit to a stop instead of unwinding the actor's task, and `recovered` never runs.
+/// restart limit to a stop instead of unwinding the actor's task, and `recovered` never runs. The
+/// panic is logged with the persistence ID and the sequence number its page was read from.
 #[tokio::test]
 async fn a_panic_in_apply_during_replay_escalates_through_the_restart_limit() {
     let store = FaultyStore::default();
@@ -1963,12 +2170,26 @@ async fn a_panic_in_apply_during_replay_escalates_through_the_restart_limit() {
         Persistence::new(store),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     assert_terminates(system, "the panic in replay must escalate to a stop").await;
     assert_eq!(received(&mut probe_rx), [Probe::Init; 6]);
+    let panicked = assert_logged(
+        &mut logs,
+        "actor failed to recover",
+        "ERROR",
+        "replay-panics",
+        Some(("from_seq_no", 0)),
+    )
+    .await;
+    assert_eq!(
+        panicked.get("panic").map(String::as_str),
+        Some("apply panics on purpose")
+    );
 }
 
 /// A stored event whose sequence number is not the next one expected is a deterministic recovery
-/// failure: it escalates through the restart limit to a stop, and `recovered` never runs.
+/// failure: it escalates through the restart limit to a stop, and `recovered` never runs. The
+/// failure is logged with the persistence ID and the sequence number of that event.
 #[tokio::test]
 async fn a_sequence_gap_escalates_through_the_restart_limit() {
     let (probe_tx, mut probe_rx) = mpsc::unbounded_channel();
@@ -1978,12 +2199,26 @@ async fn a_sequence_gap_escalates_through_the_restart_limit() {
         Persistence::new(GapStore),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     assert_terminates(system, "the gap must escalate to a stop").await;
     assert_eq!(received(&mut probe_rx), [Probe::Init; 6]);
+    let failed = assert_logged(
+        &mut logs,
+        "actor failed to recover",
+        "ERROR",
+        "gap",
+        Some(("seq_no", 2)),
+    )
+    .await;
+    assert_eq!(
+        failed.get("error").map(String::as_str),
+        Some("event stream gap: sequence number 2, expected 1")
+    );
 }
 
 /// A failing read is an ordinary startup failure: under `Restart` the next attempt recovers, and
-/// the actor handles commands.
+/// the actor handles commands. The failure is logged with the persistence ID and the sequence
+/// number the read started at.
 #[tokio::test]
 async fn a_failing_read_fails_recovery_into_supervision() {
     let store = FaultyStore::default().with_failing_reads(1);
@@ -1994,12 +2229,25 @@ async fn a_failing_read_fails_recovery_into_supervision() {
         Persistence::new(store),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     for expected in [Probe::Init, Probe::Init, Probe::Recovered] {
         assert_eq!(
             recv(&mut probe_rx, "no probe around the failed read").await,
             expected
         );
     }
+    let failed = assert_logged(
+        &mut logs,
+        "actor failed to recover",
+        "ERROR",
+        "failing-read",
+        Some(("from_seq_no", 0)),
+    )
+    .await;
+    assert_eq!(
+        failed.get("error").map(String::as_str),
+        Some("injected store failure")
+    );
     system.root().tell(Command::Increment(1));
     assert_eq!(ask_count(&system).await, 1);
 
@@ -2007,9 +2255,65 @@ async fn a_failing_read_fails_recovery_into_supervision() {
     assert_terminates(system, "system did not terminate").await;
 }
 
+/// A panicking read fails recovery like a failing one: under `Restart` the next attempt recovers,
+/// and the actor handles commands. The panic is logged with the persistence ID and the sequence
+/// number the read started at, here the one a snapshot resumes replay at.
+#[tokio::test]
+async fn a_panicking_read_fails_recovery_into_supervision() {
+    let store = FaultyStore::default();
+    store
+        .inner()
+        .save(
+            &persistence_id("panicking-read"),
+            SeqNo::new(3),
+            EncodedSnapshot {
+                manifest: Count::MANIFEST.into(),
+                schema_version: Count::VERSION,
+                payload: Cbor.encode(&Count(7)).expect("the snapshot is encodable"),
+            },
+        )
+        .await
+        .expect("the seeded snapshot is saved");
+    let store = store.with_panicking_reads(1);
+    let (probe_tx, mut probe_rx) = mpsc::unbounded_channel();
+
+    let system = ActorSystem::event_sourced_with_config(
+        Counter::new("panicking-read", probe_tx),
+        Persistence::new(store.clone()).with_snapshot_store(store),
+        restart_config(),
+    );
+    let mut logs = Logs::of(system.root().actor_id());
+    for expected in [
+        Probe::InitFromSnapshot,
+        Probe::InitFromSnapshot,
+        Probe::Recovered,
+    ] {
+        assert_eq!(
+            recv(&mut probe_rx, "no probe around the panicked read").await,
+            expected
+        );
+    }
+    let panicked = assert_logged(
+        &mut logs,
+        "actor failed to recover",
+        "ERROR",
+        "panicking-read",
+        Some(("from_seq_no", 3)),
+    )
+    .await;
+    assert_eq!(
+        panicked.get("panic").map(String::as_str),
+        Some("read panicked")
+    );
+    assert_eq!(ask_count(&system).await, 7);
+
+    system.root().tell(Command::Stop);
+    assert_terminates(system, "system did not terminate").await;
+}
+
 /// A failing snapshot load fails recovery into supervision rather than being traded for full
 /// replay: the failed attempt neither seeds via `init` nor reads, and the next attempt loads the
-/// snapshot.
+/// snapshot. The failure is logged with the persistence ID.
 #[tokio::test]
 async fn a_failing_snapshot_load_fails_recovery_instead_of_replaying_in_full() {
     let store = FaultyStore::default();
@@ -2022,17 +2326,117 @@ async fn a_failing_snapshot_load_fails_recovery_instead_of_replaying_in_full() {
         Persistence::new(store.clone()).with_snapshot_store(store.clone()),
         restart_config(),
     );
+    let mut logs = Logs::of(system.root().actor_id());
     for expected in [Probe::InitFromSnapshot, Probe::Recovered] {
         assert_eq!(
             recv(&mut probe_rx, "no probe around the failed load").await,
             expected
         );
     }
+    let failed = assert_logged(
+        &mut logs,
+        "actor failed to recover",
+        "ERROR",
+        "failing-load",
+        None,
+    )
+    .await;
+    assert_eq!(
+        failed.get("error").map(String::as_str),
+        Some("injected store failure")
+    );
     assert_eq!(ask_count(&system).await, 7);
     assert_eq!(store.reads(), [SeqNo::ZERO]);
 
     system.root().tell(Command::Stop);
     assert_terminates(system, "system did not terminate").await;
+}
+
+/// A panicking snapshot load fails recovery into supervision like a failing one: the next attempt
+/// loads the snapshot. The panic is logged with the persistence ID.
+#[tokio::test]
+async fn a_panicking_snapshot_load_fails_recovery_into_supervision() {
+    let store = FaultyStore::default();
+    seed_snapshot(&store, "panicking-load", Count(7)).await;
+    let store = store.with_panicking_loads(1);
+    let (probe_tx, mut probe_rx) = mpsc::unbounded_channel();
+
+    let system = ActorSystem::event_sourced_with_config(
+        Counter::new("panicking-load", probe_tx),
+        Persistence::new(store.clone()).with_snapshot_store(store),
+        restart_config(),
+    );
+    let mut logs = Logs::of(system.root().actor_id());
+    for expected in [Probe::InitFromSnapshot, Probe::Recovered] {
+        assert_eq!(
+            recv(&mut probe_rx, "no probe around the panicked load").await,
+            expected
+        );
+    }
+    let panicked = assert_logged(
+        &mut logs,
+        "actor failed to recover",
+        "ERROR",
+        "panicking-load",
+        None,
+    )
+    .await;
+    assert_eq!(
+        panicked.get("panic").map(String::as_str),
+        Some("snapshot load panicked")
+    );
+    assert_eq!(ask_count(&system).await, 7);
+
+    system.root().tell(Command::Stop);
+    assert_terminates(system, "system did not terminate").await;
+}
+
+/// A panicking snapshot save is a failed snapshot save, which never fails the actor: commands keep
+/// settling. The panic is logged with the persistence ID and the snapshot's next sequence number.
+#[tokio::test]
+async fn a_panicking_snapshot_save_never_fails_the_actor() {
+    let store = FaultyStore::default().with_panicking_saves(1);
+    let (probe_tx, mut probe_rx) = mpsc::unbounded_channel();
+
+    let system = ActorSystem::event_sourced(
+        Counter::new("panicking-save", probe_tx).with_snapshot_every(1),
+        Persistence::new(store.clone()).with_snapshot_store(store.clone()),
+    );
+    let mut logs = Logs::of(system.root().actor_id());
+    system.root().tell(Command::Increment(1));
+    system.root().tell(Command::Increment(2));
+    assert_eq!(ask_count(&system).await, 3);
+    let not_saved = assert_logged(
+        &mut logs,
+        "snapshot not saved",
+        "WARN",
+        "panicking-save",
+        Some(("next_seq_no", 1)),
+    )
+    .await;
+    assert_eq!(
+        not_saved.get("panic").map(String::as_str),
+        Some("snapshot save panicked")
+    );
+    assert_eq!(
+        store
+            .inner()
+            .snapshot(&persistence_id("panicking-save"))
+            .map(|stored| stored.next_seq_no),
+        Some(SeqNo::new(2)),
+        "the save after the panicked one must store its snapshot"
+    );
+
+    system.root().tell(Command::Stop);
+    assert_terminates(system, "system did not terminate").await;
+    assert_eq!(
+        received(&mut probe_rx)
+            .iter()
+            .filter(|probe| **probe == Probe::Init)
+            .count(),
+        1,
+        "the panicked save must not restart the actor"
+    );
 }
 
 /// With `Persistence::with_codec(Json)` the stored payloads are readable JSON, and the next
@@ -2154,7 +2558,8 @@ async fn a_snapshot_nested_beyond_the_json_limit_is_discarded_at_every_recovery(
 }
 
 /// A snapshot whose decoding panics with a payload whose destructor panics is discarded like an
-/// undecodable one, and the recovery replays in full.
+/// undecodable one, and the recovery replays in full. The discard is logged with the persistence
+/// ID and the snapshot's next sequence number.
 #[tokio::test]
 async fn a_snapshot_decode_panicking_with_a_panicking_payload_is_discarded() {
     let store = FaultyStore::default();
@@ -2178,9 +2583,22 @@ async fn a_snapshot_decode_panicking_with_a_panicking_payload_is_discarded() {
         Holder::<DecodePanics>::new("snapshot-decode-panics", probe_tx),
         persistence,
     );
+    let mut logs = Logs::of(system.root().actor_id());
     let held = ask_held(&system, None).await;
     system.root().tell(HolderCommand::Stop);
     assert_terminates(system, "second incarnation did not terminate").await;
+    let discarded = assert_logged(
+        &mut logs,
+        "snapshot discarded, replaying in full",
+        "WARN",
+        "snapshot-decode-panics",
+        Some(("next_seq_no", 1)),
+    )
+    .await;
+    assert_eq!(
+        discarded.get("panic").map(String::as_str),
+        Some("<non-string panic payload>")
+    );
 
     assert_eq!(
         DECODE_PANICS.load(SeqCst),
@@ -2240,14 +2658,41 @@ async fn some_none_reads_back_as_none() {
     assert_some_none_reads_back_as_none(Json, "some-none-json").await;
 }
 
-/// Global, as a thread-local subscriber races with the callsite interest cache of parallel tests.
-fn init_tracing() {
-    TRACING.call_once(|| {
-        tracing::subscriber::set_global_default(
-            tracing_subscriber::fmt().with_test_writer().finish(),
-        )
-        .expect("no other global subscriber is set");
-    });
+/// Await the first event with the given message, assert its level and that it names the stream of
+/// the given entity and exactly the given position, and return it.
+async fn assert_logged(
+    logs: &mut Logs,
+    message: &str,
+    level: &str,
+    entity_id: &str,
+    position: Option<(&str, u64)>,
+) -> Fields {
+    let event = logs
+        .until(message)
+        .await
+        .pop()
+        .expect("`until` returns the event it waited for");
+    assert_eq!(
+        event.get("level").map(String::as_str),
+        Some(level),
+        "the level of {message:?}"
+    );
+    assert_eq!(
+        event.get("persistence_id"),
+        Some(&persistence_id(entity_id).to_string()),
+        "the persistence ID of {message:?}"
+    );
+    for field in ["seq_no", "from_seq_no", "next_seq_no"] {
+        let expected = position
+            .filter(|(name, _)| *name == field)
+            .map(|(_, seq_no)| seq_no.to_string());
+        assert_eq!(
+            event.get(field),
+            expected.as_ref(),
+            "the field {field} of {message:?}"
+        );
+    }
+    event
 }
 
 async fn recv<T>(probe_rx: &mut mpsc::UnboundedReceiver<T>, not_received: &str) -> T {
@@ -3160,9 +3605,10 @@ impl Actor for TimedParent {
 
 /// An [InMemoryStore] which can be made to misbehave: appends can be delayed, and fail, panic or
 /// hang a given number of times, or hang once their events are stored; reads, snapshot loads and
-/// snapshot saves can hang a given number of times, reads and snapshot loads can fail a given
-/// number of times, and snapshot saves can fail. Successful reads and every append are logged, so
-/// a test can assert which positions a replay asked for and how many events each append carried.
+/// snapshot saves can hang or panic a given number of times, reads and snapshot loads can fail a
+/// given number of times, and snapshot saves can fail. Successful reads and every append are
+/// logged, so a test can assert which positions a replay asked for and how many events each append
+/// carried.
 #[derive(Debug, Clone, Default)]
 struct FaultyStore {
     inner: InMemoryStore,
@@ -3175,10 +3621,13 @@ struct FaultyStore {
     hanging_appends: Arc<Mutex<u32>>,
     hanging_stored_appends: Arc<Mutex<u32>>,
     hanging_reads: Arc<Mutex<u32>>,
+    panicking_reads: Arc<Mutex<u32>>,
     failing_reads: Arc<Mutex<u32>>,
     hanging_loads: Arc<Mutex<u32>>,
+    panicking_loads: Arc<Mutex<u32>>,
     failing_loads: Arc<Mutex<u32>>,
     hanging_saves: Arc<Mutex<u32>>,
+    panicking_saves: Arc<Mutex<u32>>,
     fail_saves: bool,
     error_hooks: Arc<ErrorHooks>,
 }
@@ -3219,6 +3668,11 @@ impl FaultyStore {
         self
     }
 
+    fn with_panicking_reads(mut self, panics: u32) -> Self {
+        self.panicking_reads = Arc::new(Mutex::new(panics));
+        self
+    }
+
     fn with_failing_reads(mut self, failures: u32) -> Self {
         self.failing_reads = Arc::new(Mutex::new(failures));
         self
@@ -3229,6 +3683,11 @@ impl FaultyStore {
         self
     }
 
+    fn with_panicking_loads(mut self, panics: u32) -> Self {
+        self.panicking_loads = Arc::new(Mutex::new(panics));
+        self
+    }
+
     fn with_failing_loads(mut self, failures: u32) -> Self {
         self.failing_loads = Arc::new(Mutex::new(failures));
         self
@@ -3236,6 +3695,11 @@ impl FaultyStore {
 
     fn with_hanging_saves(mut self, hangs: u32) -> Self {
         self.hanging_saves = Arc::new(Mutex::new(hangs));
+        self
+    }
+
+    fn with_panicking_saves(mut self, panics: u32) -> Self {
+        self.panicking_saves = Arc::new(Mutex::new(panics));
         self
     }
 
@@ -3355,6 +3819,10 @@ impl EventStore for FaultyStore {
             pending::<()>().await;
         }
 
+        if take_fault(&self.panicking_reads) {
+            panic!("read panicked");
+        }
+
         if take_fault(&self.failing_reads) {
             return Err(self.error());
         }
@@ -3388,6 +3856,10 @@ impl SnapshotStore for FaultyStore {
             pending::<()>().await;
         }
 
+        if take_fault(&self.panicking_saves) {
+            panic!("snapshot save panicked");
+        }
+
         self.inner
             .save(id, next_seq_no, snapshot)
             .await
@@ -3397,6 +3869,10 @@ impl SnapshotStore for FaultyStore {
     async fn load(&self, id: &PersistenceId) -> Result<Option<StoredSnapshot>, Self::Error> {
         if take_fault(&self.hanging_loads) {
             pending::<()>().await;
+        }
+
+        if take_fault(&self.panicking_loads) {
+            panic!("snapshot load panicked");
         }
 
         if take_fault(&self.failing_loads) {

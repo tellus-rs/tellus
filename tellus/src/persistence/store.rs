@@ -117,7 +117,7 @@ impl SnapshotStore for NoSnapshots {
         next_seq_no: SeqNo,
         _snapshot: EncodedSnapshot,
     ) -> Result<(), Self::Error> {
-        warn!(%id, %next_seq_no, "snapshot dropped, no snapshot store configured");
+        warn!(persistence_id = %id, %next_seq_no, "snapshot dropped, no snapshot store configured");
 
         Ok(())
     }
