@@ -81,6 +81,11 @@ A future piped with `pipe_to_self` runs in a span named `piped`, with the field 
 parent is the span which piped it. The span runs from the `pipe_to_self` call until the future's
 task finishes, including time the task spends waiting to be scheduled.
 
+These spans cover `receive`, `handle`, a continuation and a piped future, so an application puts no
+`#[instrument]` or span of its own on them. To show a step of the handling on its own, it calls a
+function with `#[instrument]`, whose span becomes a child of the span tellus entered.
+[`how_to_trace_messages`](../tellus/examples/how_to/trace_messages.rs) computes a total that way.
+
 ### Causality
 
 Each item in the mailbox carries the trace of the span which sent it, captured by `tell`, `ask` and
@@ -102,8 +107,13 @@ starts a trace of its own. A message a host buffered continues the host's span w
 and an unstashed item the span which originally sent it. A terminated signal has no sender and
 carries no trace.
 
-An `ask` sends its request when its future is first polled. So the future, not its creation, must
-run inside the sending span, for example via `Instrument`:
+An `ask` sends its request when its future is first polled, usually at its first `.await`, and the
+request carries the trace of the span current then. Inside an `#[instrument]` async function, or a
+handler below a tracing middleware, that is the caller's span, and nothing more is needed. If the
+OpenTelemetry layer drops that span, the request carries the trace of its closest exported ancestor,
+as in [Setup](#setup). Code without a current span, such as `main`, attaches one with `Instrument`,
+never by holding the guard of `Span::enter` across the `.await`: while the future is suspended, the
+span stays entered on the thread, and other tasks running there are attributed to it.
 
 ```rust
 let total = system
@@ -112,6 +122,10 @@ let total = system
     .instrument(info_span!("checkout"))
     .await?;
 ```
+
+Without a current span, or with one whose trace tellus cannot find, the request carries no trace.
+The asked actor's span then starts a trace of its own: the work the ask causes still forms one
+trace, but the caller's side is missing.
 
 ### Across nodes
 

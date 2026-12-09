@@ -1,7 +1,8 @@
 //! How-to example for tracing messages with the `traces` feature: a checkout asks a cart actor,
 //! which forwards the request to a pricer child. tellus handles each message inside a span and
 //! carries the sender's trace with it, so the checkout, the cart and the pricer form one trace,
-//! which the OpenTelemetry stdout exporter prints.
+//! which the OpenTelemetry stdout exporter prints. The pricer computes the total in a function with
+//! `#[instrument]`, whose span is a child of the pricer's `receive` span.
 
 use anyhow::Context;
 use opentelemetry::trace::TracerProvider;
@@ -10,7 +11,7 @@ use std::time::Duration;
 use tellus::{
     Actor, ActorContext, ActorRef, ActorSystem, Control, Incoming, ReplyTo, Unstashed, Untimed,
 };
-use tracing::{Instrument, info_span};
+use tracing::{Instrument, info_span, instrument};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 // ANCHOR: main
@@ -91,7 +92,7 @@ impl Actor for Pricer {
         state: Self::State,
     ) -> Result<Control<Self::State>, Self::Error> {
         if let Incoming::Message(Price { items, reply_to }) = incoming {
-            reply_to.reply(items.iter().sum());
+            reply_to.reply(total(&items));
         }
         Ok(Control::Continue(state))
     }
@@ -101,5 +102,10 @@ impl Actor for Pricer {
 struct Price {
     items: Vec<u64>,
     reply_to: ReplyTo<u64>,
+}
+
+#[instrument]
+fn total(items: &[u64]) -> u64 {
+    items.iter().sum()
 }
 // ANCHOR_END: actors
