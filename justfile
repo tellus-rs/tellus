@@ -87,6 +87,22 @@ doc: _nightly
 
 all: check fmt lint test doc
 
+# cargo-minimal-versions rewrites every manifest and the lock while it runs. cargo refuses a default
+# member which is not a member, and the tool removes the private crates from `members` only.
+check-minimal-versions:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
+    workspace=$(mktemp -d "${TMPDIR:-/tmp}/tellus-minimal-versions.XXXXXX")
+    trap 'rm -rf "$workspace"' EXIT
+    shopt -s dotglob
+    for entry in *; do
+        [[ $entry == .git ]] || git check-ignore -q "$entry" || cp -pR "$entry" "$workspace"
+    done
+    grep -v '^default-members' Cargo.toml > "$workspace/Cargo.toml"
+    cd "$workspace"
+    cargo minimal-versions check --direct --ignore-private --workspace --each-feature
+
 bench:
     cargo bench -p tellus --bench messaging
     cargo bench -p tellus --features "persistence,persistence-in-memory" --bench persistence

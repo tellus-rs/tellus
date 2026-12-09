@@ -17,7 +17,7 @@ serde = [ "dep:serde" ]
 error-ext        = { workspace = true }
 futures-util     = { workspace = true, features = [ "alloc" ] }
 hickory-resolver = { version = "0.26" }
-serde            = { version = "1.0", features = [ "derive" ], optional = true }
+serde            = { version = "1.0.221", features = [ "derive" ], optional = true }
 thiserror        = { workspace = true }
 tellus           = { workspace = true, features = [ "cluster" ] }
 tracing          = { workspace = true, features = [ "std" ] }

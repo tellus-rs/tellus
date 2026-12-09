@@ -120,7 +120,8 @@ How tellus works internally, top-down with links into the implementation:
 
 The [justfile](justfile) defines the usual tasks; `just all` runs check, fmt, lint, test and doc.
 Check and lint run across the feature combinations, test across the ones which run tests
-differently. Check, lint and test need `cargo-hack`, and formatting needs `taplo` for TOML.
+differently. Check, lint and test need `cargo-hack`, `just check-minimal-versions` also needs
+`cargo-minimal-versions`, and formatting needs `taplo` for TOML.
 Formatting runs on nightly, since the rustfmt configuration uses unstable options, and so do doc
 and the doctests of `just test`.
 The justfile picks the nightly of the date `rustc --version` reports, which must be installed. The

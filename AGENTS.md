@@ -63,13 +63,13 @@ Tasks are defined in the [justfile](justfile):
   are kept by hand), worded as conditions (`Fails if ...`, `Implementations fail if ...`) directly
   under the heading, with consequences left to the prose.
 - `.cargo/config.toml` sets `K8S_OPENAPI_ENABLED_VERSION`, which `k8s-openapi` needs whenever
-  dev-dependencies are not built: plain `cargo check`, `cargo build`, `just doc` and
-  rust-analyzer. Only a binary may pick the Kubernetes version through a `v1_*` feature, so
-  `tellus-bootstrap-k8s` enables `latest` in its dev-dependency alone, which is what covers every
-  `--all-targets` run, while `tellus-cluster-demo`, being a binary, names `v1_37` itself. All
-  three must name the same version; a mismatch fails the build loudly. The one exception is
-  `release-plz.yml`, which sets it to 1.36 for release-plz, since the released crate serving as the
-  semver baseline may predate the version of `.cargo/config.toml`.
+  dev-dependencies are not built: plain `cargo check`, `cargo build`, `just doc`,
+  `just check-minimal-versions` and rust-analyzer. Only a binary may pick the Kubernetes version
+  through a `v1_*` feature, so `tellus-bootstrap-k8s` enables `latest` in its dev-dependency alone,
+  which is what covers every `--all-targets` run, while `tellus-cluster-demo`, being a binary,
+  names `v1_37` itself. All three must name the same version; a mismatch fails the build loudly.
+  The one exception is `release-plz.yml`, which sets it to 1.36 for release-plz, since the
+  released crate serving as the semver baseline may predate the version of `.cargo/config.toml`.
 - `just fmt`: formats Rust (nightly rustfmt, the justfile derives the matching nightly from the
   installed stable) and TOML (taplo). Plain `cargo fmt` is not enough; the rustfmt config uses
   unstable options. `just fmt-check` checks both without writing, and CI runs it.
@@ -93,6 +93,27 @@ Tasks are defined in the [justfile](justfile):
   the codec from `TELLUS_REMOTING_CODEC`, `postcard` when it is unset. Every spawned node inherits
   the variable. The recipe enables `traces`, so the trace scenario runs too. Neither `just all`
   nor CI runs it.
+- `just check-minimal-versions`: checks the published crates against the lowest versions their
+  requirements admit, with `cargo minimal-versions check --direct --ignore-private --workspace
+  --each-feature` ([cargo-minimal-versions](https://github.com/taiki-e/cargo-minimal-versions),
+  which runs cargo-hack). cargo-hack runs one `cargo check` per crate and feature set: no features,
+  each feature alone and all features. `--direct` resolves the requirements of the published crates
+  to their lowest versions and every other dependency to its highest. The tool drops the
+  dev-dependencies and the private crates, so tests, examples and benches are not checked. It
+  rewrites the manifests and `Cargo.lock` while it runs, so the recipe runs it in a temporary copy
+  of the work tree, which leaves out `.git` and every top-level entry git ignores, such as
+  `target`. The recipe removes the copy on exit. No tracked file changes, even when the run is
+  interrupted. The copy keeps the files' modification times. The run builds into
+  `CARGO_TARGET_DIR`, by default the work tree's `target`, so a second run reuses the artifacts of
+  the first. The tool removes the private crates from `members` only. cargo refuses a default
+  member which is not a member, so the recipe takes `default-members` out of the copy's root
+  manifest. The tool's `cargo update` computes one lock for all published crates. It resolves each
+  of their requirements to its lowest version without backtracking. Their requirements on one crate
+  must hence name the same lowest version, at least what any crate in their dependency tree
+  requires of it. A new release of another dependency can turn the check red without a change to
+  tellus. The fix is then to raise the failing requirement to the lowest version which builds. CI
+  runs the recipe as the `Check Minimal Versions` job of `ci.yml`. `just all` leaves it out, since
+  it needs cargo-minimal-versions and the crates.io index.
 - Examples: `cargo run --quiet -p tellus --example getting_started_01_hello` and so on. The
   "Examples" section of [tellus/README.md](tellus/README.md#examples) indexes them, with the
   features each one needs.

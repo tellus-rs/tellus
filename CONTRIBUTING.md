@@ -37,9 +37,9 @@ does it.
 
 ## Building and testing
 
-The [README](README.md#development) lists the tools you need: `just`, `cargo-hack`, `taplo`, `jq`,
-the nightly toolchain matching the pinned stable one, and Docker for the PostgreSQL tests. Then
-run the full local gate before you open a pull request:
+The [README](README.md#development) lists the tools you need: `just`, `cargo-hack`,
+`cargo-minimal-versions`, `taplo`, `jq`, the nightly toolchain matching the pinned stable one, and
+Docker for the PostgreSQL tests. Then run the full local gate before you open a pull request:
 
 ```sh
 just all
