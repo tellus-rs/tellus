@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796828029511,
+  "lastUpdate": 1796853453348,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -32579,6 +32579,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 20219921,
             "range": "± 718531",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0bdd8035cc7e207a02a0c2f13d24792e92afa37d",
+          "message": "Merge pull request #659 from tellus-rs/fix/cbor-addresses\n\nfix(cluster): decode ActorRef and ReplyTo in all serde shapes under CBOR",
+          "timestamp": "2026-12-09T22:50:06+01:00",
+          "tree_id": "c5f39f686aa9c966b37a663fbf3d8a80c054f0e6",
+          "url": "https://github.com/tellus-rs/tellus/commit/0bdd8035cc7e207a02a0c2f13d24792e92afa37d"
+        },
+        "date": 1796853451606,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 6326429,
+            "range": "± 405601",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 7096533,
+            "range": "± 182594",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 536589,
+            "range": "± 8035",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 408358,
+            "range": "± 23560",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 2825240,
+            "range": "± 51593",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2290749,
+            "range": "± 25793",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 13006170,
+            "range": "± 307880",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 14400251,
+            "range": "± 282016",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 12827144,
+            "range": "± 384814",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 13918467,
+            "range": "± 339034",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 12406580,
+            "range": "± 354983",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 14683176,
+            "range": "± 414843",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 18953721,
+            "range": "± 576722",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 12370225,
+            "range": "± 380154",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 14873791,
+            "range": "± 487135",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 19068549,
+            "range": "± 691756",
             "unit": "ns/iter"
           }
         ]
