@@ -401,11 +401,11 @@ With the `traces` feature, each message is handled inside a `receive` span, an e
 command inside `handle` and `then` spans, and a piped future inside a `piped` span. Every message
 carries the trace of the span which sent it, through `tell`, `ask`, replies, timers, piped futures,
 a host's buffer and the stash, and with `cluster` across nodes. The work one request causes hence
-forms one trace. The trace is an OpenTelemetry span context, carried once the application installs
-the `tracing-opentelemetry` layer of the version tellus uses, 0.34 with `opentelemetry` 0.33.
-`ActorConfig::trace_relation` makes an actor's span a child of the sender's span, the default, or a
-new trace linking to it. Spans cost throughput, so the feature is off by default, and without it
-tellus enters no span and captures no trace.
+forms one trace, without span code in the actors. The trace is an OpenTelemetry span context,
+carried once the application installs the `tracing-opentelemetry` layer of the version tellus uses,
+0.34 with `opentelemetry` 0.33. `ActorConfig::trace_relation` makes an actor's span a child of the
+sender's span, the default, or a new trace linking to it. Spans cost throughput, so the feature is
+off by default, and without it tellus enters no span and captures no trace.
 
 tellus logs failures which supervision handles at error level, dead letters at warn level and the
 cluster's membership changes at info level. With `cluster`, `cluster::cluster_state` and
