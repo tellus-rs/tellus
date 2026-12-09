@@ -165,6 +165,33 @@ jobs:
           rustup override set ${{ needs.toolchain.outputs.stable }}
           just doc
 
+  check-minimal-versions:
+    name: Check Minimal Versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: toolchain
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ needs.toolchain.outputs.stable }}
+
+      - name: Install just, cargo-hack and cargo-minimal-versions
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: just,cargo-hack,cargo-minimal-versions
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: just check-minimal-versions
+        run: |
+          rustup override set ${{ needs.toolchain.outputs.stable }}
+          just check-minimal-versions
+
   breaking-bump-check:
     name: Breaking Bump Check
     if: github.event_name == 'pull_request'
