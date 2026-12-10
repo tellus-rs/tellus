@@ -52,19 +52,19 @@ hotpath               = { workspace = true, features = [ "threads" ], optional =
 jiff                  = { workspace = true, features = [ "serde", "std" ], optional = true }
 opentelemetry         = { workspace = true, features = [ "trace" ], optional = true }
 postcard              = { workspace = true, features = [ "use-std" ], optional = true }
-quinn                 = { version = "0.11", default-features = false, features = [ "runtime-tokio", "rustls-ring" ], optional = true }
-rcgen                 = { version = "0.14", default-features = false, features = [ "crypto", "ring" ], optional = true }
-rustls                = { version = "0.23", default-features = false, features = [ "ring", "std" ], optional = true }
-semver                = { version = "1.0", features = [ "serde" ], optional = true }
-serde                 = { version = "1.0", features = [ "derive" ], optional = true }
+quinn                 = { workspace = true, features = [ "runtime-tokio", "rustls-ring" ], optional = true }
+rcgen                 = { workspace = true, features = [ "crypto", "ring" ], optional = true }
+rustls                = { workspace = true, features = [ "ring", "std" ], optional = true }
+semver                = { workspace = true, features = [ "serde", "std" ], optional = true }
+serde                 = { workspace = true, features = [ "derive", "std" ], optional = true }
 serde_json            = { workspace = true, features = [ "float_roundtrip", "std" ], optional = true }
 thiserror             = { workspace = true }
-tokio                 = { version = "1", features = [ "macros", "rt", "sync", "time" ] }
+tokio                 = { workspace = true, features = [ "macros", "rt", "sync", "time" ] }
 tracing               = { workspace = true, features = [ "attributes", "std" ] }
 tracing-opentelemetry = { workspace = true, optional = true }
 tracing-subscriber    = { workspace = true, features = [ "registry" ], optional = true }
 trait-variant         = { workspace = true, optional = true }
-uuid                  = { version = "1.24", features = [ "v7" ] }
+uuid                  = { workspace = true, features = [ "std", "v7" ] }
 x509-parser           = { workspace = true, optional = true }
 
 [dev-dependencies]

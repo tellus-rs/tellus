@@ -38,7 +38,8 @@ does it.
 ## Building and testing
 
 The [README](README.md#development) lists the tools you need: `just`, `cargo-hack`, `taplo`, `jq`,
-the nightly toolchain matching the pinned stable one, and Docker for the PostgreSQL tests. Then
+Python 3.11 or later, the nightly toolchain matching the pinned stable one, and Docker for the
+PostgreSQL tests. Then
 run the full local gate before you open a pull request:
 
 ```sh
@@ -82,6 +83,11 @@ statement gets fixed.
 The [conventions](AGENTS.md#conventions) cover the code style, item order, comments and writing
 style. Two of them catch most first contributions: use US English spelling, in identifiers too, and
 no em or en dashes as punctuation.
+
+A crate declares each dependency with `workspace = true` and nothing beside it but `features` and
+`optional`. The root [Cargo.toml](Cargo.toml) holds the version requirement of every dependency
+with `default-features = false`, but no features, so every crate names the features it uses.
+`just lint` checks both.
 
 The documents in [docs](docs) are the authoritative description of how tellus works:
 [actors.md](docs/actors.md) for the core, [persistence.md](docs/persistence.md) for event sourcing

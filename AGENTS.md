@@ -62,6 +62,10 @@ Tasks are defined in the [justfile](justfile):
   `clippy::missing_errors_doc` in the library crates (which misses async trait methods, so those
   are kept by hand), worded as conditions (`Fails if ...`, `Implementations fail if ...`) directly
   under the heading, with consequences left to the prose.
+- `just lint` starts with `scripts/check_manifests.py` (Python 3.11 or later), which checks the
+  manifests of every workspace member, `tellus-comparison` included, against the dependency rule
+  under "Rust style". `scripts/test_check_manifests.py` pins it, and CI runs those tests in the
+  lint job.
 - `.cargo/config.toml` sets `K8S_OPENAPI_ENABLED_VERSION`, which `k8s-openapi` needs whenever
   dev-dependencies are not built: plain `cargo check`, `cargo build`, `just doc` and
   rust-analyzer. Only a binary may pick the Kubernetes version through a `v1_*` feature, so
@@ -315,7 +319,10 @@ Rust style:
 - Do not swallow errors, e.g. by turning a `Result` into an `Option` via `ok`; an error which
   cannot or should not be propagated is logged at error or warn level.
 - No item is `pub` or `pub(crate)` unless it needs that visibility.
-- Dependency features belong in the crate's own `Cargo.toml`, not in the workspace root.
+- A crate declares each dependency with `workspace = true` and nothing beside it but `features`
+  and `optional`. The root `Cargo.toml` holds the version requirement of every dependency with
+  `default-features = false`, but no features, so every crate names the features it uses.
+  `scripts/check_manifests.py` enforces both as the first step of `just lint`.
 - A name says what the thing is, not what it is about. A function name names what it returns; a
   collection name names what it holds, in the plural. `_by_x` is reserved for a collection indexed
   by `x`; anything else leads with the item, so `cell_grouped_positions`, not
