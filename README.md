@@ -125,7 +125,8 @@ Formatting runs on nightly, since the rustfmt configuration uses unstable option
 and the doctests of `just test`.
 The justfile picks the nightly of the date `rustc --version` reports, which must be installed. The
 `tellus-persistence-postgres` tests run against a container, so `just all` needs Docker. The
-benchmark report, the allocation checks and the demo's status recipes also use `jq`.
+benchmark report, the allocation checks and the demo's status recipes also use `jq`. Lint checks
+the manifests with Python 3.11 or later.
 
 Regression benchmarks (criterion) run with `just bench`: messaging, persistence against an in-memory
 store, and stashing. On CI the merge result of every pull request is benchmarked against the tip of

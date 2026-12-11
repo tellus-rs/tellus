@@ -48,6 +48,7 @@ fmt-check: _nightly
     RUST_LOG=error taplo fmt --check
 
 lint:
+    python3 -I scripts/check_manifests.py
     cargo hack clippy -p tellus                      --all-targets --no-deps {{ powerset }}                -- -D warnings
     cargo clippy      -p tellus                      --all-targets --no-deps --features hotpath            -- -D warnings
     cargo clippy      -p tellus                      --all-targets --no-deps --features cluster,__internal -- -D warnings
