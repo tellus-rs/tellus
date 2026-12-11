@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796977409782,
+  "lastUpdate": 1796977411829,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -56325,6 +56325,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4300656,
             "range": "± 187382",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "15df6a915be72feaf2eb47245752aacde9168c13",
+          "message": "Merge pull request #664 from tellus-rs/build/663-workspace-dependencies\n\nbuild: declare dependency versions and default features in the workspace",
+          "timestamp": "2026-12-11T09:15:11+01:00",
+          "tree_id": "9570d196059f555f7a2d04a0eb2bf5ba6236f5e1",
+          "url": "https://github.com/tellus-rs/tellus/commit/15df6a915be72feaf2eb47245752aacde9168c13"
+        },
+        "date": 1796977411420,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 27056498,
+            "range": "± 2851608",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 27479385,
+            "range": "± 1835297",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 5123870,
+            "range": "± 388874",
             "unit": "ns/iter"
           }
         ]
