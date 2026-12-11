@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0](https://github.com/tellus-rs/tellus/compare/tellus-persistence-postgres-v0.3.0...tellus-persistence-postgres-v0.4.0) - 2026-12-11
+
+### Bug Fixes
+
+- *(traces)* Continue traces through spans the export layer drops ([#616](https://github.com/tellus-rs/tellus/pull/616))
+- *(postgres)* Answer Conflict to a stale writer at the BIGINT limit ([#562](https://github.com/tellus-rs/tellus/pull/562))
+
+### Refactor
+
+- Declare the timer and stash modes after the core types ([#619](https://github.com/tellus-rs/tellus/pull/619))
+
+### Documentation
+
+- [**breaking**] State that the next releases require tellus 0.7 ([#585](https://github.com/tellus-rs/tellus/pull/585))
+- *(persistence)* Document the BIGINT limit and failure handling ([#567](https://github.com/tellus-rs/tellus/pull/567))
+
+
 ## [0.3.0](https://github.com/tellus-rs/tellus/compare/tellus-persistence-postgres-v0.2.14...tellus-persistence-postgres-v0.3.0) - 2026-11-20
 
 ### Features
