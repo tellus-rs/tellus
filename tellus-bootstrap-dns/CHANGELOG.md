@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/tellus-rs/tellus/compare/tellus-bootstrap-dns-v0.2.0...tellus-bootstrap-dns-v0.3.0) - 2026-12-11
+
+### Bug Fixes
+
+- Log every error with its whole source chain ([#628](https://github.com/tellus-rs/tellus/pull/628))
+- *(traces)* Continue traces through spans the export layer drops ([#616](https://github.com/tellus-rs/tellus/pull/616))
+
+### Documentation
+
+- *(bootstrap)* Show the serde impls and their feature on docs.rs ([#662](https://github.com/tellus-rs/tellus/pull/662))
+- [**breaking**] State that the next releases require tellus 0.7 ([#585](https://github.com/tellus-rs/tellus/pull/585))
+- Fill gaps and fix small errors in the READMEs ([#566](https://github.com/tellus-rs/tellus/pull/566))
+
+
 ## [0.2.0](https://github.com/tellus-rs/tellus/compare/tellus-bootstrap-dns-v0.1.4...tellus-bootstrap-dns-v0.2.0) - 2026-11-20
 
 ### Bug Fixes
