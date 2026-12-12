@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796977411829,
+  "lastUpdate": 1797102396549,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -33059,6 +33059,126 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 25615231,
             "range": "± 809470",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "75427f162f36142042a3b13c801891e7235aeb87",
+          "message": "Merge pull request #665 from tellus-rs/dependabot/docker_compose/tellus-cluster-demo/docker-compose-minor-fef707e9c1\n\nbuild(deps): Bump grafana/otel-lgtm from 0.41.2 to 0.42.0 in /tellus-cluster-demo in the docker-compose-minor group across 1 directory",
+          "timestamp": "2026-12-12T19:59:12+01:00",
+          "tree_id": "71b60626b527815cb5d53fd16d93d74558cc5448",
+          "url": "https://github.com/tellus-rs/tellus/commit/75427f162f36142042a3b13c801891e7235aeb87"
+        },
+        "date": 1797102393977,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 10104731,
+            "range": "± 1986058",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 12293173,
+            "range": "± 1391546",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 748730,
+            "range": "± 9440",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 728371,
+            "range": "± 9277",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4777444,
+            "range": "± 163044",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 4988641,
+            "range": "± 107487",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 22306430,
+            "range": "± 378073",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 24292095,
+            "range": "± 589082",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 22298427,
+            "range": "± 521666",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 24092666,
+            "range": "± 440875",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 21687363,
+            "range": "± 334078",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 25399370,
+            "range": "± 477758",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 31597635,
+            "range": "± 1021932",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 21955783,
+            "range": "± 345899",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 25201981,
+            "range": "± 558519",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 31383431,
+            "range": "± 788588",
             "unit": "ns/iter"
           }
         ]
