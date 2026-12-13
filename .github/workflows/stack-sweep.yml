@@ -26,6 +26,16 @@ on:
         required: false
         default: false
         type: boolean
+      candidate_features:
+        description: Features added to the candidate's build only, comma separated; ignored by a null run
+        required: false
+        default: ""
+        type: string
+      recorder:
+        description: Install a Prometheus metrics recorder in every measured process, base and candidate alike
+        required: false
+        default: false
+        type: boolean
   # The label `sweep` sweeps the messaging bench, `sweep-persistence` the persistence bench,
   # `sweep-stash` the stash bench and `sweep-cluster` the cluster bench, of the pull request's head
   # against its parent.
@@ -37,6 +47,8 @@ env:
   CANDIDATE: ${{ inputs.candidate || github.event.pull_request.head.sha }}
   BENCH: ${{ github.event.label.name == 'sweep-persistence' && 'persistence' || github.event.label.name == 'sweep-stash' && 'stash' || github.event.label.name == 'sweep-cluster' && 'cluster' || inputs.bench || 'messaging' }}
   NULL_RUN: ${{ inputs.null_run && 'true' || 'false' }}
+  CANDIDATE_FEATURES: ${{ !inputs.null_run && inputs.candidate_features || '' }}
+  TELLUS_BENCH_RECORDER: ${{ inputs.recorder && 'prometheus' || '' }}
 
 concurrency:
   group: stack-sweep-${{ github.event.pull_request.number || github.run_id }}-${{ github.event.label.name || inputs.bench }}
@@ -93,6 +105,7 @@ jobs:
             [[ $BASE =~ ^[0-9a-f]{40}$ ]]
             test "$(git rev-parse "$CANDIDATE^")" = "$BASE"
             echo "$CANDIDATE against $BASE, bench $BENCH" | tee -a "$GITHUB_STEP_SUMMARY"
+            [[ $CANDIDATE_FEATURES =~ ^[a-z0-9_,-]*$ ]]
             git diff --stat "$BASE" "$CANDIDATE" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
@@ -129,7 +142,11 @@ jobs:
             trees+=(candidate)
           fi
           for tree in "${trees[@]}"; do
-            (cd "../$tree" && "${build[@]}" --no-run --locked --message-format=json) \
+            features=()
+            if [ "$tree" = candidate ] && [ -n "$CANDIDATE_FEATURES" ]; then
+              features=(--features "$CANDIDATE_FEATURES")
+            fi
+            (cd "../$tree" && "${build[@]}" "${features[@]}" --no-run --locked --message-format=json) \
               | jq -r --arg bench "$BENCH" 'select(.reason == "compiler-artifact" and .target.name == $bench and .executable != null) | .executable' \
               > "$tree.path"
             test "$(wc -l < "$tree.path")" -eq 1
@@ -164,6 +181,8 @@ jobs:
             --arg candidate_name "$([ "$NULL_RUN" = true ] && echo "${BASE:0:7}-null" || echo "${CANDIDATE:0:7}")" \
             --arg bench "$BENCH" \
             --arg null "$NULL_RUN" \
+            --arg candidate_features "$CANDIDATE_FEATURES" \
+            --arg recorder "$TELLUS_BENCH_RECORDER" \
             --arg job "${{ matrix.job }}" \
             --arg run_id "$GITHUB_RUN_ID" \
             --arg base "$BASE" \

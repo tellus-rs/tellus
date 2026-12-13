@@ -1,7 +1,9 @@
 //! Messaging throughput benchmarks, reported as messages per second:
 //!
 //! - `flood`: the bench thread floods a single counting actor, with an unbounded mailbox and with a
-//!   bounded one whose capacity is large enough that no message is ever dropped.
+//!   bounded one whose capacity is large enough that no message is ever dropped. In `overflow` an
+//!   actor floods its own bounded mailbox from `receive`, which it cannot drain meanwhile, so all
+//!   but the first `OVERFLOW_CAPACITY` messages are dead letters.
 //! - `ping_pong`: pairs of actors play ping-pong, one pair and one pair per worker thread.
 //! - `fan_out`: the root actor sends messages round-robin to its workers, one worker and four
 //!   workers per worker thread.
@@ -17,9 +19,13 @@
 use hotpath::criterion::{
     BenchmarkId, Config, Criterion, Throughput, criterion_group, criterion_main,
 };
+use metrics_exporter_prometheus::PrometheusBuilder;
 use std::{
+    env::{self, VarError},
     hint::black_box,
     num::NonZeroUsize,
+    sync::Once,
+    thread,
     time::{Duration, Instant},
 };
 use tellus::{
@@ -32,11 +38,15 @@ const WORKER_THREADS: usize = 4;
 const FLOOD_MESSAGES: usize = 100_000;
 const FLOOD_CAPACITY: NonZeroUsize =
     NonZeroUsize::new(FLOOD_MESSAGES).expect("flood message count is not zero");
+const OVERFLOW_CAPACITY: NonZeroUsize =
+    NonZeroUsize::new(1_000).expect("overflow capacity is not zero");
 const PING_PONG_ROUNDS: usize = 1_000;
 const FAN_OUT_MESSAGES: usize = 100_000;
 const QUEUED_MESSAGES: usize = 100_000;
 const TIMERS_MESSAGES: usize = 100_000;
 const IDLE_TIMEOUT: Duration = Duration::from_secs(3600);
+const RECORDER_ENV: &str = "TELLUS_BENCH_RECORDER";
+const RECORDER_UPKEEP: Duration = Duration::from_secs(5);
 
 fn flood(c: &mut Criterion) {
     let rt = runtime();
@@ -70,6 +80,21 @@ fn flood(c: &mut Criterion) {
             });
         });
     }
+
+    group.bench_function("overflow", |b| {
+        b.to_async(&rt).iter_custom(|iters| async move {
+            measure(
+                iters,
+                || {
+                    let config = ActorConfig::default()
+                        .with_mailbox_capacity(MailboxCapacity::Bounded(OVERFLOW_CAPACITY));
+                    (Overflow, config)
+                },
+                |root| root.tell(Burst::Go),
+            )
+            .await
+        });
+    });
 
     group.finish();
 }
@@ -215,11 +240,34 @@ fn timers(c: &mut Criterion) {
 }
 
 fn runtime() -> Runtime {
+    install_recorder();
     Builder::new_multi_thread()
         .worker_threads(WORKER_THREADS)
         .enable_all()
         .build()
         .expect("tokio runtime can be created")
+}
+
+fn install_recorder() {
+    static INSTALLED: Once = Once::new();
+
+    INSTALLED.call_once(|| match env::var(RECORDER_ENV).as_deref() {
+        Ok("prometheus") => {
+            let handle = PrometheusBuilder::new()
+                .install_recorder()
+                .expect("Prometheus recorder can be installed");
+            thread::spawn(move || {
+                loop {
+                    thread::sleep(RECORDER_UPKEEP);
+                    handle.run_upkeep();
+                }
+            });
+        }
+
+        Ok("") | Err(VarError::NotPresent) => {}
+
+        recorder => panic!("unknown {RECORDER_ENV}: {recorder:?}"),
+    });
 }
 
 async fn measure<A, F, D>(iters: u64, make: F, drive: D) -> Duration
@@ -272,6 +320,45 @@ impl Actor for Countdown {
         remaining: Self::State,
     ) -> Result<Control<Self::State>, Self::Error> {
         Ok(next_control(remaining))
+    }
+}
+
+enum Burst {
+    Go,
+    Tick,
+}
+
+struct Overflow;
+
+impl Actor for Overflow {
+    type Message = Burst;
+    type State = usize;
+    type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
+
+    fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
+        Ok(0)
+    }
+
+    fn receive(
+        &self,
+        context: &ActorContext<Self::Message>,
+        incoming: Incoming<Self::Message>,
+        remaining: Self::State,
+    ) -> Result<Control<Self::State>, Self::Error> {
+        match incoming {
+            Incoming::Message(Burst::Go) => {
+                for _ in 0..FLOOD_MESSAGES {
+                    context.self_ref().tell(Burst::Tick);
+                }
+                Ok(Control::Continue(context.queued()))
+            }
+
+            Incoming::Message(Burst::Tick) => Ok(next_control(remaining)),
+
+            Incoming::Terminated(_) => Ok(Control::Continue(remaining)),
+        }
     }
 }
 

@@ -32,6 +32,7 @@ WORKER_THREADS = 4
 EVICT_ATTEMPTS = 20
 EVICT_PAUSE = 0.05
 LIBC = ctypes.CDLL(None, use_errno=True)
+RECORDER_ENV = "TELLUS_BENCH_RECORDER"
 CLUSTER_LINE = re.compile(r"^([a-z][a-z ]*): ([0-9]+(?:\.[0-9]+)?) ([^()]+?)(?: \(.*\))?$")
 
 
@@ -144,7 +145,7 @@ def measure(binary, name, row, shift, preload, workdir, workers):
         "CRITERION_HOME": home,
         "LD_PRELOAD": preload,
         "STACK_SHIFT": str(shift),
-    }
+    } | forwarded()
     started = time.time()
     process = subprocess.run(
         [binary, "--bench", "--noplot", "--warm-up-time", "0.2", "--measurement-time", "0.5",
@@ -283,6 +284,12 @@ def resident_file_bytes(path):
     return sum(flag & 1 for flag in vector) * mmap.PAGESIZE
 
 
+def forwarded():
+    """The settings of this process which the measured processes run with, base and candidate alike."""
+    recorder = os.environ.get(RECORDER_ENV, "")
+    return {RECORDER_ENV: recorder} if recorder else {}
+
+
 def measure_cluster(binary, name, shift, preload, workdir, workers):
     """Every row of one run; the run's processes, the spawned nodes too, each report the shift."""
     home = os.path.join(workdir, name)
@@ -293,7 +300,7 @@ def measure_cluster(binary, name, shift, preload, workdir, workers):
         "LD_PRELOAD": preload,
         "STACK_SHIFT": str(shift),
         "TELLUS_REMOTING_ROLE": "bench",
-    }
+    } | forwarded()
     process = subprocess.run([binary], cwd=home, env=env, capture_output=True, text=True)
     context = f"{name} shift {shift}"
     if process.returncode != 0:

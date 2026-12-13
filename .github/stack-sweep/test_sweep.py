@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,6 +27,8 @@ time.sleep(0.02)
 shift = os.environ["STACK_SHIFT"]
 print("stack_shift=" + shift, file=sys.stderr)
 print("stack_shift_threads={threads}", file=sys.stderr)
+with open(os.path.join(os.environ["CRITERION_HOME"], "recorder"), "w") as file:
+    file.write(os.environ.get("TELLUS_BENCH_RECORDER", "<unset>"))
 directory = os.path.join(os.environ["CRITERION_HOME"], row, "new")
 os.makedirs(directory, exist_ok=True)
 with open(os.path.join(directory, "benchmark.json"), "w") as file:
@@ -38,6 +41,9 @@ FAKE_CLUSTER = """#!{python}
 import os, sys
 assert os.environ["TELLUS_REMOTING_ROLE"] == "bench"
 shift = os.environ.get("STACK_SHIFT", "0")
+if "STACK_SHIFT" in os.environ:
+    with open("recorder", "w") as file:
+        file.write(os.environ.get("TELLUS_BENCH_RECORDER", "<unset>"))
 print("ADDR 127.0.0.1:1234")
 for row, value, unit in {rows!r}:
     print(f"{{row}}: {{value + int(shift)}} {{unit}} (some detail)")
@@ -114,6 +120,22 @@ class Rows(unittest.TestCase):
         self.assertEqual([line["binary"] for line in lines[12:15]], ["C", "A", "B"])
         self.assertEqual((lines[6]["shift"], lines[6]["row"], lines[6]["median_ns"]), (256, "a/1", 356))
         self.assertAlmostEqual(figure(lines, "a/1", "C", 0), 0.1)
+
+    def test_every_binary_runs_with_the_recorder_of_the_sweep(self):
+        binaries = {name: self.bench(name, ["a"]) for name in ("B", "C", "A")}
+        args = self.args(["a"], shifts=(0,), repetitions=1)
+        with mock.patch.dict(os.environ, {"TELLUS_BENCH_RECORDER": "prometheus"}):
+            run(args, binaries)
+        for name in binaries:
+            self.assertEqual(Path(args.workdir, name, "recorder").read_text(), "prometheus")
+
+    def test_without_a_recorder_none_is_passed_on(self):
+        binaries = {name: self.bench(name, ["a"]) for name in ("B", "C", "A")}
+        args = self.args(["a"], shifts=(0,), repetitions=1)
+        with mock.patch.dict(os.environ, {"TELLUS_BENCH_RECORDER": ""}):
+            run(args, binaries)
+        for name in binaries:
+            self.assertEqual(Path(args.workdir, name, "recorder").read_text(), "<unset>")
 
     def test_a_bench_with_too_few_shifted_threads_fails(self):
         binaries = {name: self.bench(name, ["a"], threads=2) for name in ("B", "C", "A")}
@@ -220,6 +242,14 @@ class Cluster(unittest.TestCase):
             run_cluster(args, binaries)
         self.assertNotIn("new", {json.loads(line)["row"] for line in open(args.out)})
         self.assertIn("new", stderr.getvalue())
+
+    def test_every_cluster_binary_runs_with_the_recorder_of_the_sweep(self):
+        binaries = {name: self.bench(name) for name in ("B", "C", "A")}
+        args = self.args(shifts=(0,), repetitions=1)
+        with mock.patch.dict(os.environ, {"TELLUS_BENCH_RECORDER": "prometheus"}):
+            run_cluster(args, binaries)
+        for name in binaries:
+            self.assertEqual(Path(args.workdir, name, "recorder").read_text(), "prometheus")
 
     def test_a_process_with_too_few_shifted_threads_fails(self):
         binaries = {name: self.bench(name, threads=(10, 2, 12)) for name in ("B", "C", "A")}

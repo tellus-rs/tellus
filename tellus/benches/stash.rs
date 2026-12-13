@@ -13,8 +13,14 @@
 use hotpath::criterion::{
     BenchmarkId, Config, Criterion, Throughput, criterion_group, criterion_main,
 };
+use metrics_exporter_prometheus::PrometheusBuilder;
 use serde::{Deserialize, Serialize};
-use std::time::{Duration, Instant};
+use std::{
+    env::{self, VarError},
+    sync::Once,
+    thread,
+    time::{Duration, Instant},
+};
 use tellus::{
     Actor, ActorConfig, ActorContext, ActorRef, ActorSystem, Control, Effect, EventSourced,
     InMemoryStore, Incoming, Persistence, PersistenceId, SchemaVersion, Stashed, Untimed,
@@ -26,6 +32,8 @@ const WORKER_THREADS: usize = 4;
 const STASH_BATCH: usize = 8;
 const ACTOR_MESSAGES: usize = 100_000;
 const EVENTS: u64 = 10_000;
+const RECORDER_ENV: &str = "TELLUS_BENCH_RECORDER";
+const RECORDER_UPKEEP: Duration = Duration::from_secs(5);
 
 // Every stashed item must be released: what is told in total is a multiple of the batch.
 const _: () = assert!(
@@ -107,11 +115,34 @@ fn event_sourced(c: &mut Criterion) {
 }
 
 fn runtime() -> Runtime {
+    install_recorder();
     Builder::new_multi_thread()
         .worker_threads(WORKER_THREADS)
         .enable_all()
         .build()
         .expect("tokio runtime can be created")
+}
+
+fn install_recorder() {
+    static INSTALLED: Once = Once::new();
+
+    INSTALLED.call_once(|| match env::var(RECORDER_ENV).as_deref() {
+        Ok("prometheus") => {
+            let handle = PrometheusBuilder::new()
+                .install_recorder()
+                .expect("Prometheus recorder can be installed");
+            thread::spawn(move || {
+                loop {
+                    thread::sleep(RECORDER_UPKEEP);
+                    handle.run_upkeep();
+                }
+            });
+        }
+
+        Ok("") | Err(VarError::NotPresent) => {}
+
+        recorder => panic!("unknown {RECORDER_ENV}: {recorder:?}"),
+    });
 }
 
 async fn measure<A, F, D>(iters: u64, make: F, drive: D) -> Duration

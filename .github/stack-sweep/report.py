@@ -92,12 +92,21 @@ def downloaded_jobs(run_ids):
 
 def evaluate(jobs):
     """Prints the report of `jobs`, as downloaded_jobs returns them, and returns the failing rows.
-    Raises ValueError if the jobs of one runner did not measure the same rows."""
+    Raises ValueError if the jobs of one runner did not measure the same rows or were swept with
+    different settings."""
     failed = []
     for (candidate, bench, runner), runner_jobs in sorted(jobs.items()):
+        settings = {sweep_settings(metadata) for _, metadata, _ in runner_jobs}
+        if len(settings) > 1:
+            raise ValueError(
+                f"the jobs of {candidate}, {bench} on {runner} were swept with different "
+                f"candidate features and recorders: {sorted(settings)}"
+            )
+        features, recorder = settings.pop()
         first_jobs = [(metadata, lines) for run_index, metadata, lines in runner_jobs if run_index == 0]
         extra_jobs = [(metadata, lines) for run_index, metadata, lines in runner_jobs if run_index == 1]
         print(f"## {candidate}, {bench}, on {runner}, {len(first_jobs)} jobs plus {len(extra_jobs)} for borderline rows")
+        print(f"- candidate features: {features or 'none'}, recorder: {recorder or 'none'}")
         for _, metadata, lines in runner_jobs:
             print(f"- run {metadata['run_id']} job {metadata['job']}: {metadata['cpu']}, {len(lines)} lines")
         print()
@@ -148,6 +157,12 @@ def evaluate(jobs):
             print(f"| `{row}` | " + " | ".join(f"{figure(merged, row, 'C', s):+.0%}" for s in shifts) + " |")
         print()
     return failed
+
+
+def sweep_settings(metadata):
+    """The settings which make jobs comparable beyond candidate, bench and runner; absent in the
+    metadata of sweeps from before they existed."""
+    return metadata.get("candidate_features", ""), metadata.get("recorder", "")
 
 
 if __name__ == "__main__":
