@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797165170070,
+  "lastUpdate": 1797165172110,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -56751,6 +56751,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 5491995,
             "range": "± 407532",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "558cfe97a693ebaf8ec5245b418b4169a7293a8f",
+          "message": "Merge pull request #666 from tellus-rs/ci/156-sweep-metrics-recorder\n\nci(sweep): add an overflow bench row and a metrics recorder option",
+          "timestamp": "2026-12-13T13:24:45+01:00",
+          "tree_id": "269a80486a3612f445dd85c13a1c670f4a76df47",
+          "url": "https://github.com/tellus-rs/tellus/commit/558cfe97a693ebaf8ec5245b418b4169a7293a8f"
+        },
+        "date": 1797165171640,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 32439163,
+            "range": "± 1494965",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 32211531,
+            "range": "± 1307069",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 5778387,
+            "range": "± 306138",
             "unit": "ns/iter"
           }
         ]
