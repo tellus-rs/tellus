@@ -19,6 +19,7 @@ use crate::{
         },
         watch,
     },
+    metric::{self, ConnectionLoss, DeathCause, FrameDrop},
     quota::Quota,
 };
 use error_ext::StdErrorExt;
@@ -57,6 +58,7 @@ const BATCH_LEN: usize = 64 * 1_024;
 const MAX_SNAPSHOT_MEMBERS: usize = 1 << 16;
 
 type OutboundRx = Arc<tokio::sync::Mutex<Receiver<Frame<'static>>>>;
+type DrainAnswer = Result<(), Option<ConnectionLoss>>;
 
 /// Every dead letter this module logs, so a test can prove one happened.
 #[cfg(test)]
@@ -320,20 +322,20 @@ struct Greeting {
 struct LeaveSignals {
     node: NodeId,
     leaving: &'static AtomicBool,
-    drain_ack_rx: oneshot::Receiver<()>,
+    drain_ack_rx: oneshot::Receiver<DrainAnswer>,
 }
 
 enum WriterEnd {
     LaneClosed,
     Acknowledged,
-    Unacknowledged,
-    ConnectionLost,
+    Unacknowledged(Option<ConnectionLoss>),
+    ConnectionLost(Option<ConnectionLoss>),
     Severed(u64),
 }
 
 enum ReadEnd {
     Closed,
-    Poisoned,
+    Poisoned(Option<ConnectionLoss>),
     Drained(u32),
     DrainAcknowledged,
 }
@@ -609,6 +611,9 @@ fn admit_inbound(
                 (JoinAdmission::Admitted { superseded }, Some(inbound)) => {
                     if let Some((previous, outcome)) = superseded {
                         warn!(%peer, %previous, "node death, address superseded by a joining incarnation");
+                        if outcome.is_death() {
+                            metric::node_death(DeathCause::Superseded);
+                        }
                         endpoint.death_consequences(previous, outcome);
                     }
                     debug!(%peer, "member joined");
@@ -643,6 +648,9 @@ fn admit_inbound(
 
                 (JoinAdmission::Stale { outcome }, _) => {
                     warn!(%peer, "refusing join, stale incarnation for its address");
+                    if outcome.is_death() {
+                        metric::node_death(DeathCause::Superseded);
+                    }
                     endpoint.death_consequences(peer, outcome);
                     Admission::Refuse(RefusalReason::Down)
                 }
@@ -699,6 +707,7 @@ where
     let mut drain = InboundDrain::default();
     let mut open = true;
     let mut severed = None;
+    let mut loss = None;
 
     while open || !readers.is_empty() {
         select! {
@@ -734,14 +743,18 @@ where
                         drain.announced = Some(data_streams);
                     }
 
-                    ReadEnd::Poisoned if endpoint.departure_deferred(peer) => {
+                    ReadEnd::Poisoned(_) if endpoint.departure_deferred(peer) => {
                         debug!(%peer, "a stream of a departing peer failed, reading the others to their end");
                     }
 
-                    ReadEnd::Poisoned => break,
+                    ReadEnd::Poisoned(reader_loss) => {
+                        loss = loss.or(reader_loss);
+                        break;
+                    }
 
                     ReadEnd::Drained(_) | ReadEnd::DrainAcknowledged => {
                         warn!(%peer, "closing connection, a drain frame outside a deferred departure");
+                        loss = loss.or(Some(ConnectionLoss::UnexpectedFrame));
                         break;
                     }
                 }
@@ -765,12 +778,16 @@ where
 
                 Err(error) => {
                     debug!(%peer, error = error.as_chain(), "no further inbound stream");
+                    loss = loss.or(Some(ConnectionLoss::ConnectionFailed));
                     open = false;
                 }
             },
         }
     }
 
+    if let Some(loss) = loss {
+        metric::connection_lost(loss);
+    }
     readers.shutdown().await;
     drop(frame_sender);
     drop(inbound);
@@ -850,16 +867,24 @@ where
                         .await
                     {
                         ReadEnd::DrainAcknowledged if endpoint.leaving() => {
-                            let _ = drain_ack_tx.send(());
+                            let _ = drain_ack_tx.send(Ok(()));
                         }
 
-                        ReadEnd::Closed | ReadEnd::Poisoned => {
-                            let _ = lost_tx.send(());
+                        ReadEnd::Closed => {
+                            let _ = lost_tx.send(None);
+                            let _ = drain_ack_tx.send(Err(None));
+                        }
+
+                        ReadEnd::Poisoned(loss) => {
+                            let _ = lost_tx.send(loss);
+                            let _ = drain_ack_tx.send(Err(loss));
                         }
 
                         ReadEnd::Drained(_) | ReadEnd::DrainAcknowledged => {
                             warn!(%peer, "closing connection, a drain frame outside a departure");
-                            let _ = lost_tx.send(());
+                            let loss = Some(ConnectionLoss::UnexpectedFrame);
+                            let _ = lost_tx.send(loss);
+                            let _ = drain_ack_tx.send(Err(loss));
                         }
                     }
                 });
@@ -909,7 +934,7 @@ where
                                 WriterEnd::Severed(*sever_rx.borrow_and_update())
                             }
 
-                            Ok(()) = &mut lost_rx => WriterEnd::ConnectionLost,
+                            Ok(loss) = &mut lost_rx => WriterEnd::ConnectionLost(loss),
                         }
                     },
                 )
@@ -932,9 +957,19 @@ where
                         break;
                     }
 
-                    WriterEnd::LaneClosed | WriterEnd::Unacknowledged => break,
+                    WriterEnd::LaneClosed => break,
 
-                    WriterEnd::ConnectionLost => {
+                    WriterEnd::Unacknowledged(loss) => {
+                        if let Some(loss) = loss {
+                            metric::connection_lost(loss);
+                        }
+                        break;
+                    }
+
+                    WriterEnd::ConnectionLost(loss) => {
+                        if let Some(loss) = loss {
+                            metric::connection_lost(loss);
+                        }
                         lost_while_leaving |= endpoint.leaving();
                     }
 
@@ -1154,7 +1189,9 @@ where
                 && let Err(error) = frame_sender.finish().await
             {
                 warn!(peer_addr = %addr, error = error.as_chain(), "stream not acknowledged before leaving");
-                return Err(WriterEnd::Unacknowledged);
+                return Err(WriterEnd::Unacknowledged(Some(
+                    ConnectionLoss::TransportSendFailed,
+                )));
             }
             Ok(None)
         });
@@ -1176,16 +1213,16 @@ async fn drain_writers<S>(
     node: NodeId,
     leaving: &AtomicBool,
     data_streams: usize,
-    drain_ack_rx: oneshot::Receiver<()>,
+    drain_ack_rx: oneshot::Receiver<DrainAnswer>,
 ) -> WriterEnd
 where
     S: FrameSender,
 {
     let mut written = match writers.join_next().await {
         Some(joined) => writer_result(joined, addr),
-        None => Err(WriterEnd::ConnectionLost),
+        None => Err(WriterEnd::ConnectionLost(None)),
     };
-    if !leaving.load(Ordering::Relaxed) || matches!(written, Err(WriterEnd::ConnectionLost)) {
+    if !leaving.load(Ordering::Relaxed) || matches!(written, Err(WriterEnd::ConnectionLost(_))) {
         // Await the aborted siblings, else a successor lane starts while a dequeued frame has
         // still not been dead-lettered.
         writers.shutdown().await;
@@ -1194,10 +1231,17 @@ where
 
     let mut control_sender = None;
     let mut finished = true;
+    let mut loss = None;
     loop {
         match written {
             Ok(Some(frame_sender)) => control_sender = Some(frame_sender),
             Ok(None) => {}
+            Err(
+                WriterEnd::Unacknowledged(writer_loss) | WriterEnd::ConnectionLost(writer_loss),
+            ) => {
+                finished = false;
+                loss = loss.or(writer_loss);
+            }
             Err(_) => finished = false,
         }
         let Some(joined) = writers.join_next().await else {
@@ -1206,7 +1250,7 @@ where
         written = writer_result(joined, addr);
     }
     let Some(mut control_sender) = control_sender.filter(|_| finished) else {
-        return WriterEnd::Unacknowledged;
+        return WriterEnd::Unacknowledged(loss);
     };
 
     let data_streams = match u32::try_from(data_streams) {
@@ -1214,7 +1258,7 @@ where
 
         Err(error) => {
             warn!(peer_addr = %addr, error = error.as_chain(), "cannot announce the drain of every data stream");
-            return WriterEnd::Unacknowledged;
+            return WriterEnd::Unacknowledged(None);
         }
     };
     // The departure right before the marker, else a peer holding this node Up refuses the marker!
@@ -1224,18 +1268,23 @@ where
     };
     if let Err(error) = send_frame(&mut control_sender, &departure).await {
         warn!(peer_addr = %addr, error = error.as_chain(), "cannot announce the departure in front of the drain marker");
-        return WriterEnd::Unacknowledged;
+        return WriterEnd::Unacknowledged(Some(ConnectionLoss::TransportSendFailed));
     }
     if let Err(error) = send_frame(&mut control_sender, &Frame::Drained { data_streams }).await {
         warn!(peer_addr = %addr, error = error.as_chain(), "cannot send the drain marker");
-        return WriterEnd::Unacknowledged;
+        return WriterEnd::Unacknowledged(Some(ConnectionLoss::TransportSendFailed));
     }
     match drain_ack_rx.await {
-        Ok(()) => WriterEnd::Acknowledged,
+        Ok(Ok(())) => WriterEnd::Acknowledged,
+
+        Ok(Err(loss)) => {
+            warn!(peer_addr = %addr, "connection ended before the drain was acknowledged");
+            WriterEnd::Unacknowledged(loss)
+        }
 
         Err(_) => {
             warn!(peer_addr = %addr, "connection ended before the drain was acknowledged");
-            WriterEnd::Unacknowledged
+            WriterEnd::Unacknowledged(None)
         }
     }
 }
@@ -1334,7 +1383,9 @@ where
 
         if let Err(error) = frame_sender.send_batch(&encoded[..used]).await {
             warn!(peer_addr = %addr, error = error.as_chain(), "connection lost");
-            return Err(WriterEnd::ConnectionLost);
+            return Err(WriterEnd::ConnectionLost(Some(
+                ConnectionLoss::TransportSendFailed,
+            )));
         }
         for mut in_flight in in_flight_batch.drain(..) {
             in_flight.disarm();
@@ -1382,7 +1433,9 @@ where
         }
         if let Err(error) = frame_sender.send(&buffer).await {
             warn!(peer_addr = %addr, error = error.as_chain(), "connection lost");
-            return Err(WriterEnd::ConnectionLost);
+            return Err(WriterEnd::ConnectionLost(Some(
+                ConnectionLoss::TransportSendFailed,
+            )));
         }
     }
     Ok(buffer)
@@ -1395,7 +1448,7 @@ fn writer_result<S>(
 ) -> Result<Option<S>, WriterEnd> {
     joined.unwrap_or_else(|error| {
         error!(peer_addr = %addr, error = error.as_chain(), "stream writer failed");
-        Err(WriterEnd::ConnectionLost)
+        Err(WriterEnd::ConnectionLost(None))
     })
 }
 
@@ -1447,11 +1500,11 @@ where
             }
             Err(error @ TransportError::FrameTooLarge { .. }) => {
                 warn!(%peer, error = error.as_chain(), "closing connection, oversize frame");
-                return ReadEnd::Poisoned;
+                return ReadEnd::Poisoned(Some(ConnectionLoss::OversizeFrame));
             }
             Err(error) => {
                 debug!(%peer, error = error.as_chain(), "connection lost");
-                return ReadEnd::Poisoned;
+                return ReadEnd::Poisoned(Some(ConnectionLoss::StreamFailed));
             }
         };
 
@@ -1459,7 +1512,7 @@ where
             Ok(frame) => frame,
             Err(error) => {
                 warn!(%peer, error = error.as_chain(), "closing connection, cannot decode frame");
-                return ReadEnd::Poisoned;
+                return ReadEnd::Poisoned(Some(ConnectionLoss::DecodeFailure));
             }
         };
 
@@ -1471,7 +1524,7 @@ where
             membership::on_gossip(endpoint, members);
             if !endpoint.delivers_from(peer) && !endpoint.leaving() {
                 debug!(%peer, "closing connection to a dead node incarnation");
-                return ReadEnd::Poisoned;
+                return ReadEnd::Poisoned(None);
             }
             continue;
         }
@@ -1490,7 +1543,7 @@ where
 
                 _ => {
                     debug!(%peer, "closing connection to a dead node incarnation");
-                    return ReadEnd::Poisoned;
+                    return ReadEnd::Poisoned(None);
                 }
             }
         }
@@ -1602,7 +1655,7 @@ where
 
             Frame::Handshake(_) | Frame::Refused { .. } => {
                 warn!(%peer, "closing connection, unexpected establishment frame");
-                return ReadEnd::Poisoned;
+                return ReadEnd::Poisoned(Some(ConnectionLoss::UnexpectedFrame));
             }
         }
     }
@@ -2021,13 +2074,20 @@ fn drain_dead_letters(outbound_rx: OutboundRx, addr: SocketAddr) {
         return;
     };
     for frame in outbound_rx.into_inner().close_and_drain() {
-        dead_letter(frame, addr, "node unreachable");
+        dead_letter(frame, addr, FrameDrop::LaneClosed);
     }
 }
 
-fn dead_letter(frame: Frame<'static>, addr: SocketAddr, reason: &'static str) {
+fn dead_letter(frame: Frame<'static>, addr: SocketAddr, drop: FrameDrop) {
+    metric::frame_dropped(drop);
     discard_reply_tags(&frame);
 
+    let reason = match drop {
+        FrameDrop::LaneClosed => "node unreachable",
+        FrameDrop::InFlight => "frame never reached the transport",
+        FrameDrop::Oversize => "frame exceeds the maximum frame size",
+        FrameDrop::NotEncodable => "frame cannot be encoded",
+    };
     for target in delivered_targets(&frame) {
         #[cfg(test)]
         lock(&DEAD_LETTERS).insert(*target);
@@ -2036,6 +2096,7 @@ fn dead_letter(frame: Frame<'static>, addr: SocketAddr, reason: &'static str) {
 }
 
 fn oversize_dead_letter(frame: &Frame<'_>, addr: SocketAddr) {
+    metric::frame_dropped(FrameDrop::Oversize);
     let targets = delivered_targets(frame);
     if targets.is_empty() {
         warn!(peer_addr = %addr, "dropping a frame exceeding the maximum frame size");
@@ -2091,6 +2152,7 @@ impl InFlightFrame {
 
     fn discard_unencodable(&mut self, error: &postcard::Error) {
         let frame = self.frame.take().expect("in-flight frame is armed");
+        metric::frame_dropped(FrameDrop::NotEncodable);
         warn!(peer_addr = %self.addr, error = error.as_chain(), "dead letter, frame cannot be encoded");
         discard_reply_tags(&frame);
     }
@@ -2103,7 +2165,7 @@ impl InFlightFrame {
 impl Drop for InFlightFrame {
     fn drop(&mut self) {
         if let Some(frame) = self.frame.take() {
-            dead_letter(frame, self.addr, "frame never reached the transport");
+            dead_letter(frame, self.addr, FrameDrop::InFlight);
         }
     }
 }
@@ -2130,11 +2192,11 @@ mod tests {
             membership::{self, JoinRound, Member, MemberState, Membership},
             node::{ClusterId, NodeId},
             peer::{
-                Admission, BATCH_FRAMES, ConnectError, DEAD_LETTERS, DialRequest, Greeting,
-                JoinRequest, LeaveSignals, MAX_SNAPSHOT_MEMBERS, ReadEnd, WriterEnd, admit_inbound,
-                admit_outbound, check_dialed, dead_letter, dial_loop, exchange_handshakes,
-                identity_binds, join_loop, probe_loop, read_frames, recv_handshake, run_accepted,
-                write_frames, write_streams,
+                Admission, BATCH_FRAMES, ConnectError, DEAD_LETTERS, DialRequest, DrainAnswer,
+                Greeting, JoinRequest, LeaveSignals, MAX_SNAPSHOT_MEMBERS, ReadEnd, WriterEnd,
+                admit_inbound, admit_outbound, check_dialed, dead_letter, dial_loop,
+                exchange_handshakes, identity_binds, join_loop, probe_loop, read_frames,
+                recv_handshake, run_accepted, write_frames, write_streams,
             },
             receptionist::{self, WireGroup},
             reply::{self, Nonce},
@@ -2146,13 +2208,18 @@ mod tests {
             },
         },
         mailbox::{Envelope, Mailbox},
+        metric::{ConnectionLoss, DeathCause, FrameDrop},
         quota::Quota,
         sync::lock,
         traces::Trace,
         watch::WatcherRegistration,
     };
+    #[cfg(feature = "metrics")]
+    use metrics_util::debugging::{DebugValue, DebuggingRecorder, Snapshotter};
     use semver::Version;
     use serde::{Deserialize, Serialize};
+    #[cfg(feature = "metrics")]
+    use std::mem;
     use std::{
         assert_matches,
         borrow::Cow,
@@ -2246,7 +2313,7 @@ mod tests {
         assert!(matches!(finished, ReadEnd::Closed));
 
         let failed = read_frames(FailingReceiver, peer, 3, liveness, endpoint).await;
-        assert!(matches!(failed, ReadEnd::Poisoned));
+        assert!(matches!(failed, ReadEnd::Poisoned(_)));
     }
 
     /// A multicast is delivered to each target in turn: a target which cannot take it is a dead
@@ -2328,7 +2395,7 @@ mod tests {
             let peer = NodeId::new(addr(2));
             endpoint.update(|membership, _| membership.add_up(peer));
             let mut recipient = Recipient::watching(endpoint, peer, ActorId::new());
-            endpoint.node_death(peer);
+            endpoint.node_death(peer, DeathCause::Manual);
             if leaving {
                 endpoint.leave().await.expect("a departure");
             }
@@ -2355,7 +2422,7 @@ mod tests {
             if leaving {
                 assert!(matches!(end, ReadEnd::DrainAcknowledged));
             } else {
-                assert!(matches!(end, ReadEnd::Poisoned));
+                assert!(matches!(end, ReadEnd::Poisoned(_)));
             }
             assert_eq!(recipient.received(), [None]);
         }
@@ -2438,16 +2505,21 @@ mod tests {
                     trace: Trace::default(),
                 },
                 "127.0.0.1:2".parse().expect("valid address"),
-                "node unreachable",
+                FrameDrop::LaneClosed,
             );
         });
 
         assert_eq!(endpoint.pending_replies().len(), 0);
     }
 
-    /// A multicast which never reaches the transport is a dead letter for every target it names.
+    /// A multicast which never reaches the transport is a dead letter for every target it names,
+    /// and one dropped frame.
     #[test]
     fn a_dead_lettered_multicast_names_every_target() {
+        #[cfg(feature = "metrics")]
+        let recorder = DebuggingRecorder::new();
+        #[cfg(feature = "metrics")]
+        let _recorder = metrics::set_default_local_recorder(&recorder);
         let targets = [ActorId::new(), ActorId::new()];
 
         dead_letter(
@@ -2458,11 +2530,29 @@ mod tests {
                 trace: Trace::default(),
             },
             "127.0.0.1:1234".parse().expect("valid address"),
-            "node unreachable",
+            FrameDrop::LaneClosed,
         );
 
         for target in targets {
             assert!(lock(&DEAD_LETTERS).remove(&target));
+        }
+        #[cfg(feature = "metrics")]
+        {
+            let dropped = recorder
+                .snapshotter()
+                .snapshot()
+                .into_vec()
+                .into_iter()
+                .filter(|(key, ..)| key.key().name() == "tellus_cluster_frames_dropped_total")
+                .map(|(key, _, _, value)| (key.key().labels().next().cloned(), value))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                dropped,
+                [(
+                    Some(metrics::Label::new("reason", "lane_closed")),
+                    DebugValue::Counter(1)
+                )]
+            );
         }
     }
 
@@ -2572,7 +2662,7 @@ mod tests {
     fn leave_signals(
         node: NodeId,
         leaving: &'static AtomicBool,
-    ) -> (oneshot::Sender<()>, LeaveSignals) {
+    ) -> (oneshot::Sender<DrainAnswer>, LeaveSignals) {
         let (drain_ack_tx, drain_ack_rx) = oneshot::channel();
         (
             drain_ack_tx,
@@ -2961,7 +3051,7 @@ mod tests {
             endpoint,
         )
         .await;
-        assert!(matches!(end, ReadEnd::Poisoned));
+        assert!(matches!(end, ReadEnd::Poisoned(_)));
 
         let end = read_frames(FakeReceiver::new([bytes]), peer, 2, liveness, endpoint).await;
         assert!(matches!(end, ReadEnd::Closed));
@@ -2970,7 +3060,8 @@ mod tests {
     /// Leaving, every data stream is finished before the control stream carries this node's
     /// departure and then the drain marker, its last frame, which names the number of data
     /// streams. Only the peer's answer to the marker makes the lane acknowledged: without one it
-    /// is not, and a data stream which cannot be finished means no marker is sent at all.
+    /// is not, and a data stream which cannot be finished means no marker is sent at all. An
+    /// unacknowledged lane carries the loss a writer or the reader saw, none for a clean close.
     #[tokio::test]
     async fn a_lane_drained_for_a_leave_is_acknowledged_only_by_the_peer() {
         let gossip = || Frame::Gossip {
@@ -2981,10 +3072,14 @@ mod tests {
         let departure = encoded(&departure(node));
         let drained = encoded(&Frame::Drained { data_streams: 2 });
 
-        for (answered, finishes, acknowledged) in [
-            (true, true, true),
-            (false, true, false),
-            (true, false, false),
+        let transport = Some(ConnectionLoss::TransportSendFailed);
+        let decode = Some(ConnectionLoss::DecodeFailure);
+        for (answer, finishes, unacknowledged) in [
+            (Some(Ok(())), true, None),
+            (None, true, Some(None)),
+            (Some(Ok(())), false, Some(transport)),
+            (Some(Err(None)), true, Some(None)),
+            (Some(Err(decode)), true, Some(decode)),
         ] {
             let (control_tx, control_rx) = channel::make_channel();
             control_tx.send(gossip()).expect("the queue is open");
@@ -2994,10 +3089,11 @@ mod tests {
             let receivers =
                 [control_rx, data_rx, other_rx].map(|rx| Arc::new(tokio::sync::Mutex::new(rx)));
             let (drain_ack_tx, leave) = leave_signals(node, &LEAVING);
-            if answered {
-                drain_ack_tx.send(()).expect("the writers await the answer");
-            } else {
-                drop(drain_ack_tx);
+            match answer {
+                Some(answer) => drain_ack_tx
+                    .send(answer)
+                    .expect("the writers await the answer"),
+                None => drop(drain_ack_tx),
             }
 
             let (sent_tx, sent_rx) = mpsc::channel();
@@ -3022,10 +3118,10 @@ mod tests {
             .await
             .expect("the writers end");
 
-            if acknowledged {
-                assert!(matches!(end, WriterEnd::Acknowledged));
-            } else {
-                assert!(matches!(end, WriterEnd::Unacknowledged));
+            match (end, unacknowledged) {
+                (WriterEnd::Acknowledged, None) => {}
+                (WriterEnd::Unacknowledged(loss), Some(expected)) => assert_eq!(loss, expected),
+                _ => panic!("the lane ended otherwise than expected"),
             }
             let sent = sent_rx.try_iter().collect::<Vec<_>>();
             let finished = sent.iter().filter(|frame| frame.is_empty()).count();
@@ -3090,7 +3186,7 @@ mod tests {
             pending(),
         )
         .await;
-        assert!(matches!(end, WriterEnd::ConnectionLost));
+        assert!(matches!(end, WriterEnd::ConnectionLost(_)));
         assert!(lock(&DEAD_LETTERS).remove(&target));
     }
 
@@ -4972,7 +5068,7 @@ mod tests {
         let new_cluster = formed(2);
         let peer = new_cluster.node();
         old_cluster.update(|membership, _| membership.add_up(peer));
-        old_cluster.node_death(peer);
+        old_cluster.node_death(peer, DeathCause::Manual);
 
         for intent in [HandshakeIntent::Join, HandshakeIntent::Member] {
             match admit_inbound(
@@ -5004,7 +5100,7 @@ mod tests {
         let new_cluster = formed(2);
         let peer = new_cluster.node();
         old_cluster.update(|membership, _| membership.add_up(peer));
-        old_cluster.node_death(peer);
+        old_cluster.node_death(peer, DeathCause::Manual);
         let foreign = new_cluster.effective_cluster();
 
         assert_matches!(
@@ -5206,7 +5302,7 @@ mod tests {
             let dead = NodeId::new(seed);
             if matches!(failure, PostSendFailure::DeadIncarnation) {
                 endpoint.update(|membership, _| membership.add_up(dead));
-                endpoint.node_death(dead);
+                endpoint.node_death(dead, DeathCause::Manual);
             }
 
             let round =
@@ -5503,11 +5599,117 @@ mod tests {
         );
     }
 
+    /// A connection its peer closes cleanly is no loss.
+    #[cfg(feature = "metrics")]
+    #[tokio::test]
+    async fn a_clean_close_counts_no_connection_loss() {
+        let recorder = DebuggingRecorder::new();
+        let snapshotter = recorder.snapshotter();
+        let _recorder = metrics::set_default_local_recorder(&recorder);
+        let endpoint = formed(1);
+        let peer = InboundPeer::admitted_by(endpoint, 2).await;
+        let node = peer.node;
+
+        drop(peer);
+        eventually(|| !endpoint.inbound_open(node)).await;
+        assert_eq!(connection_losses(&snapshotter), []);
+    }
+
+    /// A frame that cannot be decoded is a protocol violation, counted once with its reason.
+    #[cfg(feature = "metrics")]
+    #[tokio::test]
+    async fn a_protocol_violation_counts_one_connection_loss() {
+        let recorder = DebuggingRecorder::new();
+        let snapshotter = recorder.snapshotter();
+        let _recorder = metrics::set_default_local_recorder(&recorder);
+        let endpoint = formed(1);
+        let peer = InboundPeer::admitted_by(endpoint, 2).await;
+
+        peer.to_acceptor
+            .send(vec![0xff; 8])
+            .expect("the acceptor reads");
+        eventually(|| !endpoint.inbound_open(peer.node)).await;
+        assert_eq!(
+            connection_losses(&snapshotter),
+            [("decode_failure".to_owned(), 1)]
+        );
+    }
+
+    /// A connection which fails after its streams have ended cleanly is still one connection loss.
+    #[cfg(feature = "metrics")]
+    #[tokio::test]
+    async fn a_failed_connection_counts_one_connection_loss_after_clean_streams() {
+        let recorder = DebuggingRecorder::new();
+        let snapshotter = recorder.snapshotter();
+        let _recorder = metrics::set_default_local_recorder(&recorder);
+        let endpoint = formed(1);
+        let mut peer = InboundPeer::admitted_by(endpoint, 2).await;
+        let node = peer.node;
+
+        let (closed_tx, _) = unbounded_channel();
+        drop(mem::replace(&mut peer.to_acceptor, closed_tx));
+        drop(peer.open_stream());
+        peer.fail();
+        eventually(|| !endpoint.inbound_open(node)).await;
+        assert_eq!(
+            connection_losses(&snapshotter),
+            [("connection_failed".to_owned(), 1)]
+        );
+    }
+
+    /// Two streams of one connection failing together are one connection loss.
+    #[cfg(feature = "metrics")]
+    #[tokio::test]
+    async fn concurrent_stream_failures_count_one_connection_loss() {
+        let recorder = DebuggingRecorder::new();
+        let snapshotter = recorder.snapshotter();
+        let _recorder = metrics::set_default_local_recorder(&recorder);
+        let endpoint = formed(1);
+        let peer = InboundPeer::admitted_by(endpoint, 2).await;
+        let stream = peer.open_stream();
+
+        stream.0.send(vec![0xff; 8]).expect("the acceptor reads");
+        peer.to_acceptor
+            .send(vec![0xff; 8])
+            .expect("the acceptor reads");
+        eventually(|| !endpoint.inbound_open(peer.node)).await;
+        let losses = connection_losses(&snapshotter);
+        assert_eq!(
+            losses.iter().map(|(_, count)| count).sum::<u64>(),
+            1,
+            "{losses:?}"
+        );
+    }
+
+    /// Every `tellus_cluster_connections_lost_total` series with a count, by reason.
+    #[cfg(feature = "metrics")]
+    fn connection_losses(snapshotter: &Snapshotter) -> Vec<(String, u64)> {
+        snapshotter
+            .snapshot()
+            .into_vec()
+            .into_iter()
+            .filter(|(key, ..)| key.key().name() == "tellus_cluster_connections_lost_total")
+            .filter_map(|(key, _, _, value)| match value {
+                DebugValue::Counter(count) if count > 0 => {
+                    let reason = key
+                        .key()
+                        .labels()
+                        .next()
+                        .expect("a reason")
+                        .value()
+                        .to_owned();
+                    Some((reason, count))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
     /// An accepted connection whose control stream is handed out once and whose data streams
     /// arrive as the test opens them, until it closes them all.
     struct StreamingConnection {
         control: Mutex<Option<(ChannelSender, ChannelReceiver)>>,
-        data: tokio::sync::Mutex<UnboundedReceiver<ChannelReceiver>>,
+        data: tokio::sync::Mutex<UnboundedReceiver<Result<ChannelReceiver, TransportError>>>,
     }
 
     impl Connection for StreamingConnection {
@@ -5525,7 +5727,7 @@ mod tests {
         }
 
         async fn accept_data(&self) -> Result<Option<ChannelReceiver>, TransportError> {
-            Ok(self.data.lock().await.recv().await)
+            self.data.lock().await.recv().await.transpose()
         }
     }
 
@@ -5534,7 +5736,7 @@ mod tests {
     struct InboundPeer {
         node: NodeId,
         to_acceptor: UnboundedSender<Vec<u8>>,
-        streams: UnboundedSender<ChannelReceiver>,
+        streams: UnboundedSender<Result<ChannelReceiver, TransportError>>,
         from_acceptor: UnboundedReceiver<Vec<u8>>,
     }
 
@@ -5658,12 +5860,20 @@ mod tests {
         fn open_stream(&self) -> DataStream {
             let (frames_tx, frames) = unbounded_channel();
             self.streams
-                .send(ChannelReceiver {
+                .send(Ok(ChannelReceiver {
                     frames,
                     current: Vec::new(),
-                })
+                }))
                 .expect("the acceptor accepts streams");
             DataStream(frames_tx)
+        }
+
+        /// Fails the connection, as a reset or a timeout does, rather than closing it.
+        #[cfg(feature = "metrics")]
+        fn fail(&self) {
+            self.streams
+                .send(Err(TransportError::other("connection reset")))
+                .expect("the acceptor accepts streams");
         }
     }
 
@@ -7003,10 +7213,10 @@ mod tests {
         let (release_tx, release_rx) = oneshot::channel::<()>();
         let (forwarded_tx, forwarded) = unbounded_channel();
         accepted_tx
-            .send(ChannelReceiver {
+            .send(Ok(ChannelReceiver {
                 frames: forwarded,
                 current: Vec::new(),
-            })
+            }))
             .expect("the member accepts streams");
         drop(accepted_tx);
         task::spawn(async move {
@@ -7484,7 +7694,7 @@ mod tests {
         );
         dialer.close().await;
 
-        endpoint.node_death(dialed);
+        endpoint.node_death(dialed, DeathCause::Manual);
         assert_eq!(endpoint.peer(dialed).app_version(), None);
         assert_eq!(
             endpoint.peer(accepted).app_version(),
@@ -7591,7 +7801,7 @@ mod tests {
             sleep(Duration::from_millis(1)).await;
         }
 
-        let death = thread::spawn(move || endpoint.node_death(peer));
+        let death = thread::spawn(move || endpoint.node_death(peer, DeathCause::Manual));
         sleep(Duration::from_millis(100)).await;
         let returned_during_the_delivery = death.is_finished();
         GATE_DECODE_RELEASED.store(true, Ordering::SeqCst);
@@ -8084,7 +8294,7 @@ mod tests {
             pending(),
         )
         .await;
-        assert!(matches!(end, WriterEnd::ConnectionLost));
+        assert!(matches!(end, WriterEnd::ConnectionLost(_)));
         drop(blocked_tx);
 
         let (sent_tx, sent_rx) = mpsc::channel();

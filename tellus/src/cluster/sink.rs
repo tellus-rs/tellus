@@ -1,3 +1,5 @@
+#[cfg(feature = "metrics")]
+use crate::metric::{DeadLetter, DeadLetterReason};
 use crate::{
     ActorId, AskError, SchemaVersion,
     cluster::{
@@ -87,6 +89,19 @@ pub(crate) enum RemoteSendError {
 
     #[error("encoded frame of {len} bytes exceeds the maximum frame size of {max} bytes")]
     FrameTooLarge { len: usize, max: usize },
+}
+
+#[cfg(feature = "metrics")]
+impl DeadLetterReason for RemoteSendError {
+    fn dead_letter_reason(&self) -> DeadLetter {
+        match self {
+            Self::EndpointNotStarted => DeadLetter::EndpointNotStarted,
+            Self::Lane(LaneError::OutboundQueueFull(_)) => DeadLetter::OutboundQueueFull,
+            Self::Lane(LaneError::NodeUnreachable(_)) => DeadLetter::NodeUnreachable,
+            Self::Codec(error) => error.dead_letter_reason(),
+            Self::FrameTooLarge { .. } => DeadLetter::FrameTooLarge,
+        }
+    }
 }
 
 impl From<RemoteSendError> for AskError {

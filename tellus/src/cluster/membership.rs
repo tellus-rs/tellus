@@ -7,6 +7,7 @@ use crate::{
         peer::{ConnectError, JoinRequest},
         reachability::Reachability,
     },
+    metric::{self, DeathCause},
     sync::{read, write},
     timers,
 };
@@ -224,7 +225,7 @@ pub fn down(addr: SocketAddr) -> Result<(), DownError> {
         .ok_or(DownError::NotAMember(addr))?;
 
     warn!(peer = %node, "node death, downed manually");
-    endpoint.node_death(node);
+    endpoint.node_death(node, DeathCause::Manual);
 
     Ok(())
 }
@@ -469,6 +470,12 @@ pub(crate) struct DownOutcome {
     pub(crate) state: MemberState,
 }
 
+impl DownOutcome {
+    pub(crate) fn is_death(&self) -> bool {
+        self.member_changed && self.state == MemberState::Down
+    }
+}
+
 pub(crate) enum JoinAdmission {
     Admitted {
         superseded: Option<(NodeId, DownOutcome)>,
@@ -571,6 +578,11 @@ pub(crate) fn on_gossip(endpoint: &'static EndpointInner, members: &[Member]) {
         })
         .result;
 
+    for (_, outcome) in &merge.downed {
+        if outcome.is_death() {
+            metric::node_death(DeathCause::Gossip);
+        }
+    }
     if merge.self_down && endpoint.self_down() {
         for peer in merge.to_flush {
             endpoint.flush_fenced(peer);

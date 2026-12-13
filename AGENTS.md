@@ -12,7 +12,7 @@ Tasks are defined in the [justfile](justfile):
   needs Docker.
 - `just check` / `just lint` / `just test`: the individual steps, each a feature matrix, every run
   scoped to one crate. Check and lint drive the matrix with `cargo hack --feature-powerset`: the
-  `powerset` variable in the justfile takes `__internal`, `hotpath`, `hotpath-alloc`, `hotpath-callgrind`, `hotpath-cloud` and `traces` off the axes and
+  `powerset` variable in the justfile takes `__internal`, `hotpath`, `hotpath-alloc`, `hotpath-callgrind`, `hotpath-cloud`, `metrics` and `traces` off the axes and
   declares nothing mutually exclusive, which leaves 60 runs of `-p tellus`. `__internal` is
   tellus's own test and bench support, not public API (the fault injection hooks
   `cluster::sever_connections` and `cluster::drop_terminated_frames` and the counter
@@ -21,23 +21,26 @@ Tasks are defined in the [justfile](justfile):
   against `persistence-tests` also drops `persistence-tests,persistence-in-memory`, the one
   combination which compiles `tests/persistence_tests.rs`. Implications need no group anyway,
   since cargo-hack drops a combination whose features resolve to the same set. Then there is plus one `hotpath` run, one
-  `cluster,__internal` run, three `traces` runs (alone, with `persistence` and with `cluster`, the
-  features whose code it also changes), one `--all-features` run (cargo-hack drops its own once either of those flags is given), the two-run
+  `cluster,__internal` run, three `traces` runs and three `metrics` runs (each alone, with
+  `persistence` and with `cluster`, the features whose code it also changes), one `--all-features` run (cargo-hack drops its own once either of those flags is given), the two-run
   powerset of each of `-p tellus-bootstrap-dns` and `-p tellus-bootstrap-k8s`, and one run each of
   `-p tellus-persistence-postgres`, `-p tellus-cluster-inspect`, `-p tellus-cluster-demo` and `-p
   tellus-cluster-demo-tui`. Adding a feature therefore extends check and lint by itself; only a
   new implication pair needs a hand edit. Test is hand-picked and deliberately short: check and
   lint already compile every combination, so a feature set earns a test run only if it runs tests
-  differently. Three features change code rather than only adding items and tests: `cluster` selects
+  differently. Four features change code rather than only adding items and tests: `cluster` selects
   one of the two implementations of `ReplyTo` in `request_response.rs`, `__internal` changes
-  `note_severed` in `cluster/endpoint.rs`, a no-op without it, and `traces` enters a span per
-  message and carries the sender's trace. That leaves five runs of `-p tellus`: no features (the
+  `note_severed` in `cluster/endpoint.rs`, a no-op without it, `traces` enters a span per
+  message and carries the sender's trace, and `metrics` has its own versions of `catch_and_log`,
+  `log_failure` and `ActorRef::dead_letter` and records in the run loops and `cluster/peer.rs`.
+  That leaves five runs of `-p tellus`: no features (the
   published default, and with `traces` and the persistence run below the only runs exercising
   the non-cluster `ReplyTo`),
-  `traces`, `--lib --features cluster trailer` (the trace trailer parser of protocol version 3 in a
-  build without `traces`), `persistence-tests,persistence-in-memory,test-util` (the persistence
+  `traces`, `cluster-dev,__internal` (the cluster lib tests and the remoting test without
+  `traces` and `metrics`, so also the trace trailer parser of protocol version 3 in a build
+  without `traces`), `persistence-tests,persistence-in-memory,test-util` (the persistence
   run loop without `traces`, which compiles its own `handle` call and `then` loop) and
-  `persistence-tests,persistence-in-memory,cluster-dev,serde,test-util,__internal,traces` (every feature
+  `persistence-tests,persistence-in-memory,cluster-dev,serde,test-util,__internal,traces,metrics` (every feature
   that has tests, with `cluster-dev` in place of `cluster` and `__internal` since the remoting test
   needs both,
   `persistence-in-memory` since `persistence.rs`, `host_persistence.rs` and
@@ -45,8 +48,8 @@ Tasks are defined in the [justfile](justfile):
   `--all-features`, `-p tellus-persistence-postgres`, `-p tellus-cluster-inspect`, `-p
   tellus-cluster-demo` and `-p tellus-cluster-demo-tui`. `--all-features` is not among them: it
   adds nothing but the `hotpath` instrumentation, which check already compiles, and would run the
-  whole suite under it. The remoting test takes about 100 seconds, so running it once instead of
-  three times is most of what the short matrix saves. Doctests are the one thing the short matrix
+  whole suite under it. The remoting test takes about 100 seconds, so running it twice instead of
+  in every run is most of what the short matrix saves. Doctests are the one thing the short matrix
   would miss, since `--all-targets` excludes them and nothing else builds them, hence the separate
   `cargo hack test -p tellus --doc` over the full powerset: it costs seconds, because rustdoc
   consumes the crate rather than producing test binaries and edition 2024 merges a configuration's
@@ -84,14 +87,16 @@ Tasks are defined in the [justfile](justfile):
   `persistence.rs`, `host_persistence.rs` and `persistence_tests.rs`, which also needs
   `persistence-tests`). Integration tests live in `tellus/tests/`: `ask.rs`, `persistence.rs`,
   `fairness.rs`, `host.rs`, `host_persistence.rs`, `how_to_unit_test.rs`, `how_to_unit_test_event_sourced.rs`,
-  `persistence_tests.rs`, `pipe_to_self.rs`, `queued.rs`, `stash.rs`, `supervision.rs`, `termination.rs`,
+  `metrics.rs`, `persistence_tests.rs`, `pipe_to_self.rs`, `queued.rs`, `stash.rs`, `supervision.rs`, `termination.rs`,
   `test_context.rs`, `test_context_persistence.rs`, `timers.rs`, `traces.rs`,
   `traces_filtered_layer.rs`, `traces_persistence.rs`, `traces_without_layer.rs`, `watch.rs`, plus `cluster.rs`,
   which needs `--features cluster-dev,__internal`, has no test harness and runs its scenarios from `main`,
   spawning itself as further nodes. `test_context.rs` and `how_to_unit_test.rs` need `--features
   test-util`, and `test_context_persistence.rs` and `how_to_unit_test_event_sourced.rs` also
   `persistence`; the four trace targets need `traces`, `traces_persistence.rs` also
-  `persistence-in-memory`, and `cluster.rs` runs its trace scenario only with `traces`; each target declares these as `required-features` in `tellus/Cargo.toml`. `timers.rs` holds one scheduler-sensitive test,
+  `persistence-in-memory`, `metrics.rs` needs `metrics,persistence-in-memory,test-util`, and
+  `cluster.rs` runs its trace scenario only with `traces` and its metrics scenario only with
+  `metrics`; `metrics.rs` and `cluster.rs` read the metrics from the recorder in `tests/probe`; each target declares these as `required-features` in `tellus/Cargo.toml`. `timers.rs` holds one scheduler-sensitive test,
   `stale_timers_do_not_delay_a_stop`, which is `#[ignore]`d and runs only with `-- --ignored`.
 - `just test-cluster-cbor`: `cluster.rs` with every node on the CBOR codec. `test_config` reads
   the codec from `TELLUS_REMOTING_CODEC`, `postcard` when it is unset. Every spawned node inherits
@@ -494,9 +499,10 @@ Item order within a file:
   `tellus/tests/persistence.rs` encodes these guarantees.
 - `docs/cluster.md`: the same for the feature-gated `cluster` module, in particular which core
   guarantees carry over the network and which weaken; keep it consistent with `tellus/src/cluster`.
-- `docs/observability.md`: tracing (feature `traces`, `tellus/src/traces.rs`), logging, cluster
-  observation and the `hotpath` profiling instrumentation; keep it consistent with the spans, the
-  log levels and the instrumented functions.
+- `docs/observability.md`: tracing (feature `traces`, `tellus/src/traces.rs`), logging, metrics
+  (feature `metrics`, `tellus/src/metric.rs`, which holds every metric name and label value),
+  cluster observation and the `hotpath` profiling instrumentation; keep it consistent with the
+  spans, the log levels, the metrics and the instrumented functions.
 - `docs/roadmap.md`: the layers built on clustered remoting, those shipped and those ahead, and what
   each depends on.
 - `docs/investigations/`: closed performance investigations, `actor-id-alignment/` and

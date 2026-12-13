@@ -1,10 +1,11 @@
 # Observability
 
 This document explains what tellus tells about a running system: traces which follow a request
-from actor to actor and from node to node, the events it logs, the cluster state a node observes and
-the profiling instrumentation of its hot paths. tellus emits all of it through
-[`tracing`](https://crates.io/crates/tracing) and installs no subscriber of its own, so what is
-recorded, filtered and exported is the application's choice. Everything builds on the mechanics of
+from actor to actor and from node to node, the events it logs, the metrics it records, the cluster
+state a node observes and the profiling instrumentation of its hot paths. tellus emits traces and
+events through [`tracing`](https://crates.io/crates/tracing) and metrics through
+[`metrics`](https://crates.io/crates/metrics), and installs neither a subscriber nor a recorder of
+its own, so what is recorded, filtered and exported is the application's choice. Everything builds on the mechanics of
 [actors.md](actors.md), [persistence.md](persistence.md) and [cluster.md](cluster.md).
 
 ## Tracing
@@ -188,6 +189,95 @@ address. Both are also part of the cluster state below.
 
 The examples which set up logging use `tracing-subscriber` with the level taken from `RUST_LOG`,
 for example `RUST_LOG=tellus=debug`.
+
+## Metrics
+
+The `metrics` feature records metrics through the `metrics` facade. The application installs the
+recorder and exporter, for example `metrics-exporter-prometheus`. It must install the recorder
+before it spawns an actor or starts the endpoint: a metric registered before then stays bound to the
+no-op recorder. Without the feature, nothing is recorded and no `metrics` dependency is built.
+
+tellus records through `metrics` 0.25, so the application's recorder has to come from the same
+version. A recorder installed through another version records nothing from tellus, and tellus logs
+nothing about it. A recorder must not panic. Only a panicking decrement of `tellus_actors` is
+contained; a panic in any other recorder call unwinds the actor's task, and its watchers are never
+signaled.
+
+Every metric is recorded off the path of a delivered message: once per lifecycle or failure event,
+once per store call or once per dropped frame. Two of them can still run often. A store histogram
+records every store call, so once per persisted command and twice when it saves a snapshot. The
+dead-letter counter records every message `tell` drops, which under overload can be most of them. The labels are closed sets. An actor is
+labeled by its type, `actor_type` from `std::any::type_name`, never by its ID, since IDs are
+unbounded. No metric is labeled by a peer's address, since the facade cannot retire a series and
+every departed address would leave one behind; the log lines name the peer.
+
+| Metric | Type | Labels | Records |
+|---|---|---|---|
+| `tellus_actors` | gauge | `actor_type` | Live actors, counted from the start of an actor's task until its destructor has run, so the gauge has dropped once its terminated signal is sent |
+| `tellus_actor_failures_total` | counter | `actor_type`, `phase`, `kind` | Errors (`kind` `error`) and panics (`panic`) supervision handles, by `phase`: `init` or `receive` for an `Actor`, `recovery`, `handle` or `settlement` for an `EventSourced` actor |
+| `tellus_actor_restarts_total` | counter | `actor_type` | Restarts after a failure |
+| `tellus_dead_letters_total` | counter | `message_type`, `reason` | Messages `tell` dropped and logged as a dead letter, by `reason`: `mailbox_full` or `terminated`, and across nodes `outbound_queue_full`, `node_unreachable`, `not_encodable`, `frame_too_large` or `endpoint_not_started` |
+| `tellus_store_operation_duration_seconds` | histogram | `actor_type`, `operation` | The duration of each store call, `append`, `read`, `snapshot_save` or `snapshot_load` |
+| `tellus_store_failures_total` | counter | `actor_type`, `operation` | Store calls which failed, timed out or panicked |
+| `tellus_append_conflicts_total` | counter | `actor_type` | Appends refused with `AppendError::Conflict` |
+| `tellus_recovery_duration_seconds` | histogram | `actor_type`, `outcome` | One sample per recovery attempt, restarts included, `recovered` or `failed` |
+| `tellus_cluster_members` | gauge | `state` | Members per state, `up`, `left` or `down`, in this node's view |
+| `tellus_cluster_unreachable_members` | gauge | none | The Up members outside this node's component of the reachability graph, `ClusterState::unreachable` |
+| `tellus_cluster_node_deaths_total` | counter | `cause` | Members this node moved to Down, by `cause`: `downing_provider`, `manual`, `gossip` or `superseded` |
+| `tellus_cluster_connections_lost_total` | counter | `reason` | Connections closed by a transport error or a protocol violation, once per connection |
+| `tellus_cluster_frames_dropped_total` | counter | `reason` | Outbound frames lost after their lane admitted them, once per frame: `lane_closed`, `in_flight`, `oversize` or `not_encodable` |
+
+Each failure counts in exactly one phase. A panicking `persistence_id`, a failed snapshot load, a failed
+replay and a failing `recovered` fail the recovery; a snapshot which cannot be decoded is discarded and replay starts
+from the beginning, so that alone fails nothing. An event which cannot be encoded, a failed or
+conflicting append, a panicking `apply` and a failing continuation fail the settlement of the
+command. An append conflict is not a store
+failure: it counts in `tellus_append_conflicts_total` and as a settlement failure.
+
+A `Persistence` without a snapshot store, which uses `NoSnapshots`, records no `snapshot_load` and
+no `snapshot_save`.
+
+A recovery attempt starts before `persistence_id` and ends once `recovered` has returned. An attempt
+which a stop interrupts records no sample.
+
+A node death is the first transition of a member to Down in this node's member list. The cause is
+taken from the change which made it, so concurrent paths cannot count one death twice. A node which
+downs itself counts nothing here, and neither does a graceful departure: a member which left stays
+Left, whether its drain completes or times out.
+
+`tellus_dead_letters_total` counts only what `tell` drops. Other dead letters are logged at warn
+level but not counted: a reply which arrives after its ask has timed out, a message a `Host` refuses
+because its buffer is full or drops because its entity has terminated, and on the receiving node a
+message for an unknown actor or one which cannot be decoded.
+
+A message dropped before a frame exists is a dead letter, and a frame dropped after its lane admitted
+it counts in `tellus_cluster_frames_dropped_total`, so no message counts in both. An ask refused
+before its frame enters the lane returns its error to the caller and counts in neither. A frame in
+flight is one its writer took from the lane but has not yet handed to the transport, lost when the
+transport's send fails or the writer is aborted.
+
+A connection which its peer closes cleanly is no loss. A connection which fails as a whole, for
+example timed out or reset, whose stream fails, which carries a frame that cannot be decoded, an
+oversize frame or a frame out of protocol, or whose transport send fails, counts once, even when
+several of these happen together. A panicking reader or writer task closes the connection too, but
+it is a fault of tellus, logged at error level, and not counted.
+
+### Cost
+
+Each store call reads the clock twice for its duration. Against the in-memory store, whose calls
+take well under a microsecond, persisting a command took 14 to 20% longer with the feature and no
+recorder installed, and 21 to 38% longer with a Prometheus recorder. A store reached over the
+network takes far longer per call, so the same two clock reads are a much smaller share.
+
+The dead-letter counter runs only when a message becomes a dead letter, so a delivered message does
+not pay for it. A sender overflowing a mailbox pays once per dropped message, and with a recorder
+installed, sustained overflow costs considerably more than without one.
+
+The feature allocates even without a recorder installed. Spawning an actor allocates about 240
+more bytes, and an event-sourced actor about 900 more, plus about 200 once it has persisted an
+event and saved a snapshot. A local dead letter allocates 96 bytes once per mailbox and reason,
+since the mailbox keeps its counters. A remote dead letter allocates 96 bytes every time, and a
+dropped frame, a node death and a lost connection 48 bytes each.
 
 ## Cluster observation
 

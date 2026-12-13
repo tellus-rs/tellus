@@ -488,6 +488,7 @@ mod tests {
             receptionist::{PublishedChange, Settlement, SnapshotSource},
             state::{Change, Changes, ClusterState, ClusterStateSubscription, Transition},
         },
+        metric::DeathCause,
         sync::lock,
     };
     #[cfg(feature = "serde")]
@@ -981,7 +982,7 @@ mod tests {
         thread::spawn(move || {
             let mut subscription = ClusterStateSubscription::new(endpoint.state_rx());
             let state = subscription.current();
-            endpoint.node_death(peer);
+            endpoint.node_death(peer, DeathCause::Manual);
             let _ = versions_tx.send((state.version(), subscription.current().version()));
         });
 
@@ -1131,7 +1132,7 @@ mod tests {
                 if state.up().count() == 1 {
                     return true;
                 }
-                endpoint.node_death(peer);
+                endpoint.node_death(peer, DeathCause::Manual);
                 false
             }));
             let _ = version_tx.send(alone.version());

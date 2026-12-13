@@ -4,6 +4,8 @@
 //! carried in every handshake, and a peer naming another one is refused.
 
 use crate::cbor;
+#[cfg(feature = "metrics")]
+use crate::metric::{DeadLetter, DeadLetterReason};
 use serde::{Serialize, de::DeserializeOwned};
 use std::error::Error;
 use thiserror::Error as ThisError;
@@ -107,6 +109,13 @@ impl CodecError {
         E: Into<Box<dyn Error + Send + Sync>>,
     {
         Self::Encode(error.into())
+    }
+}
+
+#[cfg(feature = "metrics")]
+impl DeadLetterReason for CodecError {
+    fn dead_letter_reason(&self) -> DeadLetter {
+        DeadLetter::NotEncodable
     }
 }
 
