@@ -36,6 +36,14 @@ file itself comes from the pull request's merge ref, or from the ref a sweep is 
   ID> [-f bench=persistence|stash|cluster]`. The candidate must be exactly one commit on top of the base and
   pushed, as a branch or a pull request head. `--ref <branch>` takes the workflow from that branch;
   the scripts come from the base and the code from the two commits.
+- **A feature or a metrics recorder:** `-f candidate_features=<features>` adds features to the
+  candidate's build only, for code behind a feature the base lacks, such as `metrics`. `-f
+  recorder=true` sets `TELLUS_BENCH_RECORDER=prometheus` for every measured process, base and
+  candidate alike: the messaging, persistence and stash benches and every node of the cluster bench
+  then install a Prometheus recorder, whose upkeep a thread runs every 5 seconds. `sweep.py`
+  passes the setting on to the measured processes, and it comes from the base, so a recorder sweep
+  needs a base containing the commit which added these inputs. The metadata of every job records
+  both settings, and `report.py` refuses to combine jobs which differ in them.
 - **The report:** the `Report` job runs `report.py` once every sweep job has succeeded and writes it
   to the run's summary. It fails if a row fails; borderline and inconclusive rows leave it green.
   `python3 -I .github/stack-sweep/report.py <run ID>` does the same locally.
@@ -46,7 +54,7 @@ file itself comes from the pull request's merge ref, or from the ref a sweep is 
 The rows are the benchmarks the base's bench lists (`--list`), in its order. The candidate and the
 copy must list each of them; a row only the candidate lists is named in the log and not swept.
 A messaging run sweeps every row of the messaging bench, the groups `flood`, `ping_pong`, `fan_out`,
-`queued` and `timers`: 2304 bench runs per job, 16 rows. A persistence run sweeps every row of the
+`queued` and `timers`: 2448 bench runs per job, 17 rows. A persistence run sweeps every row of the
 persistence bench, the groups `persist` and `recover`: 576 runs, 4 rows. A stash run sweeps every
 row of the stash bench, the groups `actor` and `event_sourced`: 432 runs, 3 rows.
 
@@ -95,7 +103,7 @@ rows, `pipelined`, `serial`, `ask pipelined`, `ask serial`, `actor ask pipelined
 
 ### A borderline row
 
-The workflow runs again with the same base and candidate, and `report.py <first ID> <second ID>`
+The workflow runs again with the same base, candidate and settings, and `report.py <first ID> <second ID>`
 decides the borderline rows over all 8 jobs. At least 6 must be retained and their figures must
 spread by at most 6 points, else the row is inconclusive. Otherwise a median of at most +3% passes
 and anything above fails. Every other row keeps its verdict from the first run.

@@ -64,6 +64,7 @@ mod otel;
 
 use anyhow::{Context, bail};
 use derive_more::{Deref, DerefMut};
+use metrics_exporter_prometheus::PrometheusBuilder;
 #[cfg(feature = "traces")]
 use opentelemetry::trace::{SpanContext, TraceContextExt};
 #[cfg(feature = "traces")]
@@ -75,7 +76,8 @@ use rustls::{
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use std::{
     collections::{HashMap, HashSet},
-    env, fmt, fs, future,
+    env::{self, VarError},
+    fmt, fs, future,
     io::{self, BufRead, BufReader, Write},
     net::{Ipv4Addr, SocketAddr, UdpSocket},
     num::NonZeroUsize,
@@ -133,6 +135,8 @@ const APP_VERSION_ENV: &str = "TELLUS_REMOTING_APP_VERSION";
 const STALE_REF_ENV: &str = "TELLUS_REMOTING_STALE_REF";
 const BLIND_ENV: &str = "TELLUS_REMOTING_BLIND";
 const CODEC_ENV: &str = "TELLUS_REMOTING_CODEC";
+const RECORDER_ENV: &str = "TELLUS_BENCH_RECORDER";
+const RECORDER_UPKEEP: Duration = Duration::from_secs(5);
 const ADDR_PREFIX: &str = "ADDR ";
 const REF_PREFIX: &str = "REF ";
 const JOIN_PREFIX: &str = "JOIN ";
@@ -224,6 +228,7 @@ static NODE_ADDRS: LazyLock<Mutex<HashMap<u32, SocketAddr>>> = LazyLock::new(Mut
 static FORCED_COLLISION: Mutex<Option<UdpSocket>> = Mutex::new(None);
 
 fn main() -> anyhow::Result<()> {
+    install_recorder()?;
     let result = match env::var(ROLE_ENV).as_deref() {
         Ok(role) if role == Role::Echo.as_str() => echo_node(),
         Ok(role) if role == Role::Keeper.as_str() => keeper_node(),
@@ -248,6 +253,29 @@ fn main() -> anyhow::Result<()> {
         Err(_) => client(),
     };
     exit_on_bind_collision(result)
+}
+
+/// Every process of a measured cluster records into a Prometheus recorder if [RECORDER_ENV] says
+/// `prometheus`, which the spawned nodes inherit.
+fn install_recorder() -> anyhow::Result<()> {
+    match env::var(RECORDER_ENV).as_deref() {
+        Ok("prometheus") => {
+            let handle = PrometheusBuilder::new()
+                .install_recorder()
+                .context("installing the Prometheus recorder")?;
+            thread::spawn(move || {
+                loop {
+                    thread::sleep(RECORDER_UPKEEP);
+                    handle.run_upkeep();
+                }
+            });
+            Ok(())
+        }
+
+        Ok("") | Err(VarError::NotPresent) => Ok(()),
+
+        recorder => bail!("unknown {RECORDER_ENV}: {recorder:?}"),
+    }
 }
 
 /// A node whose address was taken between its reservation and its bind exits with

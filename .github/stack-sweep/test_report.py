@@ -92,8 +92,8 @@ def lines(row, base, candidate, aa):
     ]
 
 
-def jobs(*job_lines):
-    metadata = lambda job: {"run_id": "1", "job": job, "cpu": "cpu", "runner": "ubuntu-latest"}
+def jobs(*job_lines, settings=lambda job: {}):
+    metadata = lambda job: {"run_id": "1", "job": job, "cpu": "cpu", "runner": "ubuntu-latest"} | settings(job)
     return {("c", "messaging", "ubuntu-latest"): [(0, metadata(job), lines) for job, lines in enumerate(job_lines)]}
 
 
@@ -142,6 +142,27 @@ class Main(unittest.TestCase):
         both = lines("r", 100, 100, 100) + lines("s", 100, 100, 100)
         code, _ = self.run_main(jobs(lines("r", 100, 100, 100), both, both, both))
         self.assertRegex(code, "^error: run 1 job 1 on ubuntu-latest measured")
+
+    def test_the_settings_are_reported(self):
+        settings = lambda job: {"candidate_features": "metrics", "recorder": "prometheus"}
+        code, output = self.run_main(jobs(*[lines("r", 100, 100, 100)] * 4, settings=settings))
+        self.assertIsNone(code)
+        self.assertIn("- candidate features: metrics, recorder: prometheus", output)
+
+    def test_missing_settings_are_none(self):
+        code, output = self.run_main(jobs(*[lines("r", 100, 100, 100)] * 4))
+        self.assertIsNone(code)
+        self.assertIn("- candidate features: none, recorder: none", output)
+
+    def test_jobs_with_different_recorders_fail(self):
+        settings = lambda job: {"recorder": "prometheus"} if job == 3 else {"recorder": ""}
+        code, _ = self.run_main(jobs(*[lines("r", 100, 100, 100)] * 4, settings=settings))
+        self.assertRegex(code, "^error: the jobs of c, messaging on ubuntu-latest were swept with different")
+
+    def test_jobs_with_different_candidate_features_fail(self):
+        settings = lambda job: {"candidate_features": "metrics" if job == 0 else ""}
+        code, _ = self.run_main(jobs(*[lines("r", 100, 100, 100)] * 4, settings=settings))
+        self.assertRegex(code, "^error: the jobs of c, messaging on ubuntu-latest were swept with different")
 
     def test_a_zero_base_median_fails(self):
         code, _ = self.run_main(jobs(*[lines("r", 0, 100, 0)] * 4))

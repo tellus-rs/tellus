@@ -177,7 +177,10 @@ Benchmarks:
   cluster bench (the bench role of `cluster.rs`, every row of one run recorded in nanoseconds per
   unit), of its head against its parent; `gh workflow run stack-sweep.yml -f base=<parent> -f
   candidate=<commit> [-f bench=persistence|stash|cluster]` does the same by hand, and `-f
-  null_run=true` without a candidate sweeps the base against itself. It runs the bench at 16 worker-stack positions on `ubuntu-latest`
+  null_run=true` without a candidate sweeps the base against itself. `-f candidate_features=<features>`
+  adds features to the candidate's build only, and `-f recorder=true` makes every measured process,
+  base and candidate, install a Prometheus metrics recorder (`TELLUS_BENCH_RECORDER=prometheus`);
+  `report.py` refuses to combine jobs swept with different settings. It runs the bench at 16 worker-stack positions on `ubuntu-latest`
   and `ubuntu-24.04-arm`, 4 jobs each with an A/A control. Where a worker stack lies moves single
   rows by tens of percent either way (`docs/investigations/actor-id-alignment/`), so a regression
   from one stack position, the PR comparison included, needs this before it counts. The rows are

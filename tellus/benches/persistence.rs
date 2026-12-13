@@ -10,8 +10,14 @@
 //! depend on the host's core count.
 
 use hotpath::criterion::{Config, Criterion, Throughput, criterion_group, criterion_main};
+use metrics_exporter_prometheus::PrometheusBuilder;
 use serde::{Deserialize, Serialize};
-use std::time::{Duration, Instant};
+use std::{
+    env::{self, VarError},
+    sync::Once,
+    thread,
+    time::{Duration, Instant},
+};
 use tellus::{
     ActorContext, ActorSystem, Effect, EventSourced, InMemoryStore, Incoming, Persistence,
     PersistenceId, SchemaVersion, Unstashed, Untimed, Versioned,
@@ -21,6 +27,8 @@ use tokio::runtime::{Builder, Runtime};
 const WORKER_THREADS: usize = 4;
 const EVENTS: u64 = 10_000;
 const SNAPSHOT_EACH: u64 = 3_000;
+const RECORDER_ENV: &str = "TELLUS_BENCH_RECORDER";
+const RECORDER_UPKEEP: Duration = Duration::from_secs(5);
 
 const _: () = assert!(
     !EVENTS.is_multiple_of(SNAPSHOT_EACH),
@@ -108,11 +116,34 @@ fn recover(c: &mut Criterion) {
 }
 
 fn runtime() -> Runtime {
+    install_recorder();
     Builder::new_multi_thread()
         .worker_threads(WORKER_THREADS)
         .enable_all()
         .build()
         .expect("tokio runtime can be created")
+}
+
+fn install_recorder() {
+    static INSTALLED: Once = Once::new();
+
+    INSTALLED.call_once(|| match env::var(RECORDER_ENV).as_deref() {
+        Ok("prometheus") => {
+            let handle = PrometheusBuilder::new()
+                .install_recorder()
+                .expect("Prometheus recorder can be installed");
+            thread::spawn(move || {
+                loop {
+                    thread::sleep(RECORDER_UPKEEP);
+                    handle.run_upkeep();
+                }
+            });
+        }
+
+        Ok("") | Err(VarError::NotPresent) => {}
+
+        recorder => panic!("unknown {RECORDER_ENV}: {recorder:?}"),
+    });
 }
 
 fn spawn(store: &InMemoryStore, snapshot_each: Option<u64>) -> ActorSystem<Increase> {
