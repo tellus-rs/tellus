@@ -242,8 +242,8 @@ Releases:
   `tellus-persistence-postgres-vX.Y.Z`, and likewise the bootstrap crates and
   `tellus-cluster-inspect`). The changelog template in `release-plz.toml` marks every entry with its
   commit, and `scripts/pr-links.sh` postprocesses it, linking each entry to its PR.
-- A change needing more than its commit subject adds a release note, a Markdown file opening with a
-  `###` heading, to the crate's `release-notes/` directory (rules in `CONTRIBUTING.md`). After
+- A change which needs a release note adds one, a Markdown file opening with a `###` heading, to
+  the crate's `release-notes/` directory; `CONTRIBUTING.md` rules which changes need one. After
   release-plz has published, `release-plz.yml` runs `.github/release/release_notes.py` for every
   released tag and puts the notes added since the crate's previous tag in front of the generated
   changelog of its GitHub release. Nothing else edits a release, and note files are never deleted.
