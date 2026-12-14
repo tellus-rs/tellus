@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797165172110,
+  "lastUpdate": 1797246328751,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -33305,6 +33305,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 32078417,
             "range": "± 843229",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "55feb39312b1c36a1756123c4970e34bcdc94bd0",
+          "message": "Merge pull request #660 from tellus-rs/fix/minimum-versions\n\nfix(deps): raise tokio to 1.41, trait-variant to 0.1.2 and eight others",
+          "timestamp": "2026-12-14T11:56:44+01:00",
+          "tree_id": "0576f3af53c2757c7a16050d4e2d133c4e9479e9",
+          "url": "https://github.com/tellus-rs/tellus/commit/55feb39312b1c36a1756123c4970e34bcdc94bd0"
+        },
+        "date": 1797246326108,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 7134537,
+            "range": "± 471953",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 7314704,
+            "range": "± 478179",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 400800,
+            "range": "± 12012",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 508589,
+            "range": "± 13174",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 434460,
+            "range": "± 11673",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 3697339,
+            "range": "± 74016",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2629840,
+            "range": "± 22646",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 14655121,
+            "range": "± 287938",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 15224489,
+            "range": "± 414744",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 14513981,
+            "range": "± 326499",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 15250774,
+            "range": "± 352583",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 14065129,
+            "range": "± 357993",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 15646252,
+            "range": "± 307420",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 20582177,
+            "range": "± 513140",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 14052046,
+            "range": "± 385298",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 15506742,
+            "range": "± 569858",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 20475058,
+            "range": "± 416163",
             "unit": "ns/iter"
           }
         ]
