@@ -60,8 +60,9 @@ as open source by [Apache Pekko](https://pekko.apache.org).
   and optionally passivates the ones idle for a while.
 - **Observability**: with the feature `traces`, each message is handled inside a span which
   continues the sender's trace, across actors and, with `cluster`, across nodes, as an OpenTelemetry
-  span context read through `tracing-opentelemetry`; structured logging via `tracing`, a cluster
-  state watch and `hotpath` profiling instrumentation.
+  span context read through `tracing-opentelemetry`; with the feature `metrics`, metrics through
+  the `metrics` facade; structured logging via `tracing`, a cluster state watch and `hotpath`
+  profiling instrumentation.
 - **Event-sourced persistence** (feature `persistence`): events are appended to a pluggable store
   and only then applied, the state is recovered by replay, and conditional appends fence
   concurrent incarnations.
@@ -394,8 +395,9 @@ evolution, see [docs/persistence.md](../docs/persistence.md).
 
 ### Observability
 
-tellus reports through [`tracing`](https://crates.io/crates/tracing) and installs no subscriber of
-its own, so the application decides what is recorded and where it goes.
+tellus reports through [`tracing`](https://crates.io/crates/tracing) and, with the `metrics`
+feature, [`metrics`](https://crates.io/crates/metrics). It installs neither a subscriber nor a
+recorder of its own, so the application decides what is recorded and where it goes.
 
 With the `traces` feature, each message is handled inside a `receive` span, an event-sourced actor's
 command inside `handle` and `then` spans, and a piped future inside a `piped` span. Every message
@@ -406,6 +408,12 @@ carried once the application installs the `tracing-opentelemetry` layer of the v
 0.34 with `opentelemetry` 0.33. `ActorConfig::trace_relation` makes an actor's span a child of the
 sender's span, the default, or a new trace linking to it. Spans cost throughput, so the feature is
 off by default, and without it tellus enters no span and captures no trace.
+
+With the `metrics` feature, tellus counts live actors, failures and restarts per actor type and the
+messages `tell` drops as dead letters per message type, times store calls and recoveries, and with
+`cluster` counts members, node deaths, lost connections and dropped frames. It records through
+`metrics` 0.25, and the application installs a recorder of that version before it spawns an actor
+or starts the endpoint. The feature is off by default.
 
 tellus logs failures which supervision handles at error level, dead letters at warn level and the
 cluster's membership changes at info level. With `cluster`, `cluster::cluster_state` and

@@ -8,6 +8,7 @@ use crate::{
     actor_ref::SelfRef,
     actor_system::watch_root,
     mailbox::Envelope,
+    metric::{self, Failure, LiveActor, PersistenceMetrics, PersistenceRecorder, Phase},
     persistence::{
         Persistence,
         codec::{Codec, EncodeError},
@@ -25,7 +26,14 @@ use crate::{
     timers::{self, Timed, Untimed},
     traces::Trace,
 };
+#[cfg(feature = "metrics")]
+use crate::{
+    metric::{Operation, RecoveryOutcome, Stopwatch, StoreOutcome},
+    persistence::store::NoSnapshots,
+};
 use error_ext::StdErrorExt;
+#[cfg(feature = "metrics")]
+use std::any::TypeId;
 use std::{
     any::Any,
     borrow::Cow,
@@ -171,6 +179,9 @@ macro_rules! run_event_sourced {
 
         task::spawn(async move {
             let mut context = new_context!($stash, self_ref, $config);
+            let live_actor = LiveActor::new(&$actor);
+            let persistence_metrics = PersistenceMetrics::new(&$actor);
+            let persistence_recorder = persistence_metrics.recorder();
 
             let mut rx = $stopped_by_parent_rx.clone();
             let mut stopped_by_parent = pin!(rx.changed());
@@ -178,8 +189,15 @@ macro_rules! run_event_sourced {
             let mut restarts = 0;
 
             'run: loop {
+                #[cfg(feature = "metrics")]
+                let recovery_stopwatch = Stopwatch::start();
                 let mut recovering =
-                    Box::pin(recover_or_log_failure(actor_id, &$actor, &$persistence));
+                    Box::pin(recover_or_log_failure(
+                    actor_id,
+                    &$actor,
+                    persistence_recorder,
+                    &$persistence,
+                ));
                 let recovered = select! {
                     biased;
 
@@ -197,7 +215,13 @@ macro_rules! run_event_sourced {
                 drop(recovering);
                 let mut up_since = None;
 
-                if let Some(Recovered {
+                let recovered = recovered.inspect_err(|failure| {
+                    #[cfg(feature = "metrics")]
+                    persistence_recorder.recovery(recovery_stopwatch, RecoveryOutcome::Failed);
+                    metric::actor_failed(&$actor, Phase::Recovery, *failure);
+                });
+
+                if let Ok(Recovered {
                     id,
                     state,
                     mut next_seq_no,
@@ -216,6 +240,23 @@ macro_rules! run_event_sourced {
                     let state = log_fields.catch_and_log(FAILED_TO_RECOVER, || {
                         $actor.recovered(&context, state)
                     });
+                    let state = match state {
+                        Ok(state) => {
+                            #[cfg(feature = "metrics")]
+                            persistence_recorder.recovery(
+                                recovery_stopwatch,
+                                RecoveryOutcome::Recovered,
+                            );
+                            Some(state)
+                        }
+
+                        Err(failure) => {
+                            #[cfg(feature = "metrics")]
+                            persistence_recorder.recovery(recovery_stopwatch, RecoveryOutcome::Failed);
+                            metric::actor_failed(&$actor, Phase::Recovery, failure);
+                            None
+                        }
+                    };
 
                     if let Some(mut state) = state {
                         context.settle_stash_at_start();
@@ -257,14 +298,20 @@ macro_rules! run_event_sourced {
                             });
                             #[cfg(not(feature = "traces"))]
                             let handle_trace = Trace::current();
-                            let Some(effect) = effect else {
-                                drop_containing_panic(actor_id, STATE_FAILED_TO_DROP, state);
-                                break;
+                            let effect = match effect {
+                                Ok(effect) => effect,
+
+                                Err(failure) => {
+                                    metric::actor_failed(&$actor, Phase::Handle, failure);
+                                    drop_containing_panic(actor_id, STATE_FAILED_TO_DROP, state);
+                                    break;
+                                }
                             };
 
                             let settlement = settle_or_log_failure(
                                 actor_id,
                                 &$actor,
+                                persistence_recorder,
                                 &$persistence,
                                 &id,
                                 state,
@@ -273,7 +320,7 @@ macro_rules! run_event_sourced {
                                 handle_trace,
                             )
                             .await;
-                            if !matches!(settlement, Settlement::FailedBeforeDurable) {
+                            if !matches!(settlement, Settlement::FailedBeforeDurable(_)) {
                                 context.settle_stash();
                             }
 
@@ -296,8 +343,11 @@ macro_rules! run_event_sourced {
                                     }
                                 }
 
-                                Settlement::FailedBeforeDurable
-                                | Settlement::FailedOnceDurable => break,
+                                Settlement::FailedBeforeDurable(failure)
+                                | Settlement::FailedOnceDurable(failure) => {
+                                    metric::actor_failed(&$actor, Phase::Settlement, failure);
+                                    break;
+                                }
                             }
                         }
                     }
@@ -316,9 +366,10 @@ macro_rules! run_event_sourced {
                 if !restart {
                     break;
                 }
+                metric::actor_restarted(&$actor);
             }
 
-            terminate($actor, context, mailbox).await;
+            terminate($actor, context, mailbox, live_actor).await;
         });
 
         actor_ref
@@ -497,8 +548,8 @@ struct Recovered<S> {
 
 enum Settlement<S> {
     Settled(Settled<S>),
-    FailedBeforeDurable,
-    FailedOnceDurable,
+    FailedBeforeDurable(Failure),
+    FailedOnceDurable(Failure),
 }
 
 struct Settled<S> {
@@ -605,7 +656,7 @@ impl<'a> LogFields<'a> {
         }
     }
 
-    fn catch_and_log<T, E, F>(self, failure: &str, f: F) -> Option<T>
+    fn catch_and_log<T, E, F>(self, failure: &str, f: F) -> Result<T, Failure>
     where
         E: Error,
         F: FnOnce() -> Result<T, E>,
@@ -613,46 +664,38 @@ impl<'a> LogFields<'a> {
         self.log_failure(failure, self.catch_panic_and_log(failure, f))
     }
 
-    fn catch_panic_and_log<T, F>(self, failure: &str, f: F) -> Option<T>
+    fn catch_panic_and_log<T, F>(self, failure: &str, f: F) -> Result<T, Failure>
     where
         F: FnOnce() -> T,
     {
-        match catch_unwind(AssertUnwindSafe(f)) {
-            Ok(value) => Some(value),
-
-            Err(panic) => {
-                self.log_panic(failure, panic);
-                None
-            }
-        }
+        catch_unwind(AssertUnwindSafe(f)).map_err(|panic| {
+            self.log_panic(failure, panic);
+            Failure::Panic
+        })
     }
 
-    async fn catch_panic_and_log_async<T, Fut>(self, failure: &str, fut: Fut) -> Option<T>
+    async fn catch_panic_and_log_async<T, Fut>(self, failure: &str, fut: Fut) -> Result<T, Failure>
     where
         Fut: Future<Output = T>,
     {
-        match catch_unwind_async(fut).await {
-            Ok(value) => Some(value),
-
-            Err(panic) => {
-                self.log_panic(failure, panic);
-                None
-            }
-        }
+        catch_unwind_async(fut).await.map_err(|panic| {
+            self.log_panic(failure, panic);
+            Failure::Panic
+        })
     }
 
-    fn log_failure<T, E>(self, failure: &str, result: Option<Result<T, E>>) -> Option<T>
+    fn log_failure<T, E>(
+        self,
+        failure: &str,
+        result: Result<Result<T, E>, Failure>,
+    ) -> Result<T, Failure>
     where
         E: Error,
     {
-        match result? {
-            Ok(value) => Some(value),
-
-            Err(error) => {
-                self.log_error(failure, error);
-                None
-            }
-        }
+        result?.map_err(|error| {
+            self.log_error(failure, error);
+            Failure::Error
+        })
     }
 
     fn warn_failure<T, E>(
@@ -754,26 +797,35 @@ where
 }
 
 #[cfg_attr(feature = "hotpath", hotpath::measure)]
+#[cfg_attr(not(feature = "metrics"), expect(unused_variables))]
 async fn recover_or_log_failure<A, E, S, C>(
     actor_id: ActorId,
     actor: &A,
+    metrics: PersistenceRecorder<'_, A>,
     persistence: &Persistence<E, S, C>,
-) -> Option<Recovered<A::State>>
+) -> Result<Recovered<A::State>, Failure>
 where
     A: EventSourced,
     E: EventStore,
     S: SnapshotStore,
     C: Codec,
 {
-    let id = catch_panic_and_log(actor_id, FAILED_TO_RECOVER, || actor.persistence_id())?;
+    let id = catch_panic_and_log(actor_id, FAILED_TO_RECOVER, || actor.persistence_id())
+        .ok_or(Failure::Panic)?;
     let log_fields = LogFields::new(actor_id, &id);
 
+    #[cfg(feature = "metrics")]
+    let stopwatch = Stopwatch::start();
     let loaded = log_fields
         .catch_panic_and_log_async(
             FAILED_TO_RECOVER,
             load_snapshot(&persistence.snapshot_store, &id, persistence.timeout),
         )
         .await;
+    #[cfg(feature = "metrics")]
+    if has_snapshot_store::<S>() {
+        metrics.store_call(Operation::SnapshotLoad, stopwatch, store_outcome(&loaded));
+    }
     let snapshot = log_fields.log_failure(FAILED_TO_RECOVER, loaded)?;
 
     let decoded = snapshot.and_then(|stored| {
@@ -814,6 +866,8 @@ where
 
     loop {
         let page_fields = log_fields.with_from_seq_no(next_seq_no);
+        #[cfg(feature = "metrics")]
+        let stopwatch = Stopwatch::start();
         let page = page_fields
             .catch_panic_and_log_async(
                 FAILED_TO_RECOVER,
@@ -825,9 +879,15 @@ where
                 ),
             )
             .await;
-        let Some(page) = page_fields.log_failure(FAILED_TO_RECOVER, page) else {
-            drop_containing_panic(actor_id, STATE_FAILED_TO_DROP, state);
-            return None;
+        #[cfg(feature = "metrics")]
+        metrics.store_call(Operation::Read, stopwatch, store_outcome(&page));
+        let page = match page_fields.log_failure(FAILED_TO_RECOVER, page) {
+            Ok(page) => page,
+
+            Err(failure) => {
+                drop_containing_panic(actor_id, STATE_FAILED_TO_DROP, state);
+                return Err(failure);
+            }
         };
         let page_len = page.len();
 
@@ -841,7 +901,7 @@ where
                 log_fields
                     .with_seq_no(error.seq_no())
                     .log_error(FAILED_TO_RECOVER, error);
-                return None;
+                return Err(Failure::Error);
             }
         };
 
@@ -850,7 +910,7 @@ where
         }
     }
 
-    Some(Recovered {
+    Ok(Recovered {
         id,
         state,
         next_seq_no,
@@ -859,9 +919,11 @@ where
 
 #[expect(clippy::too_many_arguments)]
 #[cfg_attr(feature = "hotpath", hotpath::measure)]
+#[cfg_attr(not(feature = "metrics"), expect(unused_variables))]
 async fn settle_or_log_failure<A, E, S, C>(
     actor_id: ActorId,
     actor: &A,
+    metrics: PersistenceRecorder<'_, A>,
     persistence: &Persistence<E, S, C>,
     id: &PersistenceId,
     mut state: A::State,
@@ -890,19 +952,29 @@ where
             seq_no: next_seq_no,
             count,
         });
-        let Some(head) = append_fields.log_failure(FAILED_TO_APPEND, Some(head)) else {
-            drop_containing_panic(actor_id, VALUES_FAILED_TO_DROP, (state, events, thens));
-            return Settlement::FailedBeforeDurable;
+        let head = match append_fields.log_failure(FAILED_TO_APPEND, Ok(head)) {
+            Ok(head) => head,
+
+            Err(failure) => {
+                drop_containing_panic(actor_id, VALUES_FAILED_TO_DROP, (state, events, thens));
+                return Settlement::FailedBeforeDurable(failure);
+            }
         };
 
         let encoded = append_fields.catch_and_log("actor failed to encode events", || {
             encode_events::<A, C>(&persistence.codec, &events)
         });
-        let Some(encoded) = encoded else {
-            drop_containing_panic(actor_id, VALUES_FAILED_TO_DROP, (state, events, thens));
-            return Settlement::FailedBeforeDurable;
+        let encoded = match encoded {
+            Ok(encoded) => encoded,
+
+            Err(failure) => {
+                drop_containing_panic(actor_id, VALUES_FAILED_TO_DROP, (state, events, thens));
+                return Settlement::FailedBeforeDurable(failure);
+            }
         };
 
+        #[cfg(feature = "metrics")]
+        let stopwatch = Stopwatch::start();
         let appended_events = append_fields
             .catch_panic_and_log_async(
                 FAILED_TO_APPEND,
@@ -915,20 +987,27 @@ where
                 ),
             )
             .await;
-        if append_fields
-            .log_failure(FAILED_TO_APPEND, appended_events)
-            .is_none()
-        {
+        #[cfg(feature = "metrics")]
+        metrics.store_call(
+            Operation::Append,
+            stopwatch,
+            append_outcome(&appended_events),
+        );
+        if let Err(failure) = append_fields.log_failure(FAILED_TO_APPEND, appended_events) {
             drop_containing_panic(actor_id, VALUES_FAILED_TO_DROP, (state, events, thens));
-            return Settlement::FailedBeforeDurable;
+            return Settlement::FailedBeforeDurable(failure);
         }
 
         let applied = append_fields.catch_panic_and_log("actor failed to apply events", || {
             apply_events(actor, state, events)
         });
-        let Some(applied) = applied else {
-            drop_containing_panic(actor_id, VALUES_FAILED_TO_DROP, thens);
-            return Settlement::FailedOnceDurable;
+        let applied = match applied {
+            Ok(applied) => applied,
+
+            Err(failure) => {
+                drop_containing_panic(actor_id, VALUES_FAILED_TO_DROP, thens);
+                return Settlement::FailedOnceDurable(failure);
+            }
         };
         state = applied;
         next_seq_no = head;
@@ -947,7 +1026,7 @@ where
         if has_thens {
             crate::traces::then_span(actor_id, actor, handle_trace).in_scope(run_thens)
         } else {
-            Some(())
+            Ok(())
         }
     };
     #[cfg(not(feature = "traces"))]
@@ -958,9 +1037,9 @@ where
             then(&state);
         }
     });
-    if ran.is_none() {
+    if let Err(failure) = ran {
         drop_containing_panic(actor_id, STATE_FAILED_TO_DROP, state);
-        return Settlement::FailedOnceDurable;
+        return Settlement::FailedOnceDurable(failure);
     }
 
     if appended {
@@ -970,6 +1049,8 @@ where
         }));
 
         if let Some(Some(snapshot)) = snapshot_fields.warn_failure(SNAPSHOT_NOT_SAVED, encoded) {
+            #[cfg(feature = "metrics")]
+            let stopwatch = Stopwatch::start();
             let saved = catch_unwind_async(save_snapshot(
                 &persistence.snapshot_store,
                 id,
@@ -978,6 +1059,14 @@ where
                 persistence.timeout,
             ))
             .await;
+            #[cfg(feature = "metrics")]
+            if has_snapshot_store::<S>() {
+                let outcome = match saved {
+                    Ok(Ok(())) => StoreOutcome::Succeeded,
+                    Ok(Err(_)) | Err(_) => StoreOutcome::Failed,
+                };
+                metrics.store_call(Operation::SnapshotSave, stopwatch, outcome);
+            }
             snapshot_fields.warn_failure(SNAPSHOT_NOT_SAVED, saved);
         }
     }
@@ -987,6 +1076,34 @@ where
         next_seq_no,
         stop,
     })
+}
+
+#[cfg(feature = "metrics")]
+fn has_snapshot_store<S>() -> bool
+where
+    S: SnapshotStore,
+{
+    TypeId::of::<S>() != TypeId::of::<NoSnapshots>()
+}
+
+#[cfg(feature = "metrics")]
+fn store_outcome<T, E>(result: &Result<Result<T, E>, Failure>) -> StoreOutcome {
+    match result {
+        Ok(Ok(_)) => StoreOutcome::Succeeded,
+        Ok(Err(_)) | Err(_) => StoreOutcome::Failed,
+    }
+}
+
+#[cfg(feature = "metrics")]
+fn append_outcome<E>(result: &Result<Result<(), AppendFailure<E>>, Failure>) -> StoreOutcome
+where
+    E: Error,
+{
+    match result {
+        Ok(Ok(())) => StoreOutcome::Succeeded,
+        Ok(Err(AppendFailure::Append(AppendError::Conflict))) => StoreOutcome::Conflict,
+        Ok(Err(_)) | Err(_) => StoreOutcome::Failed,
+    }
 }
 
 async fn load_snapshot<S>(

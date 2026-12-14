@@ -930,6 +930,7 @@ mod tests {
             },
             schema::Schema,
         },
+        metric::DeathCause,
     };
     use serde::{Deserialize, Serialize};
     use std::{
@@ -1707,12 +1708,12 @@ mod tests {
             1
         );
 
-        endpoint.node_death(second);
+        endpoint.node_death(second, DeathCause::Manual);
         assert_matches!(
             resolve_key(endpoint, &Key::<u32>::new("pool")),
             Err(ReceptionistError::TypeMismatch)
         );
-        endpoint.node_death(first);
+        endpoint.node_death(first, DeathCause::Manual);
         assert!(
             resolve_key(endpoint, &Key::<u32>::new("pool"))
                 .expect("nothing Up holds the name")
@@ -1822,7 +1823,7 @@ mod tests {
 
         let death = endpoint.membership().while_up(origin, |up| {
             assert!(up);
-            let death = thread::spawn(move || endpoint.node_death(origin));
+            let death = thread::spawn(move || endpoint.node_death(origin, DeathCause::Manual));
             thread::sleep(Duration::from_millis(200));
             assert!(!death.is_finished(), "the death must wait for the guard");
             assert!(endpoint.receptionist().apply(

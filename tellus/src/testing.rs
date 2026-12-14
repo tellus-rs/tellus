@@ -9,7 +9,7 @@
 
 use crate::{
     ActorContext, ActorId, Incoming, MailboxCapacity, StashMode, Stashed, Timed, TimerMode,
-    Unstashed, Untimed, actor_context, actor_ref::SelfRef, mailbox::Mailbox,
+    Unstashed, Untimed, actor_context, actor_ref::SelfRef, mailbox::Mailbox, metric::LiveActor,
 };
 #[cfg(feature = "persistence")]
 use crate::{
@@ -114,7 +114,7 @@ where
     /// The actor value and its state are not owned by the [TestContext], hence a test of their
     /// destructors has to drop them itself.
     pub async fn terminate(self) {
-        actor_context::terminate((), self.context, self.mailbox).await;
+        actor_context::terminate((), self.context, self.mailbox, LiveActor::untracked()).await;
     }
 
     fn with_mailbox_capacity(mailbox_capacity: MailboxCapacity) -> Self

@@ -1,3 +1,5 @@
+#[cfg(feature = "metrics")]
+use crate::metric::{DeadLetter, DeadLetterCounters, DeadLetterReason};
 use crate::{
     ActorId, Incoming, MailboxCapacity,
     channel::{self, Receiver, Sender},
@@ -12,6 +14,8 @@ use thiserror::Error;
 pub(crate) struct MailboxHandle<M> {
     incoming_tx: CountedSender<Envelope<M>, Sender<Envelope<M>>>,
     watcher_registry: WatcherRegistry,
+    #[cfg(feature = "metrics")]
+    dead_letter_counters: Arc<DeadLetterCounters>,
 }
 
 impl<M> MailboxHandle<M> {
@@ -42,6 +46,11 @@ impl<M> MailboxHandle<M> {
         self.incoming_tx.len()
     }
 
+    #[cfg(feature = "metrics")]
+    pub(crate) fn count_dead_letter(&self, reason: DeadLetter) {
+        self.dead_letter_counters.count::<M>(reason);
+    }
+
     pub(crate) fn terminated_handler(&self) -> Arc<dyn TerminatedHandler>
     where
         M: Send + 'static,
@@ -56,6 +65,8 @@ impl<M> Clone for MailboxHandle<M> {
         Self {
             incoming_tx: self.incoming_tx.clone(),
             watcher_registry: self.watcher_registry.clone(),
+            #[cfg(feature = "metrics")]
+            dead_letter_counters: self.dead_letter_counters.clone(),
         }
     }
 }
@@ -123,6 +134,16 @@ pub(crate) enum SendError {
     ActorTerminated(#[from] ActorTerminated),
 }
 
+#[cfg(feature = "metrics")]
+impl DeadLetterReason for SendError {
+    fn dead_letter_reason(&self) -> DeadLetter {
+        match self {
+            Self::MailboxFull(_) => DeadLetter::MailboxFull,
+            Self::ActorTerminated(_) => DeadLetter::Terminated,
+        }
+    }
+}
+
 impl From<CountedSendError> for SendError {
     fn from(error: CountedSendError) -> Self {
         match error {
@@ -147,6 +168,8 @@ pub(crate) fn make_mailbox<M>(
     let mailbox_handle = MailboxHandle {
         incoming_tx: CountedSender::new(incoming_tx, quota.clone()),
         watcher_registry,
+        #[cfg(feature = "metrics")]
+        dead_letter_counters: Arc::default(),
     };
     let mailbox = Mailbox {
         incoming_rx,

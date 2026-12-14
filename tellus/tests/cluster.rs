@@ -61,6 +61,8 @@
 
 #[cfg(feature = "traces")]
 mod otel;
+#[cfg(feature = "metrics")]
+mod probe;
 
 use anyhow::{Context, bail};
 use derive_more::{Deref, DerefMut};
@@ -1991,6 +1993,8 @@ enum TestEvent {
 }
 
 fn client() -> anyhow::Result<()> {
+    #[cfg(feature = "metrics")]
+    probe::install();
     let runtime = Runtime::new()?;
     let _guard = runtime.enter();
     runtime.block_on(start_endpoint())?;
@@ -2046,12 +2050,21 @@ fn client() -> anyhow::Result<()> {
     retried("bootstrap scenario", || bootstrap_scenario(&runtime)).context("bootstrap scenario")?;
     retried("cold start scenario", cold_start_scenario).context("cold start scenario")?;
     retried("down scenario", || down_scenario(&runtime)).context("down scenario")?;
+    #[cfg(feature = "metrics")]
+    metrics_scenario().context("metrics scenario")?;
     zombie_scenario(&runtime).context("zombie scenario")?;
     held_join_scenario(&runtime).context("held join scenario")?;
     quick_leave_scenario(&runtime).context("quick leave scenario")?;
     concurrent_leave_scenario(&runtime).context("concurrent leave scenario")?;
     retried("keep majority scenario", keep_majority_scenario).context("keep majority scenario")?;
+    #[cfg(feature = "metrics")]
+    let deaths = probe::counter_total("tellus_cluster_node_deaths_total");
     leave_scenario(&runtime).context("leave scenario")?;
+    #[cfg(feature = "metrics")]
+    anyhow::ensure!(
+        probe::counter_total("tellus_cluster_node_deaths_total") == deaths,
+        "a graceful departure was counted as a node death"
+    );
     self_down_scenario().context("self down scenario")?;
     identity_binding_scenario().context("identity binding scenario")?;
     foreign_cluster_scenario(&runtime).context("foreign cluster scenario")?;
@@ -3274,6 +3287,42 @@ fn ask_down_scenario(runtime: &Runtime) -> anyhow::Result<()> {
     if !matches!(held, Err(AskError::NoReply)) {
         bail!("held ask resolved to {held:?}");
     }
+    Ok(())
+}
+
+/// Downing a member counts one node death with cause `manual` here, and the member Down in the
+/// member gauges once the change is published; downing it again counts nothing.
+#[cfg(feature = "metrics")]
+fn metrics_scenario() -> anyhow::Result<()> {
+    let addr = reserved_addr()?;
+    let mut echo_process = KillOnDrop(spawn_node_at(Role::Echo, Some(addr))?);
+    let _echo = resolve_ref::<Request>(&mut echo_process)?;
+
+    let manual = [("cause", "manual")];
+    let deaths = probe::counter("tellus_cluster_node_deaths_total", &manual);
+    let others = probe::counter_total("tellus_cluster_node_deaths_total") - deaths;
+    let down = [("state", "down")];
+    let downed = probe::gauge("tellus_cluster_members", &down);
+
+    cluster::down(addr).context("downing the echo node")?;
+    let deadline = Instant::now() + TIMEOUT;
+    while probe::gauge("tellus_cluster_members", &down) < downed + 1.0 {
+        if Instant::now() >= deadline {
+            bail!("the downed member was not counted Down within {TIMEOUT:?}");
+        }
+        thread::sleep(CONVERGENCE_POLL);
+    }
+    if !matches!(cluster::down(addr), Err(DownError::NotAMember(_))) {
+        bail!("downing the downed node again did not fail");
+    }
+
+    let manual_deaths = probe::counter("tellus_cluster_node_deaths_total", &manual) - deaths;
+    let other_deaths =
+        probe::counter_total("tellus_cluster_node_deaths_total") - manual_deaths - deaths - others;
+    anyhow::ensure!(
+        (manual_deaths, other_deaths) == (1, 0),
+        "counted {manual_deaths} manual and {other_deaths} other node deaths"
+    );
     Ok(())
 }
 

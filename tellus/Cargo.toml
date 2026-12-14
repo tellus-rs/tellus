@@ -37,6 +37,7 @@ hotpath               = [ "dep:hotpath", "hotpath/hotpath" ]
 hotpath-alloc         = [ "hotpath", "hotpath/hotpath-alloc" ]
 hotpath-callgrind     = [ "hotpath", "hotpath/hotpath-callgrind" ]
 hotpath-cloud         = [ "hotpath", "hotpath/hotpath-cloud" ]
+metrics               = [ "dep:metrics" ]
 persistence           = [ "dep:ciborium", "dep:serde", "dep:serde_json", "dep:trait-variant" ]
 persistence-in-memory = [ "persistence" ]
 persistence-tests     = [ "persistence" ]
@@ -50,6 +51,7 @@ derive_more           = { workspace = true, features = [ "debug", "display", "in
 error-ext             = { workspace = true }
 hotpath               = { workspace = true, features = [ "threads" ], optional = true }
 jiff                  = { workspace = true, features = [ "serde", "std" ], optional = true }
+metrics               = { workspace = true, optional = true }
 opentelemetry         = { workspace = true, features = [ "trace" ], optional = true }
 postcard              = { workspace = true, features = [ "use-std" ], optional = true }
 quinn                 = { workspace = true, features = [ "runtime-tokio", "rustls-ring" ], optional = true }
@@ -75,6 +77,7 @@ criterion                   = { workspace = true, features = [ "async_tokio", "c
 derive_more                 = { workspace = true, features = [ "deref", "deref_mut" ] }
 hotpath                     = { workspace = true, features = [ "criterion-0-8" ] }
 metrics-exporter-prometheus = { workspace = true }
+metrics-util                = { workspace = true, features = [ "debugging" ] }
 opentelemetry-stdout        = { workspace = true, features = [ "trace" ] }
 opentelemetry_sdk           = { workspace = true, features = [ "testing", "trace" ] }
 rcgen                       = { workspace = true, features = [ "crypto", "pem", "ring" ] }
@@ -295,6 +298,10 @@ required-features = [ "test-util" ]
 [[test]]
 name              = "how_to_unit_test_event_sourced"
 required-features = [ "persistence", "test-util" ]
+
+[[test]]
+name              = "metrics"
+required-features = [ "metrics", "persistence-in-memory", "test-util" ]
 
 [[test]]
 name              = "persistence"

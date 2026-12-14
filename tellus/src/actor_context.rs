@@ -1,9 +1,12 @@
 #[cfg(feature = "cluster")]
 use crate::cluster;
+#[cfg(feature = "metrics")]
+use crate::metric::Failure;
 use crate::{
     Actor, ActorConfig, ActorId, ActorRef, Control, Incoming, MailboxCapacity, SupervisionStrategy,
     actor_ref::{SelfRef, Sink},
     mailbox::{Envelope, Mailbox},
+    metric::{self, LiveActor, Phase},
     stash::{self, StashMode, Stashed, Unstashed},
     timers::{self, Delivery, TIMER_FAILED_TO_DROP, Timed, TimerMode, Untimed},
     traces::Trace,
@@ -621,6 +624,7 @@ macro_rules! run_actor {
 
         task::spawn(async move {
             let mut context = new_context!($stash, self_ref, $config);
+            let live_actor = LiveActor::new(&$actor);
 
             let mut rx = $stopped_by_parent_rx.clone();
             let mut stopped_by_parent = pin!(rx.changed());
@@ -636,6 +640,7 @@ macro_rules! run_actor {
                 let state = catch_and_log(actor_id, "actor failed to initialize", || {
                     $actor.init(&context)
                 });
+                let state = metric::caught_value(&$actor, Phase::Init, state);
                 let mut up_since = None;
 
                 if let Some(mut state) = state {
@@ -688,9 +693,10 @@ macro_rules! run_actor {
                 if !restart {
                     break;
                 }
+                metric::actor_restarted(&$actor);
             }
 
-            terminate($actor, context, mailbox).await;
+            terminate($actor, context, mailbox, live_actor).await;
         });
 
         actor_ref
@@ -931,6 +937,7 @@ pub(crate) async fn terminate<A, M, T, S>(
     actor: A,
     mut context: ActorContext<M, T, S>,
     mailbox: Mailbox<M>,
+    live_actor: LiveActor<A>,
 ) where
     T: TimerMode,
     S: StashMode,
@@ -954,6 +961,7 @@ pub(crate) async fn terminate<A, M, T, S>(
     drop(context);
 
     drop_containing_panic(actor_id, "actor failed to drop", actor);
+    drop_containing_panic(actor_id, "actor gauge failed to decrement", live_actor);
 
     for watcher in watcher_registration.close() {
         if let Err(error) = watcher.handle_terminated(actor_id) {
@@ -1024,11 +1032,13 @@ fn receive_incoming<A>(
 where
     A: Actor,
 {
-    catch_and_log(actor_id, "actor failed", || {
+    let caught = catch_and_log(actor_id, "actor failed", || {
         actor.receive(context, incoming, state)
-    })
+    });
+    metric::caught_value(actor, Phase::Receive, caught)
 }
 
+#[cfg(not(feature = "metrics"))]
 fn catch_and_log<T, E, F>(actor_id: ActorId, failure: &str, f: F) -> Option<T>
 where
     E: Error,
@@ -1037,6 +1047,7 @@ where
     log_failure(actor_id, failure, catch_panic_and_log(actor_id, failure, f))
 }
 
+#[cfg(not(feature = "metrics"))]
 fn log_failure<T, E>(actor_id: ActorId, failure: &str, result: Option<Result<T, E>>) -> Option<T>
 where
     E: Error,
@@ -1051,6 +1062,29 @@ where
             None
         }
     }
+}
+
+#[cfg(feature = "metrics")]
+fn catch_and_log<T, E, F>(actor_id: ActorId, failure: &str, f: F) -> Result<T, Failure>
+where
+    E: Error,
+    F: FnOnce() -> Result<T, E>,
+{
+    let result = catch_panic_and_log(actor_id, failure, f).ok_or(Failure::Panic)?;
+    log_failure(actor_id, failure, result)
+}
+
+#[cfg(feature = "metrics")]
+fn log_failure<T, E>(actor_id: ActorId, failure: &str, result: Result<T, E>) -> Result<T, Failure>
+where
+    E: Error,
+{
+    result.map_err(|error| {
+        dispose_error(actor_id, error, |error| {
+            error!(%actor_id, error = error.as_chain(), "{failure}");
+        });
+        Failure::Error
+    })
 }
 
 fn next_restart(

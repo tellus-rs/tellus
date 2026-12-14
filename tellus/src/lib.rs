@@ -76,6 +76,12 @@
 //! [ActorConfig::trace_relation] chooses whether the span for a message is a child of the sender's
 //! span or links to it. See `docs/observability.md` in the repository.
 //!
+//! The `metrics` feature records metrics through the `metrics` facade: live actors, failures,
+//! restarts and dead letters, with `persistence` the store calls and recoveries, and with
+//! `cluster` the members, node deaths, lost connections and dropped frames. The application
+//! installs the recorder, before it spawns an actor or starts the endpoint. See
+//! `docs/observability.md` in the repository.
+//!
 //! The `hotpath` features (`hotpath`, `hotpath-alloc`, `hotpath-callgrind` and `hotpath-cloud`)
 //! instrument the hot paths of messaging and persistence for profiling with the `hotpath` crate.
 //! They are off by default.
@@ -106,6 +112,7 @@ mod cbor;
 mod channel;
 mod host;
 mod mailbox;
+mod metric;
 #[cfg(feature = "persistence")]
 mod persistence;
 mod quota;

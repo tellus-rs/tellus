@@ -31,6 +31,7 @@ use crate::{
         transport::Transport,
         watch::{WatcherTable, WireWatchTable},
     },
+    metric::{self, DeathCause},
     sync::{lock, read, write},
     timers,
 };
@@ -592,6 +593,8 @@ where
     task::spawn(membership_loop(endpoint));
     task::spawn(watch_refresh_loop(endpoint));
     task::spawn(replication_loop(endpoint));
+    #[cfg(feature = "metrics")]
+    task::spawn(metric::membership_gauges(endpoint.state_rx()));
     Ok(())
 }
 
@@ -1256,10 +1259,13 @@ impl EndpointInner {
     }
 
     /// Mark Down, close the lane, quiesce deliveries, then fail asks and flush synthesized signals.
-    pub(crate) fn node_death(&self, peer: NodeId) {
+    pub(crate) fn node_death(&self, peer: NodeId, cause: DeathCause) {
         let outcome = self
             .update(|membership, _| membership.down(peer, Instant::now()))
             .result;
+        if outcome.is_death() {
+            metric::node_death(cause);
+        }
         self.death_consequences(peer, outcome);
     }
 
@@ -2550,7 +2556,7 @@ fn membership_tick(
                 } else {
                     for member in members {
                         warn!(%member, "node death, downed by the downing provider");
-                        endpoint.node_death(member.node());
+                        endpoint.node_death(member.node(), DeathCause::DowningProvider);
                     }
                 }
             }
@@ -2662,6 +2668,7 @@ mod tests {
             sink::{self, RemoteSendError},
             state::{BrokenLink, Change, ForeignCluster},
         },
+        metric::DeathCause,
         traces::Trace,
     };
     use semver::Version;
@@ -3062,7 +3069,7 @@ mod tests {
         assert_eq!(state.version(), 2);
         assert_eq!(state.unreachable(), [Member::new(peer, MemberState::Up)]);
 
-        endpoint.node_death(peer);
+        endpoint.node_death(peer, DeathCause::Manual);
         let state = state_rx.borrow().clone();
         assert_eq!(state.version(), 3);
         assert!(state.unreachable().is_empty());
@@ -3237,7 +3244,7 @@ mod tests {
         let (endpoint, _dial_requests, _join_requests) =
             EndpointInner::for_tests(EndpointConfig::new(addr(1)));
         endpoint.update(|membership, _| membership.add_up(peer));
-        endpoint.node_death(peer);
+        endpoint.node_death(peer, DeathCause::Manual);
         let state_rx = endpoint.state_rx();
         let version = state_rx.borrow().version();
 
@@ -5234,7 +5241,7 @@ mod tests {
             .next()
             .expect("a lane toward the dead member, never connected");
         let _ = live_dial.done_tx.send(Drain::Acknowledged);
-        endpoint.node_death(dead);
+        endpoint.node_death(dead, DeathCause::Manual);
         assert_eq!(endpoint.lane_connected(dead.addr()), Some(false));
 
         let started = tokio_time::Instant::now();
@@ -5315,7 +5322,7 @@ mod tests {
             }
         });
         for predecessor in [after_down, shared_after_down] {
-            endpoint.node_death(predecessor);
+            endpoint.node_death(predecessor, DeathCause::Manual);
         }
         for predecessor in predecessors {
             endpoint
@@ -5363,7 +5370,7 @@ mod tests {
             .send(stale, gossip())
             .expect("a lane opens toward a node not known here");
         let _dial = dial_requests.try_recv().expect("the lane is dialed");
-        endpoint.node_death(NodeId::new(stale.addr()));
+        endpoint.node_death(NodeId::new(stale.addr()), DeathCause::Manual);
 
         let started = tokio_time::Instant::now();
         let departure = endpoint.leave().await.expect("a departure");
@@ -5384,7 +5391,7 @@ mod tests {
         endpoint.update(|membership, _| membership.add_up(predecessor));
         endpoint.send(predecessor, gossip()).expect("a lane opens");
         let dial = dial_requests.try_recv().expect("the lane is dialed");
-        endpoint.node_death(predecessor);
+        endpoint.node_death(predecessor, DeathCause::Manual);
         let successor = NodeId::new(predecessor.addr());
         endpoint.update(|membership, _| membership.add_up(successor));
 

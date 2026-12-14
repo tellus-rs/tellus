@@ -1,5 +1,9 @@
 #[cfg(feature = "cluster")]
 use crate::cluster;
+#[cfg(all(feature = "metrics", feature = "cluster"))]
+use crate::metric;
+#[cfg(feature = "metrics")]
+use crate::metric::DeadLetterReason;
 use crate::{
     ActorId, MailboxCapacity,
     mailbox::{Mailbox, MailboxHandle, SendError, make_mailbox},
@@ -8,9 +12,10 @@ use crate::{
 };
 use derive_more::Debug;
 use error_ext::StdErrorExt;
+#[cfg(not(feature = "metrics"))]
+use std::error::Error;
 use std::{
     any::type_name,
-    error::Error,
     hash::{Hash, Hasher},
     sync::Arc,
 };
@@ -108,6 +113,7 @@ impl<M> ActorRef<M> {
         }
     }
 
+    #[cfg(not(feature = "metrics"))]
     pub(crate) fn dead_letter(&self, error: &dyn Error) {
         warn!(
             actor_id = %self.actor_id,
@@ -115,6 +121,23 @@ impl<M> ActorRef<M> {
             error = error.as_chain(),
             "dead letter"
         );
+    }
+
+    #[cfg(feature = "metrics")]
+    pub(crate) fn dead_letter(&self, error: &dyn DeadLetterReason) {
+        warn!(
+            actor_id = %self.actor_id,
+            message_type = type_name::<M>(),
+            error = error.as_chain(),
+            "dead letter"
+        );
+        let reason = error.dead_letter_reason();
+        match &self.sink {
+            Sink::Local(mailbox_handle) => mailbox_handle.count_dead_letter(reason),
+
+            #[cfg(feature = "cluster")]
+            Sink::Remote(_) => metric::dead_letter::<M>(reason),
+        }
     }
 
     fn local_mailbox_handle(&self) -> &MailboxHandle<M> {
