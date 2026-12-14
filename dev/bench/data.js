@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797249847605,
+  "lastUpdate": 1797249849683,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -57183,6 +57183,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4640790,
             "range": "± 252960",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "67e72184e191a72b26c8c0f6c9285d14fac4d48f",
+          "message": "Merge pull request #668 from tellus-rs/docs/release-note-rules\n\ndocs: say which changes need a release note",
+          "timestamp": "2026-12-14T12:55:31+01:00",
+          "tree_id": "bc71552ab0be39f2ca57b5ae0e3139f1f20743de",
+          "url": "https://github.com/tellus-rs/tellus/commit/67e72184e191a72b26c8c0f6c9285d14fac4d48f"
+        },
+        "date": 1797249849135,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 26809177,
+            "range": "± 1870116",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 27402966,
+            "range": "± 1570653",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 4960219,
+            "range": "± 304678",
             "unit": "ns/iter"
           }
         ]
