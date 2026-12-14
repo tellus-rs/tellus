@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797246332731,
+  "lastUpdate": 1797249845056,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -33431,6 +33431,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 20475058,
             "range": "± 416163",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "67e72184e191a72b26c8c0f6c9285d14fac4d48f",
+          "message": "Merge pull request #668 from tellus-rs/docs/release-note-rules\n\ndocs: say which changes need a release note",
+          "timestamp": "2026-12-14T12:55:31+01:00",
+          "tree_id": "bc71552ab0be39f2ca57b5ae0e3139f1f20743de",
+          "url": "https://github.com/tellus-rs/tellus/commit/67e72184e191a72b26c8c0f6c9285d14fac4d48f"
+        },
+        "date": 1797249841707,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 9083925,
+            "range": "± 795548",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9281856,
+            "range": "± 638218",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 525403,
+            "range": "± 16783",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 669518,
+            "range": "± 13596",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 554823,
+            "range": "± 3160",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4771422,
+            "range": "± 151647",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3324953,
+            "range": "± 23102",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18411055,
+            "range": "± 643136",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 18934515,
+            "range": "± 585619",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18239705,
+            "range": "± 544767",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 19145320,
+            "range": "± 459374",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 18169240,
+            "range": "± 647260",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 19726431,
+            "range": "± 627870",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 25343250,
+            "range": "± 1248726",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 18314535,
+            "range": "± 628012",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 19688132,
+            "range": "± 579411",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 25930507,
+            "range": "± 1003956",
             "unit": "ns/iter"
           }
         ]
