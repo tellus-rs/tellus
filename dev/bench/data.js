@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797246328751,
+  "lastUpdate": 1797246330857,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -48601,6 +48601,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 140381,
             "range": "± 9554",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "55feb39312b1c36a1756123c4970e34bcdc94bd0",
+          "message": "Merge pull request #660 from tellus-rs/fix/minimum-versions\n\nfix(deps): raise tokio to 1.41, trait-variant to 0.1.2 and eight others",
+          "timestamp": "2026-12-14T11:56:44+01:00",
+          "tree_id": "0576f3af53c2757c7a16050d4e2d133c4e9479e9",
+          "url": "https://github.com/tellus-rs/tellus/commit/55feb39312b1c36a1756123c4970e34bcdc94bd0"
+        },
+        "date": 1797246330422,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3142376,
+            "range": "± 293282",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3048550,
+            "range": "± 117161",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 881601,
+            "range": "± 18892",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 106754,
+            "range": "± 7138",
             "unit": "ns/iter"
           }
         ]
