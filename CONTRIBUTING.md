@@ -37,9 +37,9 @@ does it.
 
 ## Building and testing
 
-The [README](README.md#development) lists the tools you need: `just`, `cargo-hack`, `taplo`, `jq`,
-Python 3.11 or later, the nightly toolchain matching the pinned stable one, and Docker for the
-PostgreSQL tests. Then
+The [README](README.md#development) lists the tools you need: `just`, `cargo-hack`,
+`cargo-minimal-versions`, `taplo`, `jq`, Python 3.11 or later, the nightly toolchain matching the
+pinned stable one, and Docker for the PostgreSQL tests. Then
 run the full local gate before you open a pull request:
 
 ```sh
@@ -88,6 +88,10 @@ A crate declares each dependency with `workspace = true` and nothing beside it b
 `optional`. The root [Cargo.toml](Cargo.toml) holds the version requirement of every dependency
 with `default-features = false`, but no features, so every crate names the features it uses.
 `just lint` checks both.
+
+A version requirement is raised only for a breaking release, for something newer tellus starts
+using, or for a needed security or bug fix. It is never raised on a schedule, and it is not lowered
+to an absolute minimum.
 
 The documents in [docs](docs) are the authoritative description of how tellus works:
 [actors.md](docs/actors.md) for the core, [persistence.md](docs/persistence.md) for event sourcing
