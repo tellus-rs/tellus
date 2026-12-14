@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797285775377,
+  "lastUpdate": 1797285777436,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -57399,6 +57399,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4960219,
             "range": "± 304678",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "535246f89f99b17d81257eea0f17a5331007bf4e",
+          "message": "Merge pull request #667 from tellus-rs/feat/156-metrics\n\nfeat: add actor, persistence and cluster metrics behind a metrics feature",
+          "timestamp": "2026-12-14T22:53:16+01:00",
+          "tree_id": "dbac003831b11037c7a40dc61f100fb39bf88f2f",
+          "url": "https://github.com/tellus-rs/tellus/commit/535246f89f99b17d81257eea0f17a5331007bf4e"
+        },
+        "date": 1797285777135,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 27145830,
+            "range": "± 2239982",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 27031021,
+            "range": "± 1880659",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 5750563,
+            "range": "± 395338",
             "unit": "ns/iter"
           }
         ]
