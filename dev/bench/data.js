@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797363738207,
+  "lastUpdate": 1797363740657,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -49993,6 +49993,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 135872,
             "range": "± 4655",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "142fef8b4e74955ad0018ea0d558a7590bb2f5db",
+          "message": "Merge pull request #678 from tellus-rs/dependabot/cargo/cargo-minor-ceff9b8d10\n\nbuild(deps): Bump the cargo-minor group across 1 directory with 3 updates",
+          "timestamp": "2026-12-15T20:34:32+01:00",
+          "tree_id": "b056010263b63f93b30014e9d6d7cc0b3f9a218f",
+          "url": "https://github.com/tellus-rs/tellus/commit/142fef8b4e74955ad0018ea0d558a7590bb2f5db"
+        },
+        "date": 1797363740158,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 2541490,
+            "range": "± 106250",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 2473167,
+            "range": "± 62648",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 649818,
+            "range": "± 20232",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 83142,
+            "range": "± 1898",
             "unit": "ns/iter"
           }
         ]
