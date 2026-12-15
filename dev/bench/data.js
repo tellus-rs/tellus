@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797360200323,
+  "lastUpdate": 1797360202739,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -58263,6 +58263,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 5347539,
             "range": "± 329252",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e7060c322c34d16ec15cbcc44181badcbee803be",
+          "message": "Merge pull request #680 from tellus-rs/dependabot/github_actions/dtolnay/rust-toolchain-d915a31d3cb64096b97269d1c7dd6373c82e7d31\n\nci(deps): Bump dtolnay/rust-toolchain from 683b588c487a69d01f6c6ddf40f036ff682cc2c8 to d915a31d3cb64096b97269d1c7dd6373c82e7d31",
+          "timestamp": "2026-12-15T19:33:21+01:00",
+          "tree_id": "cd19ec95089dfb1b98c8f47dac71eb41948f707a",
+          "url": "https://github.com/tellus-rs/tellus/commit/e7060c322c34d16ec15cbcc44181badcbee803be"
+        },
+        "date": 1797360202329,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 28340621,
+            "range": "± 1442523",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 28487244,
+            "range": "± 1356419",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 5964632,
+            "range": "± 327167",
             "unit": "ns/iter"
           }
         ]
