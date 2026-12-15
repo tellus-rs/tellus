@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797323045593,
+  "lastUpdate": 1797344619220,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -33809,6 +33809,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 27685501,
             "range": "± 405322",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b6448a9ca99c12e205c610e0e869935da19e8934",
+          "message": "Merge pull request #674 from tellus-rs/build/bump-pin-project-lite\n\nbuild(deps): bump pin-project-lite to 0.2.19",
+          "timestamp": "2026-12-15T15:13:43+01:00",
+          "tree_id": "707ed52409694aba8499a4612f1850fd9982ab55",
+          "url": "https://github.com/tellus-rs/tellus/commit/b6448a9ca99c12e205c610e0e869935da19e8934"
+        },
+        "date": 1797344617410,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 9095481,
+            "range": "± 906786",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9400673,
+            "range": "± 686340",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 479431,
+            "range": "± 12755",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 648309,
+            "range": "± 5845",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 555819,
+            "range": "± 4044",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4744145,
+            "range": "± 84050",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3373206,
+            "range": "± 69797",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18689013,
+            "range": "± 512145",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 19690900,
+            "range": "± 392373",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18873087,
+            "range": "± 549030",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 19504018,
+            "range": "± 570964",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 18471554,
+            "range": "± 452620",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 20731595,
+            "range": "± 635874",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 27341014,
+            "range": "± 850243",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 18529491,
+            "range": "± 499329",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 20404593,
+            "range": "± 513772",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 26637963,
+            "range": "± 736919",
             "unit": "ns/iter"
           }
         ]
