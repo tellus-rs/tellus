@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797364865438,
+  "lastUpdate": 1797365913131,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -34565,6 +34565,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 26914532,
             "range": "± 337446",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c8ce30976ed93177b5895685be8207930410e0ad",
+          "message": "Merge pull request #681 from tellus-rs/dependabot/github_actions/dot-github/actions/hotpath-profile/dtolnay/rust-toolchain-d915a31d3cb64096b97269d1c7dd6373c82e7d31\n\nci(deps): Bump dtolnay/rust-toolchain from 683b588c487a69d01f6c6ddf40f036ff682cc2c8 to d915a31d3cb64096b97269d1c7dd6373c82e7d31 in /.github/actions/hotpath-profile",
+          "timestamp": "2026-12-15T21:09:56+01:00",
+          "tree_id": "22b9d510985f5e170536bb127b4565832ab74ba7",
+          "url": "https://github.com/tellus-rs/tellus/commit/c8ce30976ed93177b5895685be8207930410e0ad"
+        },
+        "date": 1797365909744,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 9142944,
+            "range": "± 641179",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9650344,
+            "range": "± 1155767",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 569931,
+            "range": "± 17948",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 724432,
+            "range": "± 13369",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 607575,
+            "range": "± 47551",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4782048,
+            "range": "± 76299",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3335995,
+            "range": "± 21948",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18615679,
+            "range": "± 377840",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 19285772,
+            "range": "± 973660",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18200988,
+            "range": "± 732926",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 19049320,
+            "range": "± 656816",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 18289604,
+            "range": "± 597847",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 20105006,
+            "range": "± 719187",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 25709073,
+            "range": "± 1050013",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 18183507,
+            "range": "± 499499",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 19760024,
+            "range": "± 746627",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 25752261,
+            "range": "± 1699624",
             "unit": "ns/iter"
           }
         ]
