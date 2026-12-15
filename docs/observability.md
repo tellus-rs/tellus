@@ -199,7 +199,10 @@ recorder and exporter, for example `metrics-exporter-prometheus`. It must instal
 before it spawns an actor or starts the endpoint: a metric registered before then stays bound to the
 no-op recorder. Without the feature, nothing is recorded and no `metrics` dependency is built.
 [`how_to_export_metrics`](../tellus/examples/how_to/export_metrics.rs) installs a Prometheus
-recorder and prints the samples of a failure, a restart and a dead letter.
+recorder and prints the samples of a failure, a restart and a dead letter. The
+[cluster demo](../tellus-cluster-demo#metrics) exports its nodes' metrics over OTLP to Grafana,
+where a dashboard shows them per node while the chaos agent kills, partitions, stops and rolls
+nodes.
 
 tellus records through `metrics` 0.25, so the application's recorder has to come from the same
 version. A recorder installed through another version records nothing from tellus, and tellus logs

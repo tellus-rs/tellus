@@ -55,9 +55,9 @@ heal() {
         > /dev/null || echo "chaos: cannot clear the side labels" >&2
 }
 
-# Deleting the pod is the only crash reachable from inside the cluster: a process cannot SIGKILL
-# PID 1 of its own namespace, and SIGTERM is the departure below. The replacement carries a new
-# address, so the crashed member is gone for good and has to be detected.
+# Not a crash: even a forced delete sends SIGTERM with at least two seconds of grace, so the node
+# can announce Left (#682). A process cannot SIGKILL PID 1 of its own namespace. Unlike the
+# departure below, the StatefulSet replaces the pod without waiting, under a new address.
 kill_node() {
     state "kill $(pod "$1")"
     kubectl delete pod "$(pod "$1")" --force --grace-period=0 || echo "kubectl delete failed"
@@ -151,7 +151,7 @@ current_version() {
 }
 
 # Labeling is the whole fault: partition.yaml denies each side ingress from the other, and a
-# recreated pod comes back without a label, so nothing has to be undone by hand after a crash.
+# recreated pod comes back without a label, so nothing has to be undone by hand after a kill.
 partition() {
     minority="$*"
     majority=

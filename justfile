@@ -295,6 +295,9 @@ start-cluster-demo-k8s discovery="dns":
         --from-literal=CONFIG_OVERLAYS={{ discovery }}
     kubectl --context kind-tellus-cluster-demo create configmap tellus-chaos-script \
         --from-file=tellus-cluster-demo/k8s/chaos.sh
+    kubectl --context kind-tellus-cluster-demo create configmap tellus-dashboards \
+        --from-file=tellus-cluster-demo/grafana/dashboards.yaml \
+        --from-file=tellus-cluster-demo/grafana/tellus.json
     kubectl --context kind-tellus-cluster-demo apply \
         -f tellus-cluster-demo/k8s/rbac.yaml \
         -f tellus-cluster-demo/k8s/lgtm.yaml \

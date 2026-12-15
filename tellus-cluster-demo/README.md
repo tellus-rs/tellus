@@ -4,7 +4,7 @@ A five-node tellus cluster which runs forever under continuous chaos, on Docker 
 Kubernetes.
 
 The nodes find each other through seed discovery, DNS or the Kubernetes API. Every cycle a chaos
-agent crashes one node, partitions two nodes off the other three, stops one with SIGTERM or rolls
+agent kills one node, partitions two nodes off the other three, stops one with SIGTERM or rolls
 all five to the other version of the application, one node per quiet window. A load balancer in
 front of the nodes stays available throughout, and a verifier holds the cluster to its promises
 once every quiet window. Both stacks run the same two binaries, node and verifier, and prove the
@@ -70,7 +70,7 @@ on the host, not in a container, and connects to those ports.
 - `http://localhost:8081/events`: the verifier's stream: chaos transitions as it observes them,
   verdicts, violations and load balancer availability changes.
 - `http://localhost:3000`: Grafana, showing the traces of the nodes, the verifier and, on Compose,
-  the load balancer; see [Traces](#traces).
+  the load balancer, and the nodes' metrics; see [Traces](#traces) and [Metrics](#metrics).
 
 ## The parts
 
@@ -124,9 +124,10 @@ Under Docker Compose:
   from the state file, each verdict, each violation and each change of the load balancer's
   availability.
 - **The telemetry backend** (`grafana/otel-lgtm`), one container holding an OpenTelemetry
-  Collector, Tempo and Grafana, on the `edge` network only, so a partition leaves the export alone.
-  The nodes, built with tellus's `traces` feature, the verifier and the load balancer export their
-  spans to it over OTLP.
+  Collector, Tempo, Prometheus and Grafana, on the `edge` network only, so a partition leaves the
+  export alone. The nodes, built with tellus's `traces` feature, the verifier and the load balancer
+  export their spans to it over OTLP, and the nodes, built with tellus's `metrics` feature too,
+  their metrics.
 
 On Kubernetes the nodes are a StatefulSet of five behind a headless service, and the load balancer
 is a service rather than Caddy. A partition is a pair of NetworkPolicies the agent switches on by
@@ -144,10 +145,13 @@ configuration, and is unaware of which stack it runs on.
   the lowest address does, and the rest join it. A restarted node rejoins through the same
   discovery.
 - **Departure versus death**: a node stopped with SIGTERM announces its departure, and the other
-  members list it as Left within a gossip round. A killed one has to be detected and ends Down. Each
-  rotation hence shows both ways out of a cluster next to each other.
-- **Crash detection**: a killed node's silence is noticed by the survivors' failure detectors and
-  turned into a death by their downing providers, each on its own clock.
+  members list it as Left within a gossip round. On Compose a killed one has to be detected and
+  ends Down, so each rotation shows both ways out of a cluster next to each other. On Kubernetes
+  the kill gives the node a chance to announce Left, and in the runs observed so far it did (see
+  [Caveats](#caveats)).
+- **Crash detection**: on Compose, a killed node's silence is noticed by the survivors' failure
+  detectors and turned into a death by their downing providers, each on its own clock. On
+  Kubernetes only the partition exercises this.
 - **Partition resolution**: the majority downs the minority, and the minority, which cannot know
   it is the minority until it counts, downs itself. `KeepMajority` is what makes the two sides
   agree without talking to each other.
@@ -207,6 +211,48 @@ On Compose, a trace named `GET /cluster` shows the verifier's availability check
 balancer: the verifier's client span, Caddy's span and the server span of the node which answered.
 Kubernetes has no Caddy, so there the check is the verifier's span and the node's.
 
+## Metrics
+
+Every node exports tellus's metrics over OTLP every 5 s, through
+[metrics-opentelemetry](https://crates.io/crates/metrics-opentelemetry), and Prometheus in the
+telemetry backend stores them. Grafana provisions the dashboard "tellus cluster" from
+[`grafana/tellus.json`](grafana/tellus.json) on both stacks, at
+`http://localhost:3000/d/tellus-cluster`. Each line is one node, labeled by its name, the
+resource attribute `service.instance.id`. The export does not cross the partitioned network, so
+both sides of a partition keep reporting.
+
+The gauge panels and the count panels hide a sample older than 15 s. A node which is gone hence
+ends its lines there instead of holding its last value for five minutes, as Prometheus would for
+pushed samples. The rate panels have no such cutoff and keep plotting while their query window
+still holds enough samples. Each counter has two panels: the count since the node's process
+started, and the rate per second. tellus registers a counter with its first event, so the first
+event of a kind shows only in the count, since a rate needs two samples.
+
+What the faults look like:
+
+- **A kill.** On Compose, the victim's lines in the gauge and count panels break while it is down.
+  The other nodes count one node death, the node whose downing provider decided it under the cause
+  `downing_provider` and the others under `gossip`, and their `up` members drop to four until the
+  victim has rejoined. On Kubernetes, the forced delete still sends SIGTERM first, which gives the
+  victim a chance to announce Left. In the runs observed so far, the other nodes counted it as
+  `left` and counted no node death. The StatefulSet creates the replacement without waiting for
+  the old pod to stop, and the replacement gets a new address. In the run which verified the
+  dashboard, `up` stayed at five, and the replacement started within about a second and reported
+  before a sample expired, so the victim's lines did not break.
+- **A partition.** Both sides report unreachable members, the minority the three nodes of the
+  majority and the majority the two of the minority. The majority then moves the minority to Down,
+  so its `up` members fall to three and its `down` members rise. The minority downs itself, exits
+  and restarts, and rejoins once the partition heals. Lost connections and dropped frames
+  (`lane_closed`) can rise as well, depending on whether a connection fails before it is closed.
+- **A stop and each step of a roll.** The node leaves gracefully: the other nodes count it as
+  `left` and their `up` members drop to four until it has rejoined, and they count no node death.
+  The roll alternates between the two applications, one roll to the current one and the next back
+  to the legacy one, so the live actors panel shows each node's worker change from `LegacyWorker`
+  to `Worker` or back.
+
+A `left` or `down` member stays in the member counts after its node has rejoined: each node keeps
+the old incarnation for five minutes (`down_retention`) after learning its terminal state.
+
 ## Configuration
 
 [`config/default.yaml`](config/default.yaml) carries everything the five nodes share, loaded with
@@ -250,11 +296,13 @@ The relevant settings are:
   base URLs of the five nodes, the base URL of the load balancer and the path of the chaos agent's
   state file.
 - `otel.endpoint` (node, set by both stacks through `CFG__OTEL__ENDPOINT`) and
-  `TELLUS_OTLP_ENDPOINT` (verifier): the URL of the OTLP endpoint over gRPC to export spans to.
+  `TELLUS_OTLP_ENDPOINT` (verifier): the URL of the OTLP endpoint over gRPC to export spans and,
+  from a node, metrics to.
   Without it a binary exports nothing. `RUST_LOG` selects the log lines only; every span at
   `info` or above is exported with its events at `info` or above, whatever `RUST_LOG` says. A
-  failed export is logged. A node flushes its last spans for at most three seconds when it exits, so a departure
-  stays within Kubernetes's grace period even with the endpoint down.
+  failed export is logged. A node flushes its last spans and metrics for at most three seconds
+  when it exits, so a departure stays within Kubernetes's grace period even with the endpoint
+  down.
 - The chaos agents' remaining variables name what they act on, and their defaults match the
   stacks: `NODE_COUNT`, `STATE_FILE`, `OLD_VERSION` and `NEW_VERSION` in both;
   `CONTAINER_PREFIX`, `IP_PREFIX`, `INTERFACES`, `PUMBA_IMAGE`, `PUMBA_TC_IMAGE`, `VERSION_FILE`
@@ -289,16 +337,19 @@ The relevant settings are:
   it is why the Compose stack keeps pumba rather than being retired. A policy also only applies to
   connections which are new when it arrives, so the fault needs a privileged helper to forget the
   cluster's existing flows before it cuts anything at all. `k8s/README.md` explains that.
-- The Kubernetes crash fault has no fixed dead window. Deleting a pod means the StatefulSet
-  replaces it at once, and the replacement usually comes up on a different address, so the
-  crashed member is gone for good and has to be detected before the cluster can converge. Compose
-  needs its `DEAD_SECS` only because a container comes back at the same static address.
+- The Kubernetes kill fault is not a crash. Even a forced delete stops the container with SIGTERM,
+  and the kubelet raises every shorter grace period to two seconds. That gives the node a chance to
+  announce Left, and in the runs observed so far the other nodes counted it as `left`, with no node
+  death. A crash fault on Kubernetes is [#682](https://github.com/tellus-rs/tellus/issues/682). The
+  fault has no fixed dead window either: the StatefulSet replaces the pod at once, and the
+  replacement usually comes up on a different address. Compose needs its `DEAD_SECS` only because a
+  container comes back at the same static address.
 - `docker start` cannot change a container's environment, so under Compose the node's `command`
   is a shell line which reads `/chaos/version` from the shared volume into
   `CFG__ENDPOINT__APP_VERSION`, if the file exists, and then execs the node. A node which downs
   itself in the middle of a roll therefore restarts at the target version early, which the
   verifier reports as a mixed cluster it did not verify. On Kubernetes a container restart keeps
-  the pod's environment, and a pod the crash fault deletes between rolls is recreated at the
+  the pod's environment, and a pod the kill fault deletes between rolls is recreated at the
   version the cluster runs.
 - A roll step which cannot complete, a node which does not stop or start, a patch which fails or
   a pod which is not replaced, is retried every `RETRY_SECS` with the fault still named in the

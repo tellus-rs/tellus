@@ -2477,6 +2477,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "metrics-opentelemetry"
+version = "0.25033.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c9c18668f78ff9bfc0dff7fbbb4e1729e1eca7035e94f75fc3ebe7709472017"
+dependencies = [
+ "metrics",
+ "opentelemetry",
+ "parking_lot",
+ "portable-atomic",
+]
+
+[[package]]
 name = "metrics-util"
 version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4491,6 +4503,7 @@ dependencies = [
  "error-ext",
  "http",
  "k8s-openapi",
+ "metrics-opentelemetry",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry-semantic-conventions",

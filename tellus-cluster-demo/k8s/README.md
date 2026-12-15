@@ -52,7 +52,7 @@ nothing. Each denies its side ingress from the other:
 Blocking ingress on both sides cuts both directions, which is what the Compose stack's two pumba
 rules do. Unlike those rules, the label survives a container restart, so a node which downs itself
 mid-partition stays cut off, which the Compose stack cannot do. A pod which is deleted and recreated
-does come back unlabeled, which is fine, because that is the crash fault and not a partition.
+does come back unlabeled, which is fine, because that is the kill fault and not a partition.
 
 **Why the conntrack flush.** The labels alone cut no connection. A NetworkPolicy is evaluated when a
 connection is new. kindnetd queues the first packet of a flow to its policy engine, and once the
@@ -100,12 +100,15 @@ reads, and expresses each fault in kubectl:
 
 | Fault | Command |
 |---|---|
-| crash | `kubectl delete pod tellus-N --force --grace-period=0` |
+| kill | `kubectl delete pod tellus-N --force --grace-period=0`, SIGTERM with the kubelet's minimum grace period of two seconds |
 | departure | `kubectl delete pod tellus-N`, the kubelet's SIGTERM within the grace period |
 | partition | `kubectl label --overwrite pod ... side=a` / `side=b`, then `kubectl label pod -l app=tellus side-` |
 | roll | `kubectl set env statefulset/tellus CFG__ENDPOINT__APP_VERSION=2.0.0`, then `kubectl patch statefulset tellus` lowering `updateStrategy.rollingUpdate.partition` from 4 to 0, one ordinal per quiet window |
 
-The two ways out of a cluster are the same command with and without its grace period.
+The kill and the departure are the same command with and without its grace period. Both send
+SIGTERM, which gives the node a chance to announce Left; in the runs observed so far the other nodes
+counted a killed node as `left`, with no node death. A crash fault is
+[#682](https://github.com/tellus-rs/tellus/issues/682).
 
 **Why partition stepping.** A template change rolls a StatefulSet from the highest ordinal down,
 replacing the next pod as soon as the previous one is Ready. The readiness probe answers while a
@@ -115,7 +118,7 @@ template change inert, and the agent lowers it one ordinal at a time, waiting fo
 the partition to carry the StatefulSet's update revision and be Ready, then for a quiet window
 before the next. That turns the controller's own rollout into five observable clusters, four of
 them mixed. The order, highest ordinal first, is the controller's. Between rolls the partition
-stays at zero, so a pod the crash fault deletes is recreated at the version the cluster runs, and
+stays at zero, so a pod the kill fault deletes is recreated at the version the cluster runs, and
 a `kubectl set env` of the other version with the partition reset to five is what the next roll
 starts with. The wait is on the pod rather than on `kubectl rollout status`, which counts updated
 replicas against the partition. That count can pass too early. An agent restarted in the middle of
@@ -123,21 +126,24 @@ an upgrade reads the template's version as the running one and rolls back. The p
 had not reached then already carry the rollback's revision, so the count passes before the pod
 below the partition is replaced.
 
-**Why force deletion.** It is the only crash reachable from inside the cluster. A process cannot
-SIGKILL PID 1 of its own PID namespace, so `kubectl exec -- kill -KILL 1` returns success and does
-nothing, and SIGTERM is the departure fault rather than a crash. Kubernetes warns against force
-deleting StatefulSet pods because it frees the name before the kubelet confirms the process is gone,
-which breaks applications needing at most one instance per identity. That does not apply here: these
-pods hold no volume. Identity in tellus is the advertised address together with the incarnation, so
-a replacement is a distinct member even at an address its predecessor held. Stale members are
-exactly what incarnations and downing exist for. A duplicate which did survive would show up as a
-sixth Up member and fail the verifier's next check.
+**Why force deletion.** It is the closest to a crash reachable from inside the cluster, though not a
+crash: the kubelet still stops the container with SIGTERM and raises the grace period to its minimum
+of two seconds. A process cannot SIGKILL PID 1 of its own PID namespace, so `kubectl exec -- kill
+-KILL 1` returns success and does nothing. What the forced delete adds over the departure is that
+the StatefulSet replaces the pod without waiting for the old one to stop. Kubernetes warns against
+force deleting StatefulSet pods because it frees the name before the kubelet confirms the process is
+gone, which breaks applications needing at most one instance per identity. That does not apply here:
+these pods hold no volume. Identity in tellus is the advertised address together with the
+incarnation, so a replacement is a distinct member even at an address its predecessor held. Stale
+members are exactly what incarnations and downing exist for. A duplicate which did survive would
+show up as a sixth Up member and fail the verifier's next check.
 
 **Why there is no dead window.** The StatefulSet replaces a deleted pod at once, so nothing keeps
 a node down for a fixed time, and the Compose agent's `DEAD_SECS` has no counterpart. It is not
-needed: the replacement normally comes up on a different address, so the crashed member's address
-never returns and the survivors have to detect and down it before any check can pass. Compose
-needs the window because its containers always return at the same static address.
+needed: the replacement normally comes up on a different address, so the old member's address
+never returns, and the survivors have to settle its departure, or detect and down it if it did
+not announce one, before any check can pass. Compose needs the window because its containers
+always return at the same static address.
 
 **Recovering the agent.** The policies are static and label driven, so an agent which died in the
 middle of a partition would leave the cluster split for good. It therefore clears every `side`
@@ -162,6 +168,16 @@ partition window longer than that period.
 
 A Role and its binding are namespaced, so both live beside the pods. Listing another namespace
 would mean binding there instead and naming this namespace in the subject.
+
+## Telemetry
+
+`tellus-lgtm` runs the same `grafana/otel-lgtm` image as the compose file, with Grafana at
+`http://localhost:3000` through the node port 30300. The nodes and the verifier export to it over
+OTLP, and the partition's ingress-only policies leave that export alone, so both sides of a
+partition keep reporting. The dashboard "tellus cluster" comes from the ConfigMap
+`tellus-dashboards`, which `start-cluster-demo-k8s` creates from [`../grafana`](../grafana), the
+same files the compose file mounts. The demo README's [Metrics](../README.md#metrics) says what the
+dashboard shows, including where a fault looks different here.
 
 ## Versions
 
