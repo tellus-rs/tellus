@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797348740878,
+  "lastUpdate": 1797348743856,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -49471,6 +49471,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 141452,
             "range": "± 3921",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e641f741e9674d61974ab7183865d85250a647c5",
+          "message": "Merge pull request #672 from tellus-rs/docs/671-observability-examples\n\ndocs: add examples for tracing across nodes and exporting metrics",
+          "timestamp": "2026-12-15T16:23:50+01:00",
+          "tree_id": "1a7c0cf4b92d5de065184fab827c1bde5e1da81b",
+          "url": "https://github.com/tellus-rs/tellus/commit/e641f741e9674d61974ab7183865d85250a647c5"
+        },
+        "date": 1797348743555,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3764346,
+            "range": "± 221077",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3624922,
+            "range": "± 149751",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1102273,
+            "range": "± 8932",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 139440,
+            "range": "± 3982",
             "unit": "ns/iter"
           }
         ]
