@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797344621961,
+  "lastUpdate": 1797344624150,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -57831,6 +57831,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4106449,
             "range": "± 32706",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b6448a9ca99c12e205c610e0e869935da19e8934",
+          "message": "Merge pull request #674 from tellus-rs/build/bump-pin-project-lite\n\nbuild(deps): bump pin-project-lite to 0.2.19",
+          "timestamp": "2026-12-15T15:13:43+01:00",
+          "tree_id": "707ed52409694aba8499a4612f1850fd9982ab55",
+          "url": "https://github.com/tellus-rs/tellus/commit/b6448a9ca99c12e205c610e0e869935da19e8934"
+        },
+        "date": 1797344623726,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 28751266,
+            "range": "± 1002434",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 28307082,
+            "range": "± 1257153",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 5829374,
+            "range": "± 497500",
             "unit": "ns/iter"
           }
         ]
