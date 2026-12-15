@@ -149,6 +149,16 @@ path              = "examples/how_to/trace_messages.rs"
 required-features = [ "traces" ]
 
 [[example]]
+name              = "how_to_trace_messages_across_nodes"
+path              = "examples/how_to/trace_messages_across_nodes.rs"
+required-features = [ "cluster-dev", "traces" ]
+
+[[example]]
+name              = "how_to_export_metrics"
+path              = "examples/how_to/export_metrics.rs"
+required-features = [ "metrics" ]
+
+[[example]]
 name              = "how_to_configure_supervision"
 path              = "examples/how_to/configure_supervision.rs"
 required-features = [ "serde" ]

@@ -138,6 +138,8 @@ traces. A frame which would no longer fit `max_frame_size` with the trailer goes
 The trailer carries no trace state: within a node an actor's span keeps the sender's trace state,
 including vendor entries, but the span which receives a remote message starts with an empty one.
 The wire format is in the wire model of [cluster.md](cluster.md#the-wire-model).
+[`how_to_trace_messages_across_nodes`](../tellus/examples/how_to/trace_messages_across_nodes.rs)
+asks an actor on a second node and prints both nodes' spans with their trace and parent IDs.
 
 The [cluster demo](../tellus-cluster-demo#traces) exports its traces to Grafana. Below, one probe
 of its verifier: the probed node's server span continues the verifier's request, and each of its
@@ -196,6 +198,8 @@ The `metrics` feature records metrics through the `metrics` facade. The applicat
 recorder and exporter, for example `metrics-exporter-prometheus`. It must install the recorder
 before it spawns an actor or starts the endpoint: a metric registered before then stays bound to the
 no-op recorder. Without the feature, nothing is recorded and no `metrics` dependency is built.
+[`how_to_export_metrics`](../tellus/examples/how_to/export_metrics.rs) installs a Prometheus
+recorder and prints the samples of a failure, a restart and a dead letter.
 
 tellus records through `metrics` 0.25, so the application's recorder has to come from the same
 version. A recorder installed through another version records nothing from tellus, and tellus logs
