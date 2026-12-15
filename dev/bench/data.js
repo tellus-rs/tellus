@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797362519529,
+  "lastUpdate": 1797363738207,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -34313,6 +34313,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 25243302,
             "range": "± 915021",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "142fef8b4e74955ad0018ea0d558a7590bb2f5db",
+          "message": "Merge pull request #678 from tellus-rs/dependabot/cargo/cargo-minor-ceff9b8d10\n\nbuild(deps): Bump the cargo-minor group across 1 directory with 3 updates",
+          "timestamp": "2026-12-15T20:34:32+01:00",
+          "tree_id": "b056010263b63f93b30014e9d6d7cc0b3f9a218f",
+          "url": "https://github.com/tellus-rs/tellus/commit/142fef8b4e74955ad0018ea0d558a7590bb2f5db"
+        },
+        "date": 1797363736154,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 5839615,
+            "range": "± 498468",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 6677884,
+            "range": "± 386316",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 323635,
+            "range": "± 7277",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 507503,
+            "range": "± 9643",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 376407,
+            "range": "± 8387",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 2593943,
+            "range": "± 53622",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2127107,
+            "range": "± 51123",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 12314611,
+            "range": "± 469233",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 13569526,
+            "range": "± 498726",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 12664064,
+            "range": "± 428094",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 13537103,
+            "range": "± 398781",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 11957467,
+            "range": "± 403914",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 14414678,
+            "range": "± 271225",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 17995852,
+            "range": "± 397931",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 11979270,
+            "range": "± 317545",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 14173247,
+            "range": "± 388949",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 17847273,
+            "range": "± 497206",
             "unit": "ns/iter"
           }
         ]
