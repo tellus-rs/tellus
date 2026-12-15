@@ -726,6 +726,7 @@ fn certs(path: &Path) -> Result<Vec<CertificateDer<'static>>, QuicTransportError
     Ok(certs)
 }
 
+#[expect(deprecated)]
 fn crypto_provider() -> Arc<CryptoProvider> {
     CryptoProvider::get_default()
         .cloned()
