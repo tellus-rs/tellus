@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797362514147,
+  "lastUpdate": 1797362517344,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -49819,6 +49819,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 139581,
             "range": "± 3518",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5dba3b0a5160009c018b64c681757f4580a5a155",
+          "message": "Merge pull request #676 from tellus-rs/dependabot/cargo/cargo-patch-1d30cb0e04\n\nbuild(deps): Bump the cargo-patch group across 1 directory with 3 updates",
+          "timestamp": "2026-12-15T20:13:11+01:00",
+          "tree_id": "129a254bd7ebe66c35183296b0161befd1a13564",
+          "url": "https://github.com/tellus-rs/tellus/commit/5dba3b0a5160009c018b64c681757f4580a5a155"
+        },
+        "date": 1797362516902,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3614113,
+            "range": "± 184641",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3613807,
+            "range": "± 183326",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1112135,
+            "range": "± 10198",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 135872,
+            "range": "± 4655",
             "unit": "ns/iter"
           }
         ]
