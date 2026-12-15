@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797364863129,
+  "lastUpdate": 1797364865438,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -58911,6 +58911,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 3527683,
             "range": "± 167840",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "330073dd74a8b70896b8a50aaa8bde7806625d01",
+          "message": "Merge pull request #677 from tellus-rs/dependabot/docker/tellus-cluster-demo/k8s/docker-minor-fef707e9c1\n\nbuild(deps): Bump grafana/otel-lgtm from 0.41.2 to 0.42.0 in /tellus-cluster-demo/k8s in the docker-minor group across 1 directory",
+          "timestamp": "2026-12-15T20:53:12+01:00",
+          "tree_id": "acbbb6a1feb05620480eb998d0ff0d72d6996c0e",
+          "url": "https://github.com/tellus-rs/tellus/commit/330073dd74a8b70896b8a50aaa8bde7806625d01"
+        },
+        "date": 1797364864926,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 26427431,
+            "range": "± 929348",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 27460600,
+            "range": "± 563208",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 4136650,
+            "range": "± 43508",
             "unit": "ns/iter"
           }
         ]
