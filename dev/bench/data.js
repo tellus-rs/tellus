@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797323041627,
+  "lastUpdate": 1797323043626,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -49123,6 +49123,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 141136,
             "range": "± 3815",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "875e61cbeba49a372a54f15c051d5b02741a184f",
+          "message": "Merge pull request #669 from tellus-rs/build/bump-serde\n\nbuild(deps): bump serde to 1.0.230",
+          "timestamp": "2026-12-15T09:15:49+01:00",
+          "tree_id": "eadb9d9137040a8c8faf0b69a2686547f3fd026b",
+          "url": "https://github.com/tellus-rs/tellus/commit/875e61cbeba49a372a54f15c051d5b02741a184f"
+        },
+        "date": 1797323043173,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 2889714,
+            "range": "± 9804",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 2881129,
+            "range": "± 7603",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 768067,
+            "range": "± 25396",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 106307,
+            "range": "± 6585",
             "unit": "ns/iter"
           }
         ]
