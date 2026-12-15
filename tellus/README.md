@@ -482,7 +482,9 @@ publishing to a topic (`how_to_publish_to_a_topic`), rolling out a new message s
 (`how_to_remove_a_member`), handing over an actor reference out of band
 (`how_to_hand_over_a_reference`) and forming a cluster although the lowest seed never starts
 (`how_to_form_without_the_lowest_seed`). Tracing messages across actors
-(`how_to_trace_messages`) needs `--features traces`. The guides for
+(`how_to_trace_messages`) needs `--features traces`, tracing them across nodes
+(`how_to_trace_messages_across_nodes`) `--features cluster-dev,traces`, and exporting metrics
+(`how_to_export_metrics`) `--features metrics`. The guides for
 running on Kubernetes and for serving the cluster state over HTTP use examples in
 [`tellus-bootstrap-k8s`](../tellus-bootstrap-k8s/examples) and
 [`tellus-cluster-inspect`](../tellus-cluster-inspect/examples).
