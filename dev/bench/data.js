@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797365913131,
+  "lastUpdate": 1797365916479,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -50341,6 +50341,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 102818,
             "range": "± 8668",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c8ce30976ed93177b5895685be8207930410e0ad",
+          "message": "Merge pull request #681 from tellus-rs/dependabot/github_actions/dot-github/actions/hotpath-profile/dtolnay/rust-toolchain-d915a31d3cb64096b97269d1c7dd6373c82e7d31\n\nci(deps): Bump dtolnay/rust-toolchain from 683b588c487a69d01f6c6ddf40f036ff682cc2c8 to d915a31d3cb64096b97269d1c7dd6373c82e7d31 in /.github/actions/hotpath-profile",
+          "timestamp": "2026-12-15T21:09:56+01:00",
+          "tree_id": "22b9d510985f5e170536bb127b4565832ab74ba7",
+          "url": "https://github.com/tellus-rs/tellus/commit/c8ce30976ed93177b5895685be8207930410e0ad"
+        },
+        "date": 1797365915914,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3693336,
+            "range": "± 86640",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3750558,
+            "range": "± 115017",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1111200,
+            "range": "± 86830",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 139705,
+            "range": "± 4425",
             "unit": "ns/iter"
           }
         ]
