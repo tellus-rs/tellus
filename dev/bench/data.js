@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797415780169,
+  "lastUpdate": 1797422162870,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -34817,6 +34817,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 20454562,
             "range": "± 511376",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "565de7e6e2b90aed50430e646a27f2707095a275",
+          "message": "Merge pull request #685 from tellus-rs/docs/demo-rbac-kill-comment\n\ndocs(demo): call the forced pod delete a kill in the RBAC comment",
+          "timestamp": "2026-12-16T12:48:15+01:00",
+          "tree_id": "4477179aaea381fdb3ce5f15783580a83118d6d8",
+          "url": "https://github.com/tellus-rs/tellus/commit/565de7e6e2b90aed50430e646a27f2707095a275"
+        },
+        "date": 1797422160164,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 7531818,
+            "range": "± 699930",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 7818858,
+            "range": "± 657952",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 464155,
+            "range": "± 12069",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 497429,
+            "range": "± 6322",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 434530,
+            "range": "± 17678",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 3700734,
+            "range": "± 57213",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2628222,
+            "range": "± 20460",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 14651375,
+            "range": "± 267682",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 15431421,
+            "range": "± 474957",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 14518173,
+            "range": "± 357489",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 15158605,
+            "range": "± 381668",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 13973881,
+            "range": "± 540676",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 15469497,
+            "range": "± 448233",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 20341120,
+            "range": "± 317075",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 13740304,
+            "range": "± 511060",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 15392803,
+            "range": "± 386976",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 20205827,
+            "range": "± 369743",
             "unit": "ns/iter"
           }
         ]
