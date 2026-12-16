@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797415775623,
+  "lastUpdate": 1797415777996,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -50515,6 +50515,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 139705,
             "range": "± 4425",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4b5f745d96709547f5378b7ab2ff24928b120a20",
+          "message": "Merge pull request #675 from tellus-rs/feat/670-demo-metrics\n\nfeat(demo): export metrics and provision a Grafana dashboard",
+          "timestamp": "2026-12-16T11:00:55+01:00",
+          "tree_id": "a15a3f43d99284d9303d288c7b561bd2b80f95a4",
+          "url": "https://github.com/tellus-rs/tellus/commit/4b5f745d96709547f5378b7ab2ff24928b120a20"
+        },
+        "date": 1797415777559,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3140223,
+            "range": "± 117687",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3364030,
+            "range": "± 169461",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 891906,
+            "range": "± 6768",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 110843,
+            "range": "± 2729",
             "unit": "ns/iter"
           }
         ]
