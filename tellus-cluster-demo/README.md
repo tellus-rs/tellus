@@ -221,12 +221,14 @@ telemetry backend stores them. Grafana provisions the dashboard "tellus cluster"
 resource attribute `service.instance.id`. The export does not cross the partitioned network, so
 both sides of a partition keep reporting.
 
-The gauge panels and the count panels hide a sample older than 15 s. A node which is gone hence
-ends its lines there instead of holding its last value for five minutes, as Prometheus would for
-pushed samples. The rate panels have no such cutoff and keep plotting while their query window
-still holds enough samples. Each counter has two panels: the count since the node's process
-started, and the rate per second. tellus registers a counter with its first event, so the first
-event of a kind shows only in the count, since a rate needs two samples.
+The gauge panels and the count panels hide a sample older than 15 s. A node which is gone hence ends
+its lines there instead of holding its last value for five minutes, as Prometheus would for pushed
+samples. The rate panels have no such cutoff and keep plotting while their query window still holds
+enough samples. Each counter has two panels: the count since the node's process started, and the
+rate per second. tellus registers a dead-letter series with the first dead letter of its message
+type and reason, so that dead letter shows only in the count, since a rate needs two samples. The
+cluster counters start at zero when the endpoint starts, so their first event of a kind can appear
+in the rate too if the backend collected a zero sample before it.
 
 What the faults look like:
 

@@ -186,7 +186,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "Node deaths, count since process start",
-      "description": "Members each node moved to Down, by cause (tellus_cluster_node_deaths_total), counted since the node's process started. A series appears with the first event of its kind. Samples older than 15 s are hidden, so a node which is gone, or a kind of event its replacement has not seen yet, ends its line.",
+      "description": "Members each node moved to Down, by cause (tellus_cluster_node_deaths_total), counted since the node's process started. Every series starts at zero when the node's endpoint starts. Samples older than 15 s are hidden, so a node which is gone ends its lines.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -242,7 +242,7 @@
       "id": 5,
       "type": "timeseries",
       "title": "Node deaths per second",
-      "description": "Members each node moved to Down, by cause (tellus_cluster_node_deaths_total), per second. The first event of a kind on a node shows only in the count since process start, since rate() needs two samples.",
+      "description": "Members each node moved to Down, by cause (tellus_cluster_node_deaths_total), per second. Every series starts at zero when the node's endpoint starts, so the first event of a kind can appear here if the backend collected a zero sample before it.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -297,7 +297,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Lost connections, count since process start",
-      "description": "Connections each node lost to a transport error or a protocol violation, by reason (tellus_cluster_connections_lost_total), counted since the node's process started. A series appears with the first event of its kind. Samples older than 15 s are hidden, so a node which is gone, or a kind of event its replacement has not seen yet, ends its line.",
+      "description": "Connections each node lost to a transport error or a protocol violation, by reason (tellus_cluster_connections_lost_total), counted since the node's process started. Every series starts at zero when the node's endpoint starts. Samples older than 15 s are hidden, so a node which is gone ends its lines.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -353,7 +353,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Lost connections per second",
-      "description": "Connections each node lost to a transport error or a protocol violation, by reason (tellus_cluster_connections_lost_total), per second. The first event of a kind on a node shows only in the count since process start, since rate() needs two samples.",
+      "description": "Connections each node lost to a transport error or a protocol violation, by reason (tellus_cluster_connections_lost_total), per second. Every series starts at zero when the node's endpoint starts, so the first event of a kind can appear here if the backend collected a zero sample before it.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -408,7 +408,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "Dropped frames, count since process start",
-      "description": "Outbound frames each node lost after their lane admitted them, by reason (tellus_cluster_frames_dropped_total), counted since the node's process started. A series appears with the first event of its kind. Samples older than 15 s are hidden, so a node which is gone, or a kind of event its replacement has not seen yet, ends its line.",
+      "description": "Outbound frames each node lost after their lane admitted them, by reason (tellus_cluster_frames_dropped_total), counted since the node's process started. Every series starts at zero when the node's endpoint starts. Samples older than 15 s are hidden, so a node which is gone ends its lines.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -464,7 +464,7 @@
       "id": 9,
       "type": "timeseries",
       "title": "Dropped frames per second",
-      "description": "Outbound frames each node lost after their lane admitted them, by reason (tellus_cluster_frames_dropped_total), per second. The first event of a kind on a node shows only in the count since process start, since rate() needs two samples.",
+      "description": "Outbound frames each node lost after their lane admitted them, by reason (tellus_cluster_frames_dropped_total), per second. Every series starts at zero when the node's endpoint starts, so the first event of a kind can appear here if the backend collected a zero sample before it.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -575,7 +575,7 @@
       "id": 11,
       "type": "timeseries",
       "title": "Dead letters per second",
-      "description": "Messages a tell dropped on each node, by reason (tellus_dead_letters_total), per second. The first event of a kind on a node shows only in the count since process start, since rate() needs two samples.",
+      "description": "Messages a tell dropped on each node, by reason (tellus_dead_letters_total), per second. The first dead letter of each message type and reason on a node shows only in the count since process start, since rate() needs two samples.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

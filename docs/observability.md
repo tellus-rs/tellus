@@ -234,6 +234,11 @@ every departed address would leave one behind; the log lines name the peer.
 | `tellus_cluster_connections_lost_total` | counter | `reason` | Connections closed by a transport error or a protocol violation, once per connection |
 | `tellus_cluster_frames_dropped_total` | counter | `reason` | Outbound frames lost after their lane admitted them, once per frame: `lane_closed`, `in_flight`, `oversize` or `not_encodable` |
 
+A metric comes into being with its first event, so the first event of a kind shows in a count but
+not in a rate, which needs a sample before the increase. The three cluster counters are the
+exception: starting the endpoint registers every series of them at zero. Their first increment can
+appear in a rate if the backend collected a zero sample before the event.
+
 Each failure counts in exactly one phase. A panicking `persistence_id`, a failed snapshot load, a failed
 replay and a failing `recovered` fail the recovery; a snapshot which cannot be decoded is discarded and replay starts
 from the beginning, so that alone fails nothing. An event which cannot be encoded, a failed or

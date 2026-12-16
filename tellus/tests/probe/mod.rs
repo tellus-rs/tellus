@@ -21,6 +21,17 @@ pub fn counter(name: &'static str, labels: &[(&'static str, &'static str)]) -> u
         .map_or(0, |counter| counter.load(SeqCst))
 }
 
+/// The value of the counter `name` with these labels, `None` unless it has been registered.
+#[allow(dead_code)]
+pub fn registered_counter(
+    name: &'static str,
+    labels: &[(&'static str, &'static str)],
+) -> Option<u64> {
+    registry()
+        .get_counter(&key(name, labels))
+        .map(|counter| counter.load(SeqCst))
+}
+
 /// The sum of every series of the counter `name`, whatever its labels.
 #[allow(dead_code)]
 pub fn counter_total(name: &'static str) -> u64 {
