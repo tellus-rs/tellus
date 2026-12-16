@@ -46,7 +46,7 @@ metadata:
   name: tellus-chaos
 rules:
   # patch is what `kubectl label` uses, watch what `kubectl wait` needs, and delete is both the
-  # crash and the departure.
+  # kill and the departure.
   - apiGroups: [ "" ]
     resources: [ pods ]
     verbs: [ get, list, watch, patch, delete ]
