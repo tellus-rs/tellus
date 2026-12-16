@@ -466,12 +466,15 @@ Item order within a file:
   violations and load balancer changes the same way, both through the inspect crate's
   `EventLog`. Both stacks also run `grafana/otel-lgtm`, Grafana at port 3000: the nodes, built
   with tellus's `traces`, the verifier and, on Compose, Caddy (tracing `/cluster` only) export spans
-  to it over OTLP. The demo lib's `telemetry` module installs the export, off without an endpoint
+  to it over OTLP, and the nodes, built with tellus's `metrics` too, export their metrics there
+  through `metrics-opentelemetry` every 5 s, shown by the dashboard in `grafana/tellus.json`,
+  which both stacks provision. The demo lib's `telemetry` module installs the export, off without an endpoint
   exporting every span at info or above with its events at that level whatever `RUST_LOG` says, which filters the log lines only, carries the W3C trace context across the verifier's
   `GET /probe` and its load balancer check `GET /cluster` (not the per-node views), with the
   server span from axum-tracing-opentelemetry's `OtelAxumLayer` and the verifier's client span and
   the node's `probe member` span from `#[instrument]`, and bounds
-  the flush at exit by `FLUSH_DEADLINE`, so a departure fits Kubernetes's grace period. The crate is
+  the flush of spans and metrics at exit by one shared `FLUSH_DEADLINE`, so a departure fits
+  Kubernetes's grace period. The crate is
   a default workspace member gated by `just all`; only running a stack is manual. Read its README and `k8s/README.md` before changing either stack.
 - `tellus-cluster-demo-tui/`: a ratatui terminal observer for the running demo, read only: it
   follows two streams per node, the inspect crate's `/inspect/events` (cluster state per version,

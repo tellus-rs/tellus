@@ -36,6 +36,7 @@ kameo                              = { version = "0.22", default-features = fals
 kube                               = { version = "5.0", default-features = false }
 metrics                            = { version = "0.25", default-features = false }
 metrics-exporter-prometheus        = { version = "0.19", default-features = false }
+metrics-opentelemetry              = { version = "0.25033", default-features = false }
 metrics-util                       = { version = "0.21", default-features = false }
 opentelemetry                      = { version = "0.33", default-features = false }
 opentelemetry-otlp                 = { version = "0.33", default-features = false }

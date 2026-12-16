@@ -1,22 +1,32 @@
-//! Logging and tracing for the demo's binaries: log lines to stdout, and with an OTLP endpoint
-//! also spans exported to it, the W3C trace context carried across HTTP requests.
+//! Logging, tracing and metrics for the demo's binaries: log lines to stdout, and with an OTLP
+//! endpoint also spans and tellus's metrics exported to it, the W3C trace context carried across
+//! HTTP requests.
 
 use axum::Router;
 use axum_tracing_opentelemetry::middleware::OtelAxumLayer;
 use error_ext::StdErrorExt;
 use http::StatusCode;
+use metrics_opentelemetry::{OpenTelemetryMetrics, OpenTelemetryRecorder, metrics};
 use opentelemetry::{
     KeyValue, global,
+    metrics::MeterProvider,
     trace::{Status, TracerProvider},
 };
 use opentelemetry_otlp::{ExporterBuildError, WithExportConfig};
 use opentelemetry_sdk::{
     Resource,
+    error::{OTelSdkError, OTelSdkResult},
+    metrics::{PeriodicReader, SdkMeterProvider, exporter::PushMetricExporter},
     propagation::TraceContextPropagator,
     trace::{SdkTracerProvider, SpanExporter},
 };
 use opentelemetry_semantic_conventions::attribute;
-use std::time::Duration;
+use std::{
+    sync::mpsc::{self, RecvTimeoutError},
+    thread,
+    time::{Duration, Instant},
+};
+use thiserror::Error;
 use tracing::{Span, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use tracing_subscriber::{
@@ -26,65 +36,114 @@ use tracing_subscriber::{
 /// How long one export to the OTLP endpoint may take.
 const EXPORT_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// How long flushing the spans may take when [Telemetry] is dropped, however many exports that
-/// takes.
+/// How often the metrics are exported.
+const EXPORT_INTERVAL: Duration = Duration::from_secs(5);
+
+/// How long flushing the spans and the metrics may take together when [Telemetry] is dropped,
+/// however many exports that takes.
 pub const FLUSH_DEADLINE: Duration = Duration::from_secs(3);
 
-/// The installed logging and, with an OTLP endpoint, the span export. Dropping it flushes the
-/// spans not yet exported, for at most [FLUSH_DEADLINE].
+/// The installed logging and, with an OTLP endpoint, the export of spans and metrics. Dropping it
+/// flushes the spans and metrics not yet exported, for at most [FLUSH_DEADLINE] in all.
 #[derive(Debug)]
 pub struct Telemetry {
-    provider: Option<SdkTracerProvider>,
+    tracer_provider: Option<SdkTracerProvider>,
+    meter_provider: Option<SdkMeterProvider>,
 }
 
 impl Telemetry {
     /// Installs the global subscriber: log lines filtered by `RUST_LOG`, and with an OTLP endpoint
     /// also every span at info or above with its events at info or above, whatever `RUST_LOG`
-    /// says, exported over gRPC as the service of the given name and instance. Also installs the
-    /// W3C trace context as the global propagator. Must be called within a Tokio runtime. A failed
-    /// export is logged.
+    /// says, exported over gRPC as the service of the given name and instance. With an OTLP
+    /// endpoint it also installs the global `metrics` recorder, which exports every 5 s to the
+    /// same endpoint, so it must be called before the tellus endpoint is started and before the
+    /// first actor is spawned. Also installs the W3C trace context as the
+    /// global propagator. Must be called within a Tokio runtime. A failed export is logged.
     ///
     /// # Errors
     ///
-    /// Fails if the exporter for the endpoint cannot be built.
+    /// Fails if an exporter for the endpoint cannot be built or a `metrics` recorder is installed
+    /// already.
     pub fn init(
         service_name: &'static str,
         instance: &str,
         otlp_endpoint: Option<&str>,
-    ) -> Result<Self, ExporterBuildError> {
-        let provider = otlp_endpoint
-            .map(|endpoint| {
-                opentelemetry_otlp::SpanExporter::builder()
+    ) -> Result<Self, InitError> {
+        let (tracer_provider, meter_provider) = match otlp_endpoint {
+            Some(endpoint) => {
+                let resource = resource(service_name, instance);
+                let span_exporter = opentelemetry_otlp::SpanExporter::builder()
                     .with_tonic()
                     .with_endpoint(endpoint)
                     .with_timeout(EXPORT_TIMEOUT)
-                    .build()
-            })
-            .transpose()?
-            .map(|exporter| provider(exporter, service_name, instance));
-        let traces_layer = provider.as_ref().map(|provider| {
+                    .build()?;
+                let metric_exporter = opentelemetry_otlp::MetricExporter::builder()
+                    .with_tonic()
+                    .with_endpoint(endpoint)
+                    .with_timeout(EXPORT_TIMEOUT)
+                    .build()?;
+                (
+                    Some(tracer_provider(span_exporter, resource.clone())),
+                    Some(meter_provider(metric_exporter, resource)),
+                )
+            }
+
+            None => (None, None),
+        };
+
+        if let Some(meter_provider) = &meter_provider {
+            let metrics = OpenTelemetryMetrics::new(meter_provider.meter(service_name));
+            metrics::set_global_recorder(OpenTelemetryRecorder::new(metrics))
+                .map_err(|_| InitError::RecorderInstalled)?;
+        }
+
+        let traces_layer = tracer_provider.as_ref().map(|provider| {
             tracing_opentelemetry::layer()
                 .with_tracer(provider.tracer(service_name))
                 .with_filter(LevelFilter::INFO)
         });
-
         tracing_subscriber::registry()
             .with(fmt::layer().with_filter(EnvFilter::from_default_env()))
             .with(traces_layer)
             .init();
         install_propagator();
-        Ok(Self { provider })
+        Ok(Self {
+            tracer_provider,
+            meter_provider,
+        })
     }
 }
 
 impl Drop for Telemetry {
     fn drop(&mut self) {
-        if let Some(provider) = self.provider.take()
-            && let Err(error) = provider.shutdown_with_timeout(FLUSH_DEADLINE)
-        {
+        let deadline = Instant::now() + FLUSH_DEADLINE;
+        let spans = self
+            .tracer_provider
+            .take()
+            .map(|provider| shut_down(move || provider.shutdown_with_timeout(FLUSH_DEADLINE)));
+        let metrics = self
+            .meter_provider
+            .take()
+            .map(|provider| shut_down(move || provider.shutdown()));
+        if let Some(Err(error)) = spans.map(|spans| await_shutdown(&spans, deadline)) {
             warn!(error = error.as_chain(), "cannot flush the spans");
         }
+        if let Some(Err(error)) = metrics.map(|metrics| await_shutdown(&metrics, deadline)) {
+            warn!(error = error.as_chain(), "cannot flush the metrics");
+        }
     }
+}
+
+/// Errors possibly returned by [Telemetry::init].
+#[derive(Debug, Error)]
+pub enum InitError {
+    /// An exporter for the OTLP endpoint cannot be built.
+    #[error("cannot build an OTLP exporter")]
+    Exporter(#[from] ExporterBuildError),
+
+    /// A `metrics` recorder is installed already.
+    #[error("a metrics recorder is installed already")]
+    RecorderInstalled,
 }
 
 /// The given routes, each request handled in a server span named after its method and route,
@@ -112,19 +171,35 @@ pub fn record_failure(span: &Span, reason: &str) {
     span.set_status(Status::error(reason.to_owned()));
 }
 
-fn provider<E>(exporter: E, service_name: &'static str, instance: &str) -> SdkTracerProvider
-where
-    E: SpanExporter + 'static,
-{
-    let resource = Resource::builder()
+fn resource(service_name: &'static str, instance: &str) -> Resource {
+    Resource::builder()
         .with_service_name(service_name)
         .with_attribute(KeyValue::new(
             attribute::SERVICE_INSTANCE_ID,
             instance.to_string(),
         ))
-        .build();
+        .build()
+}
+
+fn tracer_provider<E>(exporter: E, resource: Resource) -> SdkTracerProvider
+where
+    E: SpanExporter + 'static,
+{
     SdkTracerProvider::builder()
         .with_batch_exporter(exporter)
+        .with_resource(resource)
+        .build()
+}
+
+fn meter_provider<E>(exporter: E, resource: Resource) -> SdkMeterProvider
+where
+    E: PushMetricExporter,
+{
+    let reader = PeriodicReader::builder(exporter)
+        .with_interval(EXPORT_INTERVAL)
+        .build();
+    SdkMeterProvider::builder()
+        .with_reader(reader)
         .with_resource(resource)
         .build()
 }
@@ -133,20 +208,58 @@ fn install_propagator() {
     global::set_text_map_propagator(TraceContextPropagator::new());
 }
 
+/// Runs the shutdown on a thread of its own, which is left behind if it outlasts its deadline.
+fn shut_down<F>(shutdown: F) -> mpsc::Receiver<OTelSdkResult>
+where
+    F: FnOnce() -> OTelSdkResult + Send + 'static,
+{
+    let (result_tx, result_rx) = mpsc::channel();
+    thread::spawn(move || {
+        // Nobody receives after the deadline, for which the waiting side has warned already.
+        let _ = result_tx.send(shutdown());
+    });
+    result_rx
+}
+
+fn await_shutdown(
+    result_rx: &mpsc::Receiver<OTelSdkResult>,
+    deadline: Instant,
+) -> Result<(), ShutdownError> {
+    match result_rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        Ok(result) => result.map_err(ShutdownError::Failed),
+        Err(RecvTimeoutError::Timeout) => Err(ShutdownError::DeadlinePassed),
+        Err(RecvTimeoutError::Disconnected) => Err(ShutdownError::Panicked),
+    }
+}
+
+#[derive(Debug, Error)]
+enum ShutdownError {
+    #[error("the shutdown failed")]
+    Failed(#[source] OTelSdkError),
+
+    #[error("the shutdown did not finish within {FLUSH_DEADLINE:?}")]
+    DeadlinePassed,
+
+    #[error("the shutdown panicked")]
+    Panicked,
+}
+
 #[cfg(test)]
 mod tests {
     use crate::telemetry::{
-        FLUSH_DEADLINE, Telemetry, install_propagator, provider, record_failure, record_status,
-        traced,
+        FLUSH_DEADLINE, Telemetry, install_propagator, meter_provider, record_failure,
+        record_status, resource, traced, tracer_provider,
     };
     use axum::{Router, body::Body, routing::get};
     use http::{Request, StatusCode};
     use opentelemetry::{
         Value,
+        metrics::MeterProvider,
         trace::{SpanId, SpanKind, Status, TraceId, Tracer, TracerProvider as _},
     };
     use opentelemetry_sdk::{
         error::OTelSdkResult,
+        metrics::{Temporality, data::ResourceMetrics, exporter::PushMetricExporter},
         trace::{InMemorySpanExporter, SdkTracerProvider, SpanData, SpanExporter},
     };
     use opentelemetry_semantic_conventions::attribute;
@@ -274,50 +387,65 @@ mod tests {
         assert_eq!(status_code, Some(Value::I64(500)));
     }
 
-    /// Dropping the telemetry while an export hangs returns within the flush deadline and warns.
+    /// Dropping the telemetry while both a span export and a metric export hang returns within
+    /// the flush deadline, which both share, and warns once for each.
     #[test]
     fn a_hanging_export_cannot_delay_the_drop_beyond_the_flush_deadline() {
-        let (entered_tx, entered_rx) = mpsc::channel();
-        let (release_tx, release_rx) = mpsc::channel();
-        let exporter = HangingExporter {
-            entered: Mutex::new(entered_tx),
-            release: Mutex::new(release_rx),
-        };
+        let (span_exporter, span_entered_rx, span_release_tx) = HangingExporter::new();
+        let (metric_exporter, metric_entered_rx, metric_release_tx) = HangingExporter::new();
         let telemetry = Telemetry {
-            provider: Some(provider(exporter, "tellus-test", "test")),
+            tracer_provider: Some(tracer_provider(
+                span_exporter,
+                resource("tellus-test", "test"),
+            )),
+            meter_provider: Some(meter_provider(
+                metric_exporter,
+                resource("tellus-test", "test"),
+            )),
         };
         telemetry
-            .provider
+            .tracer_provider
             .as_ref()
-            .expect("a provider")
+            .expect("a tracer provider")
             .tracer("tellus-test")
             .start("pending");
+        telemetry
+            .meter_provider
+            .as_ref()
+            .expect("a meter provider")
+            .meter("tellus-test")
+            .u64_counter("pending")
+            .build()
+            .add(1, &[]);
         let warnings = Arc::new(Mutex::new(Vec::new()));
         let recorded = warnings.clone();
-
         let (dropped_tx, dropped_rx) = mpsc::channel();
 
+        let start = Instant::now();
         let dropping = thread::spawn(move || {
             tracing::subscriber::with_default(Registry::default().with(Warnings(recorded)), || {
                 drop(telemetry);
             });
             dropped_tx.send(()).expect("the test waits for the drop");
         });
-        entered_rx
-            .recv_timeout(Duration::from_secs(5))
-            .expect("the export has started");
-        let start = Instant::now();
         let dropped = dropped_rx.recv_timeout(FLUSH_DEADLINE + Duration::from_secs(1));
         let elapsed = start.elapsed();
-        release_tx
+        let span_entered = span_entered_rx.try_recv();
+        let metric_entered = metric_entered_rx.try_recv();
+        span_release_tx
             .send(())
-            .expect("the exporter waits for its release");
+            .expect("the span exporter waits for its release");
+        metric_release_tx
+            .send(())
+            .expect("the metric exporter waits for its release");
         dropping.join().expect("the drop returns");
 
+        assert!(span_entered.is_ok(), "the span export has started");
+        assert!(metric_entered.is_ok(), "the metric export has started");
         assert!(dropped.is_ok(), "the drop took longer than {elapsed:?}");
         assert_eq!(
             *warnings.lock().expect("the warnings are lockable"),
-            ["cannot flush the spans"]
+            ["cannot flush the spans", "cannot flush the metrics"]
         );
     }
 
@@ -327,8 +455,18 @@ mod tests {
         release: Mutex<Receiver<()>>,
     }
 
-    impl SpanExporter for HangingExporter {
-        async fn export(&self, _batch: Vec<SpanData>) -> OTelSdkResult {
+    impl HangingExporter {
+        fn new() -> (Self, Receiver<()>, Sender<()>) {
+            let (entered_tx, entered_rx) = mpsc::channel();
+            let (release_tx, release_rx) = mpsc::channel();
+            let exporter = Self {
+                entered: Mutex::new(entered_tx),
+                release: Mutex::new(release_rx),
+            };
+            (exporter, entered_rx, release_tx)
+        }
+
+        fn hang(&self) {
             self.entered
                 .lock()
                 .expect("the sender is lockable")
@@ -339,7 +477,32 @@ mod tests {
                 .expect("the receiver is lockable")
                 .recv()
                 .expect("the test releases the export");
+        }
+    }
+
+    impl SpanExporter for HangingExporter {
+        async fn export(&self, _batch: Vec<SpanData>) -> OTelSdkResult {
+            self.hang();
             Ok(())
+        }
+    }
+
+    impl PushMetricExporter for HangingExporter {
+        async fn export(&self, _metrics: &ResourceMetrics) -> OTelSdkResult {
+            self.hang();
+            Ok(())
+        }
+
+        fn force_flush(&self) -> OTelSdkResult {
+            Ok(())
+        }
+
+        fn shutdown_with_timeout(&self, _timeout: Duration) -> OTelSdkResult {
+            Ok(())
+        }
+
+        fn temporality(&self) -> Temporality {
+            Temporality::Cumulative
         }
     }
 

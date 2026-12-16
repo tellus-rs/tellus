@@ -138,7 +138,7 @@ async fn main() -> anyhow::Result<()> {
 /// the `config/dns.yaml` and `config/k8s.yaml` overlays for `seeds`, the `CFG__NODE_NAME` and
 /// `CFG__ENDPOINT__ADVERTISED_ADDR` environment overrides for what differs per node, and
 /// `CFG__ENDPOINT__APP_VERSION` for the application a rolling upgrade moves the node to, and
-/// `CFG__OTEL__ENDPOINT` for where to export spans, without which none are exported.
+/// `CFG__OTEL__ENDPOINT` for where to export spans and metrics, without which neither is exported.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Config {
@@ -149,7 +149,7 @@ struct Config {
     otel: Option<Otel>,
 }
 
-/// Where to export spans: the URL of an OTLP endpoint over gRPC.
+/// Where to export spans and metrics: the URL of an OTLP endpoint over gRPC.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Otel {
@@ -1018,16 +1018,24 @@ fn members() -> Vec<Member> {
 #[cfg(test)]
 mod tests {
     use crate::{
-        Config, Generation, Job, LegacyJob, LegacyPong, NodeState, Pong, PongV0, Seeds,
-        ShutdownSignals, generation, probe,
+        Config, Generation, Heard, Job, LegacyJob, LegacyPong, Listener, NodeState, Pong, PongV0,
+        Seeds, ShutdownSignals, generation, probe,
     };
     use axum::{Router, body::Body, http::Request, routing::get};
     use configured::{Configured, LoadOptions};
+    use metrics_opentelemetry::{OpenTelemetryMetrics, OpenTelemetryRecorder, metrics};
     use opentelemetry::{
         Value,
+        metrics::MeterProvider,
         trace::{Status, TracerProvider},
     };
-    use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
+    use opentelemetry_sdk::{
+        metrics::{
+            InMemoryMetricExporter, SdkMeterProvider,
+            data::{ResourceMetrics, ScopeMetrics},
+        },
+        trace::{InMemorySpanExporter, SdkTracerProvider},
+    };
     use opentelemetry_semantic_conventions::attribute;
     use std::{
         assert_matches, env,
@@ -1038,7 +1046,7 @@ mod tests {
         time::Duration,
     };
     use tellus::{
-        SchemaVersion,
+        ActorSystem, SchemaVersion,
         cluster::{
             self, AppVersion, EndpointConfig, Schema,
             codec::{Codec, CodecError},
@@ -1048,7 +1056,7 @@ mod tests {
     use tellus_bootstrap_dns::Query;
     use tellus_bootstrap_k8s::{Pods, Port};
     use tellus_cluster_demo::telemetry;
-    use tokio::time::timeout;
+    use tokio::time::{Instant, sleep, timeout};
     use tower::ServiceExt;
     use tracing_subscriber::{Layer, Registry, filter::LevelFilter, layer::SubscriberExt};
 
@@ -1269,5 +1277,44 @@ mod tests {
             value(attribute::ERROR_TYPE),
             Some(Value::from("node::NoWorker"))
         );
+    }
+
+    /// What tellus records reaches the OpenTelemetry exporter. A recorder of another `metrics`
+    /// version than tellus's receives nothing.
+    #[tokio::test]
+    async fn the_recorder_receives_what_tellus_records() {
+        let exporter = InMemoryMetricExporter::default();
+        let provider = SdkMeterProvider::builder()
+            .with_periodic_exporter(exporter.clone())
+            .build();
+        let metrics = OpenTelemetryMetrics::new(provider.meter("tellus-test"));
+        let recorder = OpenTelemetryRecorder::new(metrics);
+        let _recorder = metrics::set_default_local_recorder(&recorder);
+
+        let _system = ActorSystem::new(Listener {
+            heard: Heard::default(),
+        });
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            provider.force_flush().expect("the export succeeds");
+            let exported = exporter
+                .get_finished_metrics()
+                .expect("the finished metrics are readable");
+            let arrived = exported
+                .iter()
+                .flat_map(ResourceMetrics::scope_metrics)
+                .flat_map(ScopeMetrics::metrics)
+                .any(|metric| metric.name() == "tellus_actors");
+            if arrived {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "tellus_actors did not reach the exporter within 5 s; the recorder may record \
+                 through another `metrics` version than tellus"
+            );
+            sleep(Duration::from_millis(10)).await;
+        }
     }
 }

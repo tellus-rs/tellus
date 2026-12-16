@@ -147,12 +147,15 @@ services:
       - lb
       - lgtm
 
-  # Grafana with Tempo behind an OpenTelemetry Collector, receiving the spans of the nodes, the
-  # verifier and the load balancer over OTLP.
+  # Grafana with Tempo and Prometheus behind an OpenTelemetry Collector, receiving the spans of
+  # the nodes, the verifier and the load balancer and the nodes' metrics over OTLP.
   lgtm:
     image: grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
     container_name: tellus-demo-lgtm
     restart: unless-stopped
+    volumes:
+      - ./grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/tellus.yaml:ro
+      - ./grafana/tellus.json:/otel-lgtm/tellus-dashboards/tellus.json:ro
     ports:
       - "3000:3000"
     networks:

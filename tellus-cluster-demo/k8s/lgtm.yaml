@@ -1,5 +1,6 @@
-# Grafana with Tempo behind an OpenTelemetry Collector, receiving the spans of the nodes and the
-# verifier over OTLP. Not labeled `app: tellus`, so neither the load balancer nor the partition
+# Grafana with Tempo and Prometheus behind an OpenTelemetry Collector, receiving the spans of the
+# nodes and the verifier and the nodes' metrics over OTLP. The dashboards come from the ConfigMap
+# `tellus-dashboards`, which the start recipe creates from `grafana/`. Not labeled `app: tellus`, so neither the load balancer nor the partition
 # selects it, and the partition's ingress-only policies leave the nodes' export to it alone.
 apiVersion: apps/v1
 kind: Deployment
@@ -26,6 +27,17 @@ spec:
               containerPort: 3000
             - name: otlp-grpc
               containerPort: 4317
+          volumeMounts:
+            - name: dashboards
+              mountPath: /otel-lgtm/grafana/conf/provisioning/dashboards/tellus.yaml
+              subPath: dashboards.yaml
+            - name: dashboards
+              mountPath: /otel-lgtm/tellus-dashboards/tellus.json
+              subPath: tellus.json
+      volumes:
+        - name: dashboards
+          configMap:
+            name: tellus-dashboards
 
 ---
 # Not a NodePort service: its random node port could take one of the fixed ones kind.yaml maps.
