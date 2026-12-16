@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797422165012,
+  "lastUpdate": 1797422166893,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -59559,6 +59559,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4352214,
             "range": "± 243957",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "565de7e6e2b90aed50430e646a27f2707095a275",
+          "message": "Merge pull request #685 from tellus-rs/docs/demo-rbac-kill-comment\n\ndocs(demo): call the forced pod delete a kill in the RBAC comment",
+          "timestamp": "2026-12-16T12:48:15+01:00",
+          "tree_id": "4477179aaea381fdb3ce5f15783580a83118d6d8",
+          "url": "https://github.com/tellus-rs/tellus/commit/565de7e6e2b90aed50430e646a27f2707095a275"
+        },
+        "date": 1797422166472,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 21498050,
+            "range": "± 943089",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 22747025,
+            "range": "± 1207139",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 4482660,
+            "range": "± 238582",
             "unit": "ns/iter"
           }
         ]
