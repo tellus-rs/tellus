@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797365918901,
+  "lastUpdate": 1797415775623,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -34691,6 +34691,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 25752261,
             "range": "± 1699624",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4b5f745d96709547f5378b7ab2ff24928b120a20",
+          "message": "Merge pull request #675 from tellus-rs/feat/670-demo-metrics\n\nfeat(demo): export metrics and provision a Grafana dashboard",
+          "timestamp": "2026-12-16T11:00:55+01:00",
+          "tree_id": "a15a3f43d99284d9303d288c7b561bd2b80f95a4",
+          "url": "https://github.com/tellus-rs/tellus/commit/4b5f745d96709547f5378b7ab2ff24928b120a20"
+        },
+        "date": 1797415772935,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 7139136,
+            "range": "± 890607",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 7310948,
+            "range": "± 396127",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 449403,
+            "range": "± 11892",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 480762,
+            "range": "± 8777",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 432724,
+            "range": "± 3069",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 3706266,
+            "range": "± 58805",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2601089,
+            "range": "± 41994",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 14689950,
+            "range": "± 484155",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 15399675,
+            "range": "± 357668",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 14625617,
+            "range": "± 345881",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 15325731,
+            "range": "± 484806",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 14061980,
+            "range": "± 418726",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 15402980,
+            "range": "± 434258",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 20497699,
+            "range": "± 506105",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 14005091,
+            "range": "± 326875",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 15532314,
+            "range": "± 320431",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 20454562,
+            "range": "± 511376",
             "unit": "ns/iter"
           }
         ]
