@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797511654376,
+  "lastUpdate": 1797511656221,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -59991,6 +59991,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4325686,
             "range": "± 191594",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8f154f9d0bc239f100a1ae0e86cbbf2821f9a5fe",
+          "message": "Merge pull request #687 from tellus-rs/fix/gossip-names-leaver-and-successor\n\nfix(cluster): keep a leaver Left when one gossip names its successor Up",
+          "timestamp": "2026-12-17T13:39:39+01:00",
+          "tree_id": "f1986edf962b252ba3221c7c06f4c6223f524bd1",
+          "url": "https://github.com/tellus-rs/tellus/commit/8f154f9d0bc239f100a1ae0e86cbbf2821f9a5fe"
+        },
+        "date": 1797511655924,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 22036690,
+            "range": "± 948690",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 22368410,
+            "range": "± 1239583",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 4662996,
+            "range": "± 251976",
             "unit": "ns/iter"
           }
         ]
