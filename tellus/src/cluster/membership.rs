@@ -726,23 +726,18 @@ impl Entries {
                     {
                         scan.self_down = true;
                     } else {
-                        scan.to_down.extend(
-                            self.members
-                                .iter()
-                                .filter(|(node, entry)| {
-                                    member.node.covers(**node)
-                                        && (entry.state == MemberState::Up
-                                            || **node == member.node && entry.state < member.state)
-                                })
-                                .map(|(node, _)| {
-                                    let state = if *node == member.node {
-                                        member.state
-                                    } else {
-                                        MemberState::Down
-                                    };
-                                    (*node, state)
-                                }),
-                        );
+                        for (node, entry) in &self.members {
+                            if member.node.covers(*node)
+                                && (entry.state == MemberState::Up
+                                    || *node == member.node && entry.state < member.state)
+                            {
+                                if *node == member.node {
+                                    scan.retire_named(*node, member.state);
+                                } else {
+                                    scan.retire_superseded(*node);
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -761,7 +756,7 @@ impl Entries {
                                 return scan;
                             }
 
-                            scan.to_down.push((superseded, MemberState::Down));
+                            scan.retire_superseded(superseded);
                         } else {
                             scan.to_down.push((member.node, MemberState::Down));
                             continue;
@@ -949,6 +944,21 @@ struct Scan {
     to_down: Vec<(NodeId, MemberState)>,
     to_flush: Vec<NodeId>,
     self_down: bool,
+}
+
+impl Scan {
+    fn retire_named(&mut self, node: NodeId, state: MemberState) {
+        match self.to_down.iter_mut().find(|(queued, _)| *queued == node) {
+            Some(queued) => queued.1 = state,
+            None => self.to_down.push((node, state)),
+        }
+    }
+
+    fn retire_superseded(&mut self, node: NodeId) {
+        if !self.to_down.iter().any(|(queued, _)| *queued == node) {
+            self.to_down.push((node, MemberState::Down));
+        }
+    }
 }
 
 async fn join_pass(
@@ -1870,10 +1880,7 @@ mod tests {
         let downed = outcomes(&merge);
 
         assert_eq!(merge.new_up, vec![successor]);
-        assert_eq!(
-            downed,
-            vec![(predecessor, (true, false)), (predecessor, (false, false))]
-        );
+        assert_eq!(downed, vec![(predecessor, (true, false))]);
         assert_eq!(merge.to_flush, vec![predecessor]);
         assert!(!merge.self_down);
     }
@@ -1893,10 +1900,7 @@ mod tests {
         );
         let downed = outcomes(&merge);
 
-        assert_eq!(
-            downed,
-            vec![(predecessor, (true, false)), (predecessor, (false, false))]
-        );
+        assert_eq!(downed, vec![(predecessor, (true, false))]);
         assert_eq!(merge.to_flush, vec![predecessor, node]);
         assert!(merge.self_down);
         assert!(membership.is_down(node));
@@ -1984,6 +1988,76 @@ mod tests {
         assert!(down.contains(&endpoint.node()));
         assert!(incoming_rx.is_empty());
         assert!(witness_lane.control_rx.try_recv().is_none());
+    }
+
+    /// One gossip naming a predecessor Left or Down beside its successor Up retires the
+    /// predecessor once, to the state the gossip names, in either order.
+    #[test]
+    fn a_predecessor_gossiped_beside_its_successor_is_retired_once_as_named() {
+        let mut retirements = Vec::new();
+        let mut expected = Vec::new();
+        for state in [MemberState::Left, MemberState::Down] {
+            for successor_first in [false, true] {
+                let (membership, predecessor, successor) = superseded_pair();
+                let mut gossip = [
+                    Member::new(predecessor, state),
+                    Member::new(successor, MemberState::Up),
+                ];
+                if successor_first {
+                    gossip.reverse();
+                }
+
+                let merge = membership.merge(&gossip, Instant::now());
+
+                assert_eq!(merge.new_up, vec![successor]);
+                assert!(merge.downed.iter().all(|(node, _)| *node == predecessor));
+                let states = gossip.map(|member| member.state());
+                retirements.push((
+                    states,
+                    merge
+                        .downed
+                        .iter()
+                        .map(|(_, outcome)| outcome.state)
+                        .collect::<Vec<_>>(),
+                    membership.state(predecessor),
+                ));
+                expected.push((states, vec![state], Some(state)));
+            }
+        }
+
+        assert_eq!(retirements, expected);
+    }
+
+    /// A member waiting for a departure to drain keeps waiting when another member relays the
+    /// departure beside the leaver's successor.
+    #[tokio::test]
+    async fn a_departure_relayed_beside_its_successor_keeps_the_drain_waiting() {
+        let (endpoint, _dial_requests, _join_requests) =
+            EndpointInner::for_tests(EndpointConfig::new(addr(1)));
+        let relay = Membership::new(NodeId::new(addr(3)), NonZeroUsize::MAX, RETENTION);
+        let leaver = NodeId::new(addr(2));
+        let successor = NodeId::new(addr(2));
+        endpoint.update(|membership, _| membership.add_up(leaver));
+        relay.add_up(leaver);
+        on_gossip(endpoint, &[Member::new(leaver, MemberState::Left)]);
+        assert!(endpoint.departure_deferred(leaver));
+
+        relay.merge(
+            &[
+                Member::new(leaver, MemberState::Left),
+                Member::new(successor, MemberState::Up),
+            ],
+            Instant::now(),
+        );
+        on_gossip(endpoint, &relay.members());
+
+        assert_eq!(
+            (
+                endpoint.membership().state(leaver),
+                endpoint.departure_deferred(leaver)
+            ),
+            (Some(MemberState::Left), true)
+        );
     }
 
     /// A node is live or Left here unless it is Down, or older than a Left or Down incarnation at
