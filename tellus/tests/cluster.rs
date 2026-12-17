@@ -1998,6 +1998,8 @@ fn client() -> anyhow::Result<()> {
     let runtime = Runtime::new()?;
     let _guard = runtime.enter();
     runtime.block_on(start_endpoint())?;
+    #[cfg(feature = "metrics")]
+    cluster_counters_scenario().context("cluster counters scenario")?;
 
     echo_scenario(&runtime).context("echo scenario")?;
     retried("discovery scenario", || discovery_scenario(&runtime)).context("discovery scenario")?;
@@ -3286,6 +3288,46 @@ fn ask_down_scenario(runtime: &Runtime) -> anyhow::Result<()> {
     let held = runtime.block_on(held).context("held ask task")?;
     if !matches!(held, Err(AskError::NoReply)) {
         bail!("held ask resolved to {held:?}");
+    }
+    Ok(())
+}
+
+/// Every series of the three cluster counters exists at zero once the endpoint has started, before
+/// any cluster event, so a rate shows the first event of each kind.
+#[cfg(feature = "metrics")]
+fn cluster_counters_scenario() -> anyhow::Result<()> {
+    let counters = [
+        (
+            "tellus_cluster_node_deaths_total",
+            "cause",
+            &["downing_provider", "manual", "gossip", "superseded"][..],
+        ),
+        (
+            "tellus_cluster_connections_lost_total",
+            "reason",
+            &[
+                "stream_failed",
+                "decode_failure",
+                "oversize_frame",
+                "unexpected_frame",
+                "connection_failed",
+                "transport_send_failed",
+            ][..],
+        ),
+        (
+            "tellus_cluster_frames_dropped_total",
+            "reason",
+            &["lane_closed", "in_flight", "oversize", "not_encodable"][..],
+        ),
+    ];
+    for (name, label, values) in counters {
+        for value in values {
+            let count = probe::registered_counter(name, &[(label, value)]);
+            anyhow::ensure!(
+                count == Some(0),
+                "{name} with {label} {value} is {count:?} after the endpoint started"
+            );
+        }
     }
     Ok(())
 }

@@ -135,6 +135,19 @@ pub(crate) enum FrameDrop {
 #[cfg(feature = "cluster")]
 impl FrameDrop {
     #[cfg(feature = "metrics")]
+    const ALL: [Self; 4] = {
+        match Self::LaneClosed {
+            Self::LaneClosed | Self::InFlight | Self::Oversize | Self::NotEncodable => {}
+        }
+        [
+            Self::LaneClosed,
+            Self::InFlight,
+            Self::Oversize,
+            Self::NotEncodable,
+        ]
+    };
+
+    #[cfg(feature = "metrics")]
     fn as_str(self) -> &'static str {
         match self {
             Self::LaneClosed => "lane_closed",
@@ -156,6 +169,19 @@ pub(crate) enum DeathCause {
 
 #[cfg(feature = "cluster")]
 impl DeathCause {
+    #[cfg(feature = "metrics")]
+    const ALL: [Self; 4] = {
+        match Self::DowningProvider {
+            Self::DowningProvider | Self::Manual | Self::Gossip | Self::Superseded => {}
+        }
+        [
+            Self::DowningProvider,
+            Self::Manual,
+            Self::Gossip,
+            Self::Superseded,
+        ]
+    };
+
     #[cfg(feature = "metrics")]
     fn as_str(self) -> &'static str {
         match self {
@@ -180,6 +206,26 @@ pub(crate) enum ConnectionLoss {
 
 #[cfg(feature = "cluster")]
 impl ConnectionLoss {
+    #[cfg(feature = "metrics")]
+    const ALL: [Self; 6] = {
+        match Self::StreamFailed {
+            Self::StreamFailed
+            | Self::DecodeFailure
+            | Self::OversizeFrame
+            | Self::UnexpectedFrame
+            | Self::ConnectionFailed
+            | Self::TransportSendFailed => {}
+        }
+        [
+            Self::StreamFailed,
+            Self::DecodeFailure,
+            Self::OversizeFrame,
+            Self::UnexpectedFrame,
+            Self::ConnectionFailed,
+            Self::TransportSendFailed,
+        ]
+    };
+
     #[cfg(feature = "metrics")]
     fn as_str(self) -> &'static str {
         match self {
@@ -451,6 +497,19 @@ impl<A> PersistenceRecorder<'_, A> {
                 )
             })
             .record(stopwatch.started.elapsed());
+    }
+}
+
+#[cfg(all(feature = "metrics", feature = "cluster"))]
+pub(crate) fn register_cluster_counters() {
+    for cause in DeathCause::ALL {
+        counter!("tellus_cluster_node_deaths_total", "cause" => cause.as_str()).increment(0);
+    }
+    for loss in ConnectionLoss::ALL {
+        counter!("tellus_cluster_connections_lost_total", "reason" => loss.as_str()).increment(0);
+    }
+    for drop in FrameDrop::ALL {
+        counter!("tellus_cluster_frames_dropped_total", "reason" => drop.as_str()).increment(0);
     }
 }
 

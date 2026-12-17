@@ -584,6 +584,8 @@ where
         .set(inner)
         .map_err(|_| StartError::AlreadyStarted)?;
     let endpoint = ENDPOINT.get().expect("endpoint was just set");
+    #[cfg(feature = "metrics")]
+    metric::register_cluster_counters();
 
     let transport = Arc::new(transport);
     task::spawn(accept_loop(transport.clone(), endpoint));
