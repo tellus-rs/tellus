@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797495222298,
+  "lastUpdate": 1797495224547,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -50863,6 +50863,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 109941,
             "range": "± 2274",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2499e4e6e1b671c5ea996be54212197a44b77afa",
+          "message": "Merge pull request #684 from tellus-rs/feat/683-cluster-counters-at-zero\n\nfeat: register the cluster counters at zero when the endpoint starts",
+          "timestamp": "2026-12-17T09:05:47+01:00",
+          "tree_id": "130ecf84787833a09b21077df86e550e90a1527a",
+          "url": "https://github.com/tellus-rs/tellus/commit/2499e4e6e1b671c5ea996be54212197a44b77afa"
+        },
+        "date": 1797495223959,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3301437,
+            "range": "± 130117",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3101163,
+            "range": "± 115777",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 885761,
+            "range": "± 5685",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 112017,
+            "range": "± 3108",
             "unit": "ns/iter"
           }
         ]
