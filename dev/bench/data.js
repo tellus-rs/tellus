@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797495226772,
+  "lastUpdate": 1797511652478,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -35069,6 +35069,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 20804876,
             "range": "± 497087",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8f154f9d0bc239f100a1ae0e86cbbf2821f9a5fe",
+          "message": "Merge pull request #687 from tellus-rs/fix/gossip-names-leaver-and-successor\n\nfix(cluster): keep a leaver Left when one gossip names its successor Up",
+          "timestamp": "2026-12-17T13:39:39+01:00",
+          "tree_id": "f1986edf962b252ba3221c7c06f4c6223f524bd1",
+          "url": "https://github.com/tellus-rs/tellus/commit/8f154f9d0bc239f100a1ae0e86cbbf2821f9a5fe"
+        },
+        "date": 1797511651031,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 8425907,
+            "range": "± 766622",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 7601922,
+            "range": "± 588681",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 465971,
+            "range": "± 14413",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 471834,
+            "range": "± 7487",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 432966,
+            "range": "± 3764",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 3729951,
+            "range": "± 53210",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2634566,
+            "range": "± 71248",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 14436385,
+            "range": "± 481907",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 15306005,
+            "range": "± 455613",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 14742522,
+            "range": "± 340644",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 15646974,
+            "range": "± 475178",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 14522133,
+            "range": "± 568326",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 15956801,
+            "range": "± 653556",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 21160406,
+            "range": "± 372448",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 14445390,
+            "range": "± 372463",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 15850640,
+            "range": "± 658748",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 20997323,
+            "range": "± 552442",
             "unit": "ns/iter"
           }
         ]
