@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797511656221,
+  "lastUpdate": 1797864279390,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -35195,6 +35195,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 20997323,
             "range": "± 552442",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ff44c6d5ccb45ed4f7295963795fa6169aba1ed7",
+          "message": "Merge pull request #689 from tellus-rs/dependabot/docker_compose/tellus-cluster-demo/docker-compose-minor-0ee7146f29\n\nbuild(deps): Bump grafana/otel-lgtm from 0.42.0 to 0.43.0 in /tellus-cluster-demo in the docker-compose-minor group across 1 directory",
+          "timestamp": "2026-12-21T15:36:17+01:00",
+          "tree_id": "952eb35a42d4981415a74f1a0596918ce682d773",
+          "url": "https://github.com/tellus-rs/tellus/commit/ff44c6d5ccb45ed4f7295963795fa6169aba1ed7"
+        },
+        "date": 1797864277371,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 7223932,
+            "range": "± 623352",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 7509174,
+            "range": "± 722057",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 463092,
+            "range": "± 15039",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 484128,
+            "range": "± 12662",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 433903,
+            "range": "± 30755",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 3708039,
+            "range": "± 33293",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2618762,
+            "range": "± 16366",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 14960179,
+            "range": "± 363464",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 15545439,
+            "range": "± 495143",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 14803035,
+            "range": "± 238086",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 15448863,
+            "range": "± 491841",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 14259949,
+            "range": "± 531870",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 15630259,
+            "range": "± 374611",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 20576537,
+            "range": "± 570477",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 14121064,
+            "range": "± 299076",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 15505489,
+            "range": "± 395842",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 20460812,
+            "range": "± 482816",
             "unit": "ns/iter"
           }
         ]
