@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797968289033,
+  "lastUpdate": 1797970064733,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -35573,6 +35573,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 26320985,
             "range": "± 1107093",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4217873c55f843fd1ebbf17e2c08308caea69a94",
+          "message": "Merge pull request #696 from tellus-rs/dependabot/github_actions/ci-minor-95c4236afb\n\nci(deps): Bump the ci-minor group across 2 directories with 1 update",
+          "timestamp": "2026-12-22T20:59:00+01:00",
+          "tree_id": "f0d7710e4e6cc0884867a8fbd29d2decb9781c35",
+          "url": "https://github.com/tellus-rs/tellus/commit/4217873c55f843fd1ebbf17e2c08308caea69a94"
+        },
+        "date": 1797970061527,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 9474796,
+            "range": "± 933830",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9430765,
+            "range": "± 831506",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 569836,
+            "range": "± 17012",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 677783,
+            "range": "± 17205",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 684603,
+            "range": "± 43129",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4766286,
+            "range": "± 74366",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3331714,
+            "range": "± 20418",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18048639,
+            "range": "± 379060",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 18957024,
+            "range": "± 708450",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18137265,
+            "range": "± 408902",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 18925903,
+            "range": "± 646420",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 18435916,
+            "range": "± 691518",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 20031292,
+            "range": "± 643413",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 25869129,
+            "range": "± 983768",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 18144681,
+            "range": "± 578919",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 19673050,
+            "range": "± 439535",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 25687150,
+            "range": "± 1284475",
             "unit": "ns/iter"
           }
         ]
