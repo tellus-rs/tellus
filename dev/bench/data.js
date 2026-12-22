@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797966146964,
+  "lastUpdate": 1797966149947,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -51385,6 +51385,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 112451,
             "range": "± 3138",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "97713062b42f72def445e3a03e944c2df4a380b2",
+          "message": "Merge pull request #694 from tellus-rs/dependabot/docker/tellus-cluster-demo/k8s/docker-minor-0ee7146f29\n\nbuild(deps): Bump grafana/otel-lgtm from 0.42.0 to 0.43.0 in /tellus-cluster-demo/k8s in the docker-minor group across 1 directory",
+          "timestamp": "2026-12-22T19:53:27+01:00",
+          "tree_id": "66ef2b43f40fb3024ca07808631a32d5c3046b1e",
+          "url": "https://github.com/tellus-rs/tellus/commit/97713062b42f72def445e3a03e944c2df4a380b2"
+        },
+        "date": 1797966149540,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3925670,
+            "range": "± 195972",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3886622,
+            "range": "± 179713",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 994231,
+            "range": "± 24978",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 130741,
+            "range": "± 2496",
             "unit": "ns/iter"
           }
         ]
