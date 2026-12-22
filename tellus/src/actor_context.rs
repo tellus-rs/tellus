@@ -79,6 +79,7 @@ where
     ///
     /// # Panics
     /// Panics if called outside of a Tokio runtime.
+    #[track_caller]
     pub fn spawn<A>(&self, actor: A) -> ActorRef<A::Message>
     where
         A: Actor + Send + 'static,
@@ -92,6 +93,7 @@ where
     ///
     /// # Panics
     /// Panics if called outside of a Tokio runtime.
+    #[track_caller]
     pub fn spawn_with_config<A>(&self, actor: A, config: ActorConfig) -> ActorRef<A::Message>
     where
         A: Actor + Send + 'static,
@@ -117,6 +119,7 @@ where
     ///
     /// # Panics
     /// Panics if called outside of a Tokio runtime.
+    #[track_caller]
     pub fn pipe_to_self<F, G>(&self, future: F, into_message: G)
     where
         F: Future + Send + 'static,
@@ -703,6 +706,7 @@ macro_rules! run_actor {
     }};
 }
 
+#[track_caller]
 pub(crate) fn spawn<A>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -716,6 +720,7 @@ where
     <A::Timers as timers::Sealed>::spawn(timers::Token(()), stopped_by_parent_rx, actor, config)
 }
 
+#[track_caller]
 pub(crate) fn spawn_untimed<A>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -734,6 +739,7 @@ where
     )
 }
 
+#[track_caller]
 pub(crate) fn spawn_timed<A>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -747,6 +753,7 @@ where
     <A::Stash as stash::Sealed>::spawn_timed(stash::Token(()), stopped_by_parent_rx, actor, config)
 }
 
+#[track_caller]
 pub(crate) fn spawn_untimed_unstashed<A>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -766,6 +773,7 @@ where
     )
 }
 
+#[track_caller]
 pub(crate) fn spawn_untimed_stashed<A>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -779,6 +787,7 @@ where
     run_actor!(next_incoming, stashed, stopped_by_parent_rx, actor, config)
 }
 
+#[track_caller]
 pub(crate) fn spawn_timed_unstashed<A>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -798,6 +807,7 @@ where
     )
 }
 
+#[track_caller]
 pub(crate) fn spawn_timed_stashed<A>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
