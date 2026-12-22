@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797971157512,
+  "lastUpdate": 1797971159729,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -51907,6 +51907,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 141514,
             "range": "± 4708",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ff22bcdeb800a39bd450b963d19889dc9d31f469",
+          "message": "Merge pull request #697 from tellus-rs/dependabot/github_actions/ci-major-833a10378a\n\nci(deps): Bump marocchino/sticky-pull-request-comment from 3.0.5 to 4.0.2 in the ci-major group across 1 directory",
+          "timestamp": "2026-12-22T21:16:56+01:00",
+          "tree_id": "6fecc3c530e8c73067e1f39dcbcc277d2504282b",
+          "url": "https://github.com/tellus-rs/tellus/commit/ff22bcdeb800a39bd450b963d19889dc9d31f469"
+        },
+        "date": 1797971159275,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3585393,
+            "range": "± 70324",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3644283,
+            "range": "± 166021",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1117741,
+            "range": "± 9103",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 138028,
+            "range": "± 5093",
             "unit": "ns/iter"
           }
         ]
