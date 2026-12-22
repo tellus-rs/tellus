@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797970069027,
+  "lastUpdate": 1797971157512,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -35699,6 +35699,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 25687150,
             "range": "± 1284475",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ff22bcdeb800a39bd450b963d19889dc9d31f469",
+          "message": "Merge pull request #697 from tellus-rs/dependabot/github_actions/ci-major-833a10378a\n\nci(deps): Bump marocchino/sticky-pull-request-comment from 3.0.5 to 4.0.2 in the ci-major group across 1 directory",
+          "timestamp": "2026-12-22T21:16:56+01:00",
+          "tree_id": "6fecc3c530e8c73067e1f39dcbcc277d2504282b",
+          "url": "https://github.com/tellus-rs/tellus/commit/ff22bcdeb800a39bd450b963d19889dc9d31f469"
+        },
+        "date": 1797971154517,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 9008615,
+            "range": "± 963390",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9623271,
+            "range": "± 1055369",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 560296,
+            "range": "± 15328",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 714800,
+            "range": "± 19196",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 561146,
+            "range": "± 88308",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4799036,
+            "range": "± 76028",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3316337,
+            "range": "± 34731",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18775725,
+            "range": "± 959012",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 18916854,
+            "range": "± 561773",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18532019,
+            "range": "± 736591",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 18952818,
+            "range": "± 579705",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 18156612,
+            "range": "± 578284",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 19916337,
+            "range": "± 1005252",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 25779301,
+            "range": "± 871166",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 18166263,
+            "range": "± 536971",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 19534470,
+            "range": "± 580041",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 25813344,
+            "range": "± 1033088",
             "unit": "ns/iter"
           }
         ]
