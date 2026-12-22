@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797971159729,
+  "lastUpdate": 1797971161765,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -61071,6 +61071,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 5338754,
             "range": "± 401247",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ff22bcdeb800a39bd450b963d19889dc9d31f469",
+          "message": "Merge pull request #697 from tellus-rs/dependabot/github_actions/ci-major-833a10378a\n\nci(deps): Bump marocchino/sticky-pull-request-comment from 3.0.5 to 4.0.2 in the ci-major group across 1 directory",
+          "timestamp": "2026-12-22T21:16:56+01:00",
+          "tree_id": "6fecc3c530e8c73067e1f39dcbcc277d2504282b",
+          "url": "https://github.com/tellus-rs/tellus/commit/ff22bcdeb800a39bd450b963d19889dc9d31f469"
+        },
+        "date": 1797971161343,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 28043839,
+            "range": "± 1861314",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 26337134,
+            "range": "± 2175948",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 5190900,
+            "range": "± 355186",
             "unit": "ns/iter"
           }
         ]
