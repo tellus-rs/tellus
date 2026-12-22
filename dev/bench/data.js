@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797970064733,
+  "lastUpdate": 1797970067001,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -51733,6 +51733,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 146175,
             "range": "± 5118",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4217873c55f843fd1ebbf17e2c08308caea69a94",
+          "message": "Merge pull request #696 from tellus-rs/dependabot/github_actions/ci-minor-95c4236afb\n\nci(deps): Bump the ci-minor group across 2 directories with 1 update",
+          "timestamp": "2026-12-22T20:59:00+01:00",
+          "tree_id": "f0d7710e4e6cc0884867a8fbd29d2decb9781c35",
+          "url": "https://github.com/tellus-rs/tellus/commit/4217873c55f843fd1ebbf17e2c08308caea69a94"
+        },
+        "date": 1797970066575,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3604294,
+            "range": "± 160338",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3596282,
+            "range": "± 116392",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1129162,
+            "range": "± 12992",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 141514,
+            "range": "± 4708",
             "unit": "ns/iter"
           }
         ]
