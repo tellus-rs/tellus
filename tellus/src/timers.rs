@@ -12,6 +12,7 @@ mod private {
 
         fn drop_timer_messages<M>(token: Token, actor_id: ActorId, table: &mut Self::Table<M>);
 
+        #[track_caller]
         fn spawn<A>(
             token: Token,
             stopped_by_parent_rx: watch::Receiver<()>,
@@ -24,6 +25,7 @@ mod private {
             A::State: Send + 'static;
 
         #[cfg(feature = "persistence")]
+        #[track_caller]
         fn spawn_event_sourced<A, E, S, C>(
             token: Token,
             stopped_by_parent_rx: watch::Receiver<()>,

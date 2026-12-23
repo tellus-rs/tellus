@@ -28,6 +28,7 @@ mod private {
 
         fn drop_stashed_messages<M>(token: Token, actor_id: ActorId, table: &mut Self::Table<M>);
 
+        #[track_caller]
         fn spawn_untimed<A>(
             token: Token,
             stopped_by_parent_rx: watch::Receiver<()>,
@@ -39,6 +40,7 @@ mod private {
             A::Message: Send + 'static,
             A::State: Send + 'static;
 
+        #[track_caller]
         fn spawn_timed<A>(
             token: Token,
             stopped_by_parent_rx: watch::Receiver<()>,
@@ -51,6 +53,7 @@ mod private {
             A::State: Send + 'static;
 
         #[cfg(feature = "persistence")]
+        #[track_caller]
         fn spawn_event_sourced_untimed<A, E, S, C>(
             token: Token,
             stopped_by_parent_rx: watch::Receiver<()>,
@@ -69,6 +72,7 @@ mod private {
             C: Codec + Send + Sync + 'static;
 
         #[cfg(feature = "persistence")]
+        #[track_caller]
         fn spawn_event_sourced_timed<A, E, S, C>(
             token: Token,
             stopped_by_parent_rx: watch::Receiver<()>,

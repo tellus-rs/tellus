@@ -69,6 +69,7 @@ where
     ///
     /// # Panics
     /// Panics if called outside of a Tokio runtime.
+    #[track_caller]
     pub fn event_sourced<A, E, S, C>(actor: A, persistence: Persistence<E, S, C>) -> Self
     where
         A: EventSourced<Command = M> + Send + Sync + 'static,
@@ -87,6 +88,7 @@ where
     ///
     /// # Panics
     /// Panics if called outside of a Tokio runtime.
+    #[track_caller]
     pub fn event_sourced_with_config<A, E, S, C>(
         actor: A,
         persistence: Persistence<E, S, C>,
@@ -121,6 +123,7 @@ where
     ///
     /// # Panics
     /// Panics if called outside of a Tokio runtime.
+    #[track_caller]
     pub fn spawn_event_sourced<A, E, S, C>(
         &self,
         actor: A,
@@ -144,6 +147,7 @@ where
     ///
     /// # Panics
     /// Panics if called outside of a Tokio runtime.
+    #[track_caller]
     pub fn spawn_event_sourced_with_config<A, E, S, C>(
         &self,
         actor: A,
@@ -376,6 +380,7 @@ macro_rules! run_event_sourced {
     }};
 }
 
+#[track_caller]
 pub(crate) fn spawn_event_sourced_untimed<A, E, S, C>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -401,6 +406,7 @@ where
     )
 }
 
+#[track_caller]
 pub(crate) fn spawn_event_sourced_timed<A, E, S, C>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -426,6 +432,7 @@ where
     )
 }
 
+#[track_caller]
 pub(crate) fn spawn_event_sourced_untimed_unstashed<A, E, S, C>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -452,6 +459,7 @@ where
     )
 }
 
+#[track_caller]
 pub(crate) fn spawn_event_sourced_untimed_stashed<A, E, S, C>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -478,6 +486,7 @@ where
     )
 }
 
+#[track_caller]
 pub(crate) fn spawn_event_sourced_timed_unstashed<A, E, S, C>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -504,6 +513,7 @@ where
     )
 }
 
+#[track_caller]
 pub(crate) fn spawn_event_sourced_timed_stashed<A, E, S, C>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,
@@ -771,6 +781,7 @@ impl<'a> LogFields<'a> {
     }
 }
 
+#[track_caller]
 fn spawn_event_sourced<A, E, S, C>(
     stopped_by_parent_rx: watch::Receiver<()>,
     actor: A,

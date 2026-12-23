@@ -35,6 +35,7 @@ where
     ///
     /// # Panics
     /// Panics if called outside of a Tokio runtime.
+    #[track_caller]
     pub fn new<A>(actor: A) -> Self
     where
         A: Actor<Message = M> + Send + 'static,
@@ -47,6 +48,7 @@ where
     ///
     /// # Panics
     /// Panics if called outside of a Tokio runtime.
+    #[track_caller]
     pub fn with_config<A>(actor: A, config: ActorConfig) -> Self
     where
         A: Actor<Message = M> + Send + 'static,
@@ -141,6 +143,7 @@ impl TerminatedHandler for RootTerminatedHandler {
     }
 }
 
+#[track_caller]
 fn spawn_root<M, A>(
     root_actor: A,
     config: ActorConfig,

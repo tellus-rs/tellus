@@ -92,8 +92,8 @@ Tasks are defined in the [justfile](justfile):
   `traces_filtered_layer.rs`, `traces_persistence.rs`, `traces_without_layer.rs`, `watch.rs`, plus `cluster.rs`,
   which needs `--features cluster-dev,__internal`, has no test harness and runs its scenarios from `main`,
   spawning itself as further nodes. `test_context.rs` and `how_to_unit_test.rs` need `--features
-  test-util`, and `test_context_persistence.rs` and `how_to_unit_test_event_sourced.rs` also
-  `persistence`; the four trace targets need `traces`, `traces_persistence.rs` also
+  test-util`, `how_to_unit_test_event_sourced.rs` also `persistence` and
+  `test_context_persistence.rs` also `persistence-in-memory`; the four trace targets need `traces`, `traces_persistence.rs` also
   `persistence-in-memory`, `metrics.rs` needs `metrics,persistence-in-memory,test-util`, and
   `cluster.rs` runs its trace scenario only with `traces` and its metrics scenario only with
   `metrics`; `metrics.rs` and `cluster.rs` read the metrics from the recorder in `tests/probe`; each target declares these as `required-features` in `tellus/Cargo.toml`. `timers.rs` holds one scheduler-sensitive test,

@@ -1,7 +1,12 @@
 use serde::{Deserialize, Serialize};
+use std::{
+    future,
+    panic::{self, AssertUnwindSafe},
+    sync::mpsc,
+};
 use tellus::{
-    ActorContext, Effect, EventSourced, Incoming, Nothing, PersistenceId, SchemaVersion, Unstashed,
-    Untimed, Versioned,
+    ActorContext, ActorSystem, Effect, EventSourced, Host, HostConfig, InMemoryStore, Incoming,
+    Nothing, Persistence, PersistenceId, SchemaVersion, Unstashed, Untimed, Versioned,
     testing::{TestContext, settle},
 };
 
@@ -99,6 +104,35 @@ fn replaying_events_recovers_the_state() {
         });
 
     assert_eq!(state, [4, 5]);
+}
+
+/// Tokio records the caller's location for the task of an actor or of a piped future. Its panic
+/// outside of a runtime names the same location.
+#[test]
+fn spawning_records_the_location_of_the_caller() {
+    let test_context = TestContext::<()>::new();
+    let context = test_context.context();
+    let host = || Host::<(), (), _>::new(HostConfig::default(), |_, _| unreachable!());
+    let persistence = || Persistence::new(InMemoryStore::default());
+    let spawns: [&dyn Fn(); 5] = [
+        &|| drop(context.spawn(host())),
+        &|| drop(context.spawn_event_sourced(Ledger, persistence())),
+        &|| context.pipe_to_self(future::ready(()), |_| ()),
+        &|| drop(ActorSystem::new(host())),
+        &|| drop(ActorSystem::event_sourced(Ledger, persistence())),
+    ];
+
+    let (file_tx, file_rx) = mpsc::channel();
+    panic::set_hook(Box::new(move |info| {
+        let location = info.location().expect("a panic has a location");
+        let _ = file_tx.send(location.file().to_owned());
+    }));
+    for spawn in spawns {
+        let _ = panic::catch_unwind(AssertUnwindSafe(spawn));
+    }
+    let _ = panic::take_hook();
+
+    assert_eq!(file_rx.iter().collect::<Vec<_>>(), [file!(); 5]);
 }
 
 struct Ledger;
