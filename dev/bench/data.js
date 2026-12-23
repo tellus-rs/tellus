@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798017272113,
+  "lastUpdate": 1798017274223,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -52081,6 +52081,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 138028,
             "range": "± 5093",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5e5d6fb2127231c6ba6b8fcab92c4927a85da469",
+          "message": "Merge pull request #691 from tellus-rs/feat/track-caller-spawn\n\nfeat: record the caller's location when spawning an actor",
+          "timestamp": "2026-12-23T10:05:52+01:00",
+          "tree_id": "26e115b0da913505483f46bd168175369ae267c9",
+          "url": "https://github.com/tellus-rs/tellus/commit/5e5d6fb2127231c6ba6b8fcab92c4927a85da469"
+        },
+        "date": 1798017273948,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3605961,
+            "range": "± 184512",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3583213,
+            "range": "± 176892",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1113585,
+            "range": "± 7462",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 136658,
+            "range": "± 6133",
             "unit": "ns/iter"
           }
         ]
