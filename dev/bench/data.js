@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797971161765,
+  "lastUpdate": 1798017272113,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -35825,6 +35825,132 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 25813344,
             "range": "± 1033088",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5e5d6fb2127231c6ba6b8fcab92c4927a85da469",
+          "message": "Merge pull request #691 from tellus-rs/feat/track-caller-spawn\n\nfeat: record the caller's location when spawning an actor",
+          "timestamp": "2026-12-23T10:05:52+01:00",
+          "tree_id": "26e115b0da913505483f46bd168175369ae267c9",
+          "url": "https://github.com/tellus-rs/tellus/commit/5e5d6fb2127231c6ba6b8fcab92c4927a85da469"
+        },
+        "date": 1798017269356,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 8948065,
+            "range": "± 1111612",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 9753390,
+            "range": "± 705245",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 525054,
+            "range": "± 15805",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 634622,
+            "range": "± 37292",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 562506,
+            "range": "± 5276",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 4758407,
+            "range": "± 87257",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 3343610,
+            "range": "± 27784",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 18341352,
+            "range": "± 868410",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 19313756,
+            "range": "± 654075",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 18220421,
+            "range": "± 656785",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 19225942,
+            "range": "± 705812",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 18142499,
+            "range": "± 699559",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 19686213,
+            "range": "± 1092554",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 26006019,
+            "range": "± 1264641",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 18339074,
+            "range": "± 376763",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 19794117,
+            "range": "± 930926",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 25584804,
+            "range": "± 677738",
             "unit": "ns/iter"
           }
         ]
