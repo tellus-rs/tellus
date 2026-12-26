@@ -86,6 +86,7 @@ pub(crate) struct Receiver<T> {
 }
 
 impl<T> Receiver<T> {
+    #[inline(always)]
     pub(crate) async fn recv(&mut self) -> Option<T> {
         future::poll_fn(|cx| self.poll_recv(cx)).await
     }

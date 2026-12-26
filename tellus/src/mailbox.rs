@@ -81,6 +81,7 @@ pub(crate) struct Mailbox<M> {
 impl<M> Mailbox<M> {
     /// `&mut self` to enforce one consumer per mailbox.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
+    #[inline(always)]
     pub(crate) async fn recv(&mut self) -> Option<Envelope<M>> {
         let envelope = self.incoming_rx.recv().await?;
         if matches!(envelope.incoming, Incoming::Message(_)) {
