@@ -54,7 +54,7 @@ file itself comes from the pull request's merge ref, or from the ref a sweep is 
 The rows are the benchmarks the base's bench lists (`--list`), in its order. The candidate and the
 copy must list each of them; a row only the candidate lists is named in the log and not swept.
 A messaging run sweeps every row of the messaging bench, the groups `flood`, `ping_pong`, `fan_out`,
-`queued` and `timers`: 2448 bench runs per job, 17 rows. A persistence run sweeps every row of the
+`queued` and `timers`: 2736 bench runs per job, 19 rows. A persistence run sweeps every row of the
 persistence bench, the groups `persist` and `recover`: 576 runs, 4 rows. A stash run sweeps every
 row of the stash bench, the groups `actor` and `event_sourced`: 432 runs, 3 rows.
 

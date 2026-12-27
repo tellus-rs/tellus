@@ -3,7 +3,9 @@
 //! - `flood`: the bench thread floods a single counting actor, with an unbounded mailbox and with a
 //!   bounded one whose capacity is large enough that no message is ever dropped. In `overflow` an
 //!   actor floods its own bounded mailbox from `receive`, which it cannot drain meanwhile, so all
-//!   but the first `OVERFLOW_CAPACITY` messages are dead letters.
+//!   but the first `OVERFLOW_CAPACITY` messages are dead letters. In `near_full` the bench thread
+//!   floods a mailbox of a small capacity and retries a refused message until it is accepted. The
+//!   retries per delivered message are printed to stderr.
 //! - `ping_pong`: pairs of actors play ping-pong, one pair and one pair per worker thread.
 //! - `fan_out`: the root actor sends messages round-robin to its workers, one worker and four
 //!   workers per worker thread.
@@ -21,10 +23,15 @@ use hotpath::criterion::{
 };
 use metrics_exporter_prometheus::PrometheusBuilder;
 use std::{
+    cell::Cell,
     env::{self, VarError},
-    hint::black_box,
+    hint::{self, black_box},
+    mem,
     num::NonZeroUsize,
-    sync::Once,
+    sync::{
+        Once,
+        atomic::{AtomicU64, Ordering},
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -40,6 +47,9 @@ const FLOOD_CAPACITY: NonZeroUsize =
     NonZeroUsize::new(FLOOD_MESSAGES).expect("flood message count is not zero");
 const OVERFLOW_CAPACITY: NonZeroUsize =
     NonZeroUsize::new(1_000).expect("overflow capacity is not zero");
+const NEAR_FULL_CAPACITY: NonZeroUsize =
+    NonZeroUsize::new(64).expect("near-full capacity is not zero");
+const CAPACITY_ONE_MESSAGES: usize = 1_000;
 const PING_PONG_ROUNDS: usize = 1_000;
 const FAN_OUT_MESSAGES: usize = 100_000;
 const QUEUED_MESSAGES: usize = 100_000;
@@ -47,6 +57,10 @@ const TIMERS_MESSAGES: usize = 100_000;
 const IDLE_TIMEOUT: Duration = Duration::from_secs(3600);
 const RECORDER_ENV: &str = "TELLUS_BENCH_RECORDER";
 const RECORDER_UPKEEP: Duration = Duration::from_secs(5);
+
+thread_local! {
+    static REFUSED: Cell<bool> = const { Cell::new(false) };
+}
 
 fn flood(c: &mut Criterion) {
     let rt = runtime();
@@ -95,6 +109,41 @@ fn flood(c: &mut Criterion) {
             .await
         });
     });
+
+    let near_full = [
+        (NonZeroUsize::MIN, CAPACITY_ONE_MESSAGES),
+        (NEAR_FULL_CAPACITY, FLOOD_MESSAGES),
+    ];
+    for (capacity, messages) in near_full {
+        group.throughput(Throughput::Elements(messages as u64));
+        let refused = AtomicU64::new(0);
+        let delivered = AtomicU64::new(0);
+
+        group.bench_function(BenchmarkId::new("near_full", capacity), |b| {
+            b.to_async(&rt).iter_custom(|iters| {
+                delivered.fetch_add(iters * messages as u64, Ordering::Relaxed);
+                measure(
+                    iters,
+                    || {
+                        let actor = Acknowledging { messages };
+                        let config = ActorConfig::default()
+                            .with_mailbox_capacity(MailboxCapacity::Bounded(capacity));
+                        (actor, config)
+                    },
+                    |root| {
+                        let retries = (0..messages).map(|_| tell_until_accepted(root)).sum();
+                        refused.fetch_add(retries, Ordering::Relaxed);
+                    },
+                )
+            });
+        });
+
+        let delivered = delivered.into_inner();
+        if delivered > 0 {
+            let retries = refused.into_inner() as f64 / delivered as f64;
+            eprintln!("flood/near_full/{capacity}: {retries:.3} retries per delivered message");
+        }
+    }
 
     group.finish();
 }
@@ -320,6 +369,53 @@ impl Actor for Countdown {
         remaining: Self::State,
     ) -> Result<Control<Self::State>, Self::Error> {
         Ok(next_control(remaining))
+    }
+}
+
+struct Acknowledging {
+    messages: usize,
+}
+
+impl Actor for Acknowledging {
+    type Message = Refusable;
+    type State = usize;
+    type Error = !;
+    type Timers = Untimed;
+    type Stash = Unstashed;
+
+    fn init(&self, _: &ActorContext<Self::Message>) -> Result<Self::State, Self::Error> {
+        Ok(self.messages)
+    }
+
+    fn receive(
+        &self,
+        _: &ActorContext<Self::Message>,
+        incoming: Incoming<Self::Message>,
+        remaining: Self::State,
+    ) -> Result<Control<Self::State>, Self::Error> {
+        mem::forget(incoming);
+        Ok(next_control(remaining))
+    }
+}
+
+struct Refusable;
+
+impl Drop for Refusable {
+    // A full mailbox drops the message within `tell`, on the sender's thread!
+    fn drop(&mut self) {
+        REFUSED.set(true);
+    }
+}
+
+fn tell_until_accepted(actor: &ActorRef<Refusable>) -> u64 {
+    let mut retries = 0;
+    loop {
+        actor.tell(Refusable);
+        if !REFUSED.replace(false) {
+            return retries;
+        }
+        retries += 1;
+        hint::spin_loop();
     }
 }
 
