@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798392779367,
+  "lastUpdate": 1798392781849,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -52441,6 +52441,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 100086,
             "range": "± 9944",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c849a0736f0e56b67e23cd29b538733dbd4fb685",
+          "message": "Merge pull request #705 from tellus-rs/ci/near-full-bench-row\n\nci(sweep): add near-full mailbox rows to the messaging bench",
+          "timestamp": "2026-12-27T18:23:46+01:00",
+          "tree_id": "139ae98ed928b0e6f68890f61fd8af9a32c3744c",
+          "url": "https://github.com/tellus-rs/tellus/commit/c849a0736f0e56b67e23cd29b538733dbd4fb685"
+        },
+        "date": 1798392781487,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3585945,
+            "range": "± 141336",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3652058,
+            "range": "± 70156",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1230388,
+            "range": "± 14820",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 149880,
+            "range": "± 4106",
             "unit": "ns/iter"
           }
         ]
