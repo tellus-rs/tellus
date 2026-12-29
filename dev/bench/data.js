@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798572547371,
+  "lastUpdate": 1798572549961,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -52999,6 +52999,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 141989,
             "range": "± 5395",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fb7a784d5c856fff6bf9d988ce10d3c22aecdb44",
+          "message": "Merge pull request #709 from tellus-rs/dependabot/docker/tellus-cluster-demo/k8s/docker-minor-c514aa1a3e\n\nbuild(deps): Bump the docker-minor group across 1 directory with 2 updates",
+          "timestamp": "2026-12-29T20:20:35+01:00",
+          "tree_id": "3c510b5d9585a01fa0dd3ffa1fe1a2d7dce1220b",
+          "url": "https://github.com/tellus-rs/tellus/commit/fb7a784d5c856fff6bf9d988ce10d3c22aecdb44"
+        },
+        "date": 1798572549653,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3828465,
+            "range": "± 187777",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3733485,
+            "range": "± 190851",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 1010754,
+            "range": "± 3980",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 130189,
+            "range": "± 2573",
             "unit": "ns/iter"
           }
         ]
