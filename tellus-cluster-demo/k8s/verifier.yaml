@@ -73,7 +73,7 @@ spec:
         - name: chaos
           # Pinned by its multi-arch index digest: amd64 and arm64, Alpine so /bin/sh is there,
           # a kubectl client matching the node image, and uid 0 so it can write the state file.
-          image: alpine/k8s:1.37.4@sha256:cab28545efcaa712d0493994d01040683f625ee4db65aa43c37d8e666a65a887
+          image: alpine/k8s:1.38.0@sha256:458c9a0c7d1d2b41405b932f03a55d0564b303d29ef65b6e7fbfdd0c989b47a9
           command: [ /bin/sh, /chaos-script/chaos.sh ]
           env:
             - name: STARTUP_SECS
