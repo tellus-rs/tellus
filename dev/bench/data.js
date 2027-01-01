@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798818014301,
+  "lastUpdate": 1798818016502,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -53743,6 +53743,54 @@ window.BENCHMARK_DATA = {
             "name": "recover/snapshot",
             "value": 110077,
             "range": "± 3402",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9cbf8d7587ece7134b07fc6794e4615624373bff",
+          "message": "Merge pull request #713 from tellus-rs/build/bump-tiny-http\n\nbuild(deps): bump tiny_http to 0.12.2",
+          "timestamp": "2027-01-01T16:31:49+01:00",
+          "tree_id": "f8f96839b552e88bb158311ff8e29580cdd54349",
+          "url": "https://github.com/tellus-rs/tellus/commit/9cbf8d7587ece7134b07fc6794e4615624373bff"
+        },
+        "date": 1798818016062,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "persist/no_snapshots",
+            "value": 3124464,
+            "range": "± 44721",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "persist/snapshots",
+            "value": 3243375,
+            "range": "± 96671",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/replay",
+            "value": 845978,
+            "range": "± 5976",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "recover/snapshot",
+            "value": 104089,
+            "range": "± 1573",
             "unit": "ns/iter"
           }
         ]
