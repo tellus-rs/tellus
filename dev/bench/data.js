@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798816663516,
+  "lastUpdate": 1798816665399,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -63099,6 +63099,48 @@ window.BENCHMARK_DATA = {
             "name": "event_sourced/batch_8",
             "value": 4080252,
             "range": "± 21412",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e56405d591976c44d7ad0af3d0c12c4a466d544c",
+          "message": "Merge pull request #708 from tellus-rs/dependabot/cargo/cargo-minor-6c92d31c75\n\nbuild(deps): Bump tokio from 1.54.2 to 1.55.0 in the cargo-minor group",
+          "timestamp": "2027-01-01T16:08:46+01:00",
+          "tree_id": "868675dd3d65bf92cbe52d5e74b4941219f44466",
+          "url": "https://github.com/tellus-rs/tellus/commit/e56405d591976c44d7ad0af3d0c12c4a466d544c"
+        },
+        "date": 1798816664994,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "actor/batch_8/4",
+            "value": 23258802,
+            "range": "± 1050870",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "actor/batch_8/16",
+            "value": 21945011,
+            "range": "± 1256147",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "event_sourced/batch_8",
+            "value": 4526431,
+            "range": "± 269219",
             "unit": "ns/iter"
           }
         ]
