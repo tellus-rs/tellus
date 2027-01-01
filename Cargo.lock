@@ -4600,7 +4600,7 @@ dependencies = [
 
 [[package]]
 name = "tellus"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -4639,7 +4639,7 @@ dependencies = [
 
 [[package]]
 name = "tellus-bootstrap-dns"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "error-ext",
@@ -4657,7 +4657,7 @@ dependencies = [
 
 [[package]]
 name = "tellus-bootstrap-k8s"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -4726,7 +4726,7 @@ dependencies = [
 
 [[package]]
 name = "tellus-cluster-inspect"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -4756,7 +4756,7 @@ dependencies = [
 
 [[package]]
 name = "tellus-persistence-postgres"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "composed",
