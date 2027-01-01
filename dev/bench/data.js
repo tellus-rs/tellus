@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798816665399,
+  "lastUpdate": 1798818014301,
   "repoUrl": "https://github.com/tellus-rs/tellus",
   "entries": {
     "Core": [
@@ -37043,6 +37043,144 @@ window.BENCHMARK_DATA = {
             "name": "timers/restart_each/16",
             "value": 20513383,
             "range": "± 422630",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "git@heikoseeberger.de",
+            "name": "Heiko Seeberger",
+            "username": "hseeberger"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9cbf8d7587ece7134b07fc6794e4615624373bff",
+          "message": "Merge pull request #713 from tellus-rs/build/bump-tiny-http\n\nbuild(deps): bump tiny_http to 0.12.2",
+          "timestamp": "2027-01-01T16:31:49+01:00",
+          "tree_id": "f8f96839b552e88bb158311ff8e29580cdd54349",
+          "url": "https://github.com/tellus-rs/tellus/commit/9cbf8d7587ece7134b07fc6794e4615624373bff"
+        },
+        "date": 1798818011578,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "flood/unbounded",
+            "value": 7543317,
+            "range": "± 785019",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/bounded",
+            "value": 8618290,
+            "range": "± 552126",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/overflow",
+            "value": 380613,
+            "range": "± 6403",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/near_full/1",
+            "value": 762227,
+            "range": "± 24519",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "flood/near_full/64",
+            "value": 8944531,
+            "range": "± 541994",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/1",
+            "value": 700239,
+            "range": "± 14503",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ping_pong/pairs/4",
+            "value": 572423,
+            "range": "± 16162",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/4",
+            "value": 3388001,
+            "range": "± 63956",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fan_out/workers/16",
+            "value": 2678931,
+            "range": "± 69564",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/4",
+            "value": 15268989,
+            "range": "± 315431",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/4",
+            "value": 17062672,
+            "range": "± 465825",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/never/16",
+            "value": 15096891,
+            "range": "± 505278",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "queued/every/16",
+            "value": 17038551,
+            "range": "± 445727",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/4",
+            "value": 15109274,
+            "range": "± 292882",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/4",
+            "value": 18279010,
+            "range": "± 304834",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/4",
+            "value": 23537331,
+            "range": "± 627734",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/none/16",
+            "value": 15002824,
+            "range": "± 336664",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/armed_idle/16",
+            "value": 18082007,
+            "range": "± 443933",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "timers/restart_each/16",
+            "value": 23280285,
+            "range": "± 599929",
             "unit": "ns/iter"
           }
         ]
