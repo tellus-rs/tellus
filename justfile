@@ -334,6 +334,9 @@ violations-cluster-demo:
 run-cluster-demo-tui:
     cargo run -p tellus-cluster-demo-tui
 
+record-cluster-demo-video:
+    cd tellus-cluster-demo/recording && npm ci && npx playwright install chromium && node record.mjs --smoke && node record.mjs
+
 [private]
 _nightly:
     @[[ "{{ nightly }}" =~ ^nightly-[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "no nightly derived from rustc --version: '{{ nightly }}'" >&2; exit 1; }
