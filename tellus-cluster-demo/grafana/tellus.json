@@ -16,15 +16,15 @@
   "panels": [
     {
       "id": 1,
-      "type": "timeseries",
-      "title": "Members per state",
-      "description": "Members per state, up, left or down, in each node's view (tellus_cluster_members). Samples older than 15 s are hidden, so a node which is gone ends its lines.",
+      "type": "state-timeline",
+      "title": "Up members",
+      "description": "One row per node: the members it sees as Up (tellus_cluster_members with state up). Samples older than 15 s are hidden, so a node which is gone leaves its row blank.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "h": 8,
+        "h": 6,
         "w": 12,
         "x": 0,
         "y": 0
@@ -34,25 +34,67 @@
         "defaults": {
           "unit": "short",
           "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
           "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "stepAfter",
-            "spanNulls": false,
-            "showPoints": "never",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "5": {
+                  "text": "5",
+                  "color": "green",
+                  "index": 0
+                },
+                "4": {
+                  "text": "4",
+                  "color": "orange",
+                  "index": 1
+                },
+                "3": {
+                  "text": "3",
+                  "color": "red",
+                  "index": 2
+                },
+                "2": {
+                  "text": "2",
+                  "color": "red",
+                  "index": 3
+                },
+                "1": {
+                  "text": "1",
+                  "color": "red",
+                  "index": 4
+                },
+                "0": {
+                  "text": "0",
+                  "color": "red",
+                  "index": 5
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
+        "showValue": "always",
+        "mergeValues": true,
+        "alignValue": "center",
+        "rowHeight": 0.9,
         "legend": {
+          "showLegend": false,
           "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+          "placement": "bottom"
         },
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "none"
         }
       },
@@ -63,8 +105,8 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "tellus_cluster_members and (time() - timestamp(tellus_cluster_members) < 15)",
-          "legendFormat": "{{instance}} {{state}}",
+          "expr": "tellus_cluster_members{state=\"up\"} and (time() - timestamp(tellus_cluster_members{state=\"up\"}) < 15)",
+          "legendFormat": "{{instance}}",
           "interval": "5s",
           "range": true
         }
@@ -72,15 +114,15 @@
     },
     {
       "id": 2,
-      "type": "timeseries",
+      "type": "state-timeline",
       "title": "Unreachable members",
-      "description": "The Up members outside each node's component of the reachability graph (tellus_cluster_unreachable_members). Samples older than 15 s are hidden.",
+      "description": "One row per node: the Up members outside its component of the reachability graph (tellus_cluster_unreachable_members). Samples older than 15 s are hidden.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "h": 8,
+        "h": 6,
         "w": 12,
         "x": 12,
         "y": 0
@@ -90,25 +132,62 @@
         "defaults": {
           "unit": "short",
           "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
           "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "stepAfter",
-            "spanNulls": false,
-            "showPoints": "never",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "0",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "1",
+                  "color": "red",
+                  "index": 1
+                },
+                "2": {
+                  "text": "2",
+                  "color": "red",
+                  "index": 2
+                },
+                "3": {
+                  "text": "3",
+                  "color": "red",
+                  "index": 3
+                },
+                "4": {
+                  "text": "4",
+                  "color": "red",
+                  "index": 4
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
+        "showValue": "always",
+        "mergeValues": true,
+        "alignValue": "center",
+        "rowHeight": 0.9,
         "legend": {
+          "showLegend": false,
           "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+          "placement": "bottom"
         },
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "none"
         }
       },
@@ -128,43 +207,60 @@
     },
     {
       "id": 3,
-      "type": "timeseries",
-      "title": "Live actors",
-      "description": "Live actors per node and actor type (tellus_actors). Samples older than 15 s are hidden, so a node which is gone ends its lines.",
+      "type": "state-timeline",
+      "title": "Node deaths per minute",
+      "description": "One row per node and cause: the estimated number of members it moved to Down over the last minute (tellus_cluster_node_deaths_total). The cause says how the node learned of the death. Only series with an event in the displayed range get a row. increase handles the counter resets it observes and can miss events around a restart. A counter starts at zero when the node's endpoint starts, so a node's first event after a restart shows only if the backend collected a zero sample before it.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "h": 8,
+        "h": 5,
         "w": 12,
         "x": 0,
-        "y": 8
+        "y": 6
       },
       "interval": "5s",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
           "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
           "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "stepAfter",
-            "spanNulls": false,
-            "showPoints": "never",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": " ",
+                  "color": "transparent",
+                  "index": 0
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
+        "showValue": "always",
+        "mergeValues": true,
+        "alignValue": "center",
+        "rowHeight": 0.9,
         "legend": {
+          "showLegend": false,
           "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+          "placement": "bottom"
         },
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "none"
         }
       },
@@ -175,8 +271,8 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "tellus_actors and (time() - timestamp(tellus_actors) < 15)",
-          "legendFormat": "{{instance}} {{actor_type}}",
+          "expr": "(round(sum by (instance, cause) (increase(tellus_cluster_node_deaths_total[1m]))) and on (instance, cause) (sum by (instance, cause) (increase(tellus_cluster_node_deaths_total[$__range] @ end())) > 0)) or on () vector(0)",
+          "legendFormat": "{{instance}} {{cause}}",
           "interval": "5s",
           "range": true
         }
@@ -184,43 +280,60 @@
     },
     {
       "id": 4,
-      "type": "timeseries",
-      "title": "Node deaths, count since process start",
-      "description": "Members each node moved to Down, by cause (tellus_cluster_node_deaths_total), counted since the node's process started. Every series starts at zero when the node's endpoint starts. Samples older than 15 s are hidden, so a node which is gone ends its lines.",
+      "type": "state-timeline",
+      "title": "Lost connections per minute",
+      "description": "One row per node and reason: the estimated number of connections it lost over the last minute (tellus_cluster_connections_lost_total). Only series with an event in the displayed range get a row. increase handles the counter resets it observes and can miss events around a restart. A counter starts at zero when the node's endpoint starts, so a node's first event after a restart shows only if the backend collected a zero sample before it.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "h": 8,
+        "h": 5,
         "w": 12,
-        "x": 0,
-        "y": 16
+        "x": 12,
+        "y": 6
       },
       "interval": "5s",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
           "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
           "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "stepAfter",
-            "spanNulls": false,
-            "showPoints": "never",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": " ",
+                  "color": "transparent",
+                  "index": 0
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
+        "showValue": "always",
+        "mergeValues": true,
+        "alignValue": "center",
+        "rowHeight": 0.9,
         "legend": {
+          "showLegend": false,
           "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+          "placement": "bottom"
         },
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "none"
         }
       },
@@ -231,8 +344,8 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "tellus_cluster_node_deaths_total and (time() - timestamp(tellus_cluster_node_deaths_total) < 15)",
-          "legendFormat": "{{instance}} {{cause}}",
+          "expr": "(round(sum by (instance, reason) (increase(tellus_cluster_connections_lost_total[1m]))) and on (instance, reason) (sum by (instance, reason) (increase(tellus_cluster_connections_lost_total[$__range] @ end())) > 0)) or on () vector(0)",
+          "legendFormat": "{{instance}} {{reason}}",
           "interval": "5s",
           "range": true
         }
@@ -240,98 +353,60 @@
     },
     {
       "id": 5,
-      "type": "timeseries",
-      "title": "Node deaths per second",
-      "description": "Members each node moved to Down, by cause (tellus_cluster_node_deaths_total), per second. Every series starts at zero when the node's endpoint starts, so the first event of a kind can appear here if the backend collected a zero sample before it.",
+      "type": "state-timeline",
+      "title": "Dropped frames per minute",
+      "description": "One row per node and reason: the estimated number of frames it dropped over the last minute (tellus_cluster_frames_dropped_total). Only series with an event in the displayed range get a row. increase handles the counter resets it observes and can miss events around a restart. A counter starts at zero when the node's endpoint starts, so a node's first event after a restart shows only if the backend collected a zero sample before it.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 16
-      },
-      "interval": "5s",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "stepAfter",
-            "spanNulls": false,
-            "showPoints": "never",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "sum by (instance, cause) (rate(tellus_cluster_node_deaths_total[$__rate_interval]))",
-          "legendFormat": "{{instance}} {{cause}}",
-          "interval": "5s",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 6,
-      "type": "timeseries",
-      "title": "Lost connections, count since process start",
-      "description": "Connections each node lost to a transport error or a protocol violation, by reason (tellus_cluster_connections_lost_total), counted since the node's process started. Every series starts at zero when the node's endpoint starts. Samples older than 15 s are hidden, so a node which is gone ends its lines.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
+        "h": 5,
+        "w": 24,
         "x": 0,
-        "y": 24
+        "y": 11
       },
       "interval": "5s",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
           "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
           "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "stepAfter",
-            "spanNulls": false,
-            "showPoints": "never",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": " ",
+                  "color": "transparent",
+                  "index": 0
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
+        "showValue": "always",
+        "mergeValues": true,
+        "alignValue": "center",
+        "rowHeight": 0.9,
         "legend": {
+          "showLegend": false,
           "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+          "placement": "bottom"
         },
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "none"
         }
       },
@@ -342,284 +417,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "tellus_cluster_connections_lost_total and (time() - timestamp(tellus_cluster_connections_lost_total) < 15)",
-          "legendFormat": "{{instance}} {{reason}}",
-          "interval": "5s",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 7,
-      "type": "timeseries",
-      "title": "Lost connections per second",
-      "description": "Connections each node lost to a transport error or a protocol violation, by reason (tellus_cluster_connections_lost_total), per second. Every series starts at zero when the node's endpoint starts, so the first event of a kind can appear here if the backend collected a zero sample before it.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 24
-      },
-      "interval": "5s",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "stepAfter",
-            "spanNulls": false,
-            "showPoints": "never",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "sum by (instance, reason) (rate(tellus_cluster_connections_lost_total[$__rate_interval]))",
-          "legendFormat": "{{instance}} {{reason}}",
-          "interval": "5s",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 8,
-      "type": "timeseries",
-      "title": "Dropped frames, count since process start",
-      "description": "Outbound frames each node lost after their lane admitted them, by reason (tellus_cluster_frames_dropped_total), counted since the node's process started. Every series starts at zero when the node's endpoint starts. Samples older than 15 s are hidden, so a node which is gone ends its lines.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 32
-      },
-      "interval": "5s",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "stepAfter",
-            "spanNulls": false,
-            "showPoints": "never",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "tellus_cluster_frames_dropped_total and (time() - timestamp(tellus_cluster_frames_dropped_total) < 15)",
-          "legendFormat": "{{instance}} {{reason}}",
-          "interval": "5s",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 9,
-      "type": "timeseries",
-      "title": "Dropped frames per second",
-      "description": "Outbound frames each node lost after their lane admitted them, by reason (tellus_cluster_frames_dropped_total), per second. Every series starts at zero when the node's endpoint starts, so the first event of a kind can appear here if the backend collected a zero sample before it.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 32
-      },
-      "interval": "5s",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "stepAfter",
-            "spanNulls": false,
-            "showPoints": "never",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "sum by (instance, reason) (rate(tellus_cluster_frames_dropped_total[$__rate_interval]))",
-          "legendFormat": "{{instance}} {{reason}}",
-          "interval": "5s",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 10,
-      "type": "timeseries",
-      "title": "Dead letters, count since process start",
-      "description": "Messages a tell dropped on each node, by reason (tellus_dead_letters_total), counted since the node's process started and summed over message types. A series appears with the first event of its kind. Samples older than 15 s are hidden, so a node which is gone, or a kind of event its replacement has not seen yet, ends its line.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 40
-      },
-      "interval": "5s",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "stepAfter",
-            "spanNulls": false,
-            "showPoints": "never",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "sum by (instance, reason) (tellus_dead_letters_total and (time() - timestamp(tellus_dead_letters_total) < 15))",
-          "legendFormat": "{{instance}} {{reason}}",
-          "interval": "5s",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 11,
-      "type": "timeseries",
-      "title": "Dead letters per second",
-      "description": "Messages a tell dropped on each node, by reason (tellus_dead_letters_total), per second. The first dead letter of each message type and reason on a node shows only in the count since process start, since rate() needs two samples.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 40
-      },
-      "interval": "5s",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "stepAfter",
-            "spanNulls": false,
-            "showPoints": "never",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "sum by (instance, reason) (rate(tellus_dead_letters_total[$__rate_interval]))",
+          "expr": "(round(sum by (instance, reason) (increase(tellus_cluster_frames_dropped_total[1m]))) and on (instance, reason) (sum by (instance, reason) (increase(tellus_cluster_frames_dropped_total[$__range] @ end())) > 0)) or on () vector(0)",
           "legendFormat": "{{instance}} {{reason}}",
           "interval": "5s",
           "range": true

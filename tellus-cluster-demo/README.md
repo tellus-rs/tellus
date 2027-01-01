@@ -217,43 +217,44 @@ Every node exports tellus's metrics over OTLP every 5 s, through
 [metrics-opentelemetry](https://crates.io/crates/metrics-opentelemetry), and Prometheus in the
 telemetry backend stores them. Grafana provisions the dashboard "tellus cluster" from
 [`grafana/tellus.json`](grafana/tellus.json) on both stacks, at
-`http://localhost:3000/d/tellus-cluster`. Each line is one node, labeled by its name, the
-resource attribute `service.instance.id`. The export does not cross the partitioned network, so
-both sides of a partition keep reporting.
+`http://localhost:3000/d/tellus-cluster`. Every panel is a state timeline with one row per series. A
+row is labeled by the node's name, the resource attribute `service.instance.id`, and each stretch of
+it shows its value. The export does not cross the partitioned network, so both sides of a partition
+keep reporting.
 
-The gauge panels and the count panels hide a sample older than 15 s. A node which is gone hence ends
-its lines there instead of holding its last value for five minutes, as Prometheus would for pushed
-samples. The rate panels have no such cutoff and keep plotting while their query window still holds
-enough samples. Each counter has two panels: the count since the node's process started, and the
-rate per second. tellus registers a dead-letter series with the first dead letter of its message
-type and reason, so that dead letter shows only in the count, since a rate needs two samples. The
-cluster counters start at zero when the endpoint starts, so their first event of a kind can appear
-in the rate too if the backend collected a zero sample before it.
+The dashboard has two gauge panels, the Up members and the unreachable members in each node's
+view, and three counter panels: node deaths, lost connections and dropped frames per minute. The
+gauge panels hide a sample older than 15 s. A node which is gone hence leaves its row blank
+instead of holding its last value for five minutes, as Prometheus would for pushed samples. A
+counter panel shows the estimated events of the last minute, one row per node and cause or
+reason. Only a series with an event in the displayed range gets a row. The row is blank where
+it counts none, so the panel is empty while nothing happens. A row keeps showing a node's events for
+up to a minute after the node is gone. `increase` handles the counter resets it observes, but it
+can miss events around a restart. The cluster counters start at zero when the endpoint starts, so
+a node's first event of a kind after a restart shows only if the backend collected a zero sample
+before it. While events are coming in, the newest sample can read one higher for a refresh, since
+`increase` extrapolates over a partial minute.
 
 What the faults look like:
 
-- **A kill.** On Compose, the victim's lines in the gauge and count panels break while it is down.
-  The other nodes count one node death, the node whose downing provider decided it under the cause
-  `downing_provider` and the others under `gossip`, and their `up` members drop to four until the
-  victim has rejoined. On Kubernetes, the forced delete still sends SIGTERM first, which gives the
-  victim a chance to announce Left. In the runs observed so far, the other nodes counted it as
-  `left` and counted no node death. The StatefulSet creates the replacement without waiting for
-  the old pod to stop, and the replacement gets a new address. In the run which verified the
-  dashboard, `up` stayed at five, and the replacement started within about a second and reported
-  before a sample expired, so the victim's lines did not break.
+- **A kill.** On Compose, the victim's rows in the gauge panels are blank while it is down. The
+  other nodes count one node death, and their Up members drop to four until the victim has
+  rejoined. The cause says how each node learned of the death: the node whose downing provider
+  decided it counts it under `downing_provider`, the others under `gossip`. Which node decides
+  depends on timing. On Kubernetes, the forced delete still sends SIGTERM first, which gives the
+  victim a chance to announce Left. In the runs observed so far, the other nodes counted no node
+  death. The StatefulSet creates the replacement without waiting for the old pod to stop, and the
+  replacement gets a new address. In the run which verified the dashboard, the Up members stayed
+  at five, and the replacement started within about a second and reported before a sample
+  expired, so the victim's rows stayed filled.
 - **A partition.** Both sides report unreachable members, the minority the three nodes of the
   majority and the majority the two of the minority. The majority then moves the minority to Down,
-  so its `up` members fall to three and its `down` members rise. The minority downs itself, exits
-  and restarts, and rejoins once the partition heals. Lost connections and dropped frames
-  (`lane_closed`) can rise as well, depending on whether a connection fails before it is closed.
-- **A stop and each step of a roll.** The node leaves gracefully: the other nodes count it as
-  `left` and their `up` members drop to four until it has rejoined, and they count no node death.
-  The roll alternates between the two applications, one roll to the current one and the next back
-  to the legacy one, so the live actors panel shows each node's worker change from `LegacyWorker`
-  to `Worker` or back.
-
-A `left` or `down` member stays in the member counts after its node has rejoined: each node keeps
-the old incarnation for five minutes (`down_retention`) after learning its terminal state.
+  so its Up members fall to three and it counts two node deaths. The minority downs itself, exits
+  and restarts. A restarted node counts only itself as Up until it has rejoined, so its row reads
+  one. It rejoins once the partition heals. Lost connections and dropped frames (`lane_closed`) can
+  appear as well, depending on whether a connection fails before it is closed.
+- **A stop and each step of a roll.** The node leaves gracefully: the other nodes' Up members drop
+  to four until it has rejoined, and they count no node death.
 
 ## Configuration
 
