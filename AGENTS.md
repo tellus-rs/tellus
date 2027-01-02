@@ -131,10 +131,12 @@ Tasks are defined in the [justfile](justfile):
   kind; `logs-cluster-demo-compose` and `logs-cluster-demo-k8s` follow the logs of the respective
   stack, while `status-cluster-demo` and `violations-cluster-demo` inspect whichever runs, since
   both serve the same ports; `run-cluster-demo-tui` watches it from a terminal
-  (`tellus-cluster-demo-tui`). Both crates are part of `just all` like every crate but
+  (`tellus-cluster-demo-tui`), and `record-cluster-demo-video` records the website's Grafana video
+  from it with the Playwright script in `tellus-cluster-demo/recording` (Node.js and ffmpeg, outside
+  the Cargo workspace, `just all` and CI). Both crates are part of `just all` like every crate but
   `tellus-comparison`; running the stack itself stays manual. Recipe names are action first:
-  `start-`, `stop-`, `logs-`, `status-`, `violations-`, `run-`, and `bench-`, `check-`, `lint-`
-  for the comparison crate.
+  `start-`, `stop-`, `logs-`, `status-`, `violations-`, `run-`, `record-`, and `bench-`, `check-`,
+  `lint-` for the comparison crate.
 
 Benchmarks:
 

@@ -255,6 +255,46 @@ What the faults look like:
 A `left` or `down` member stays in the member counts after its node has rejoined: each node keeps
 the old incarnation for five minutes (`down_retention`) after learning its terminal state.
 
+## Recording the video
+
+`just record-cluster-demo-video` records a short video of Grafana against a running stack, either
+one, for the website. It needs Node.js and ffmpeg with libvpx and libx264. The script,
+[`recording/record.mjs`](recording/record.mjs), pins Playwright in its `package.json`. The recipe
+installs the Chromium of that version, checks that it launches and then records two clips in
+headless Chromium at 1280x720.
+
+The first clip is a trace of a verifier probe in which the probed node asked all four other
+members. Tempo must return such a trace within 60 s of a clean verification, else the take fails.
+The trace must name five distinct, nonempty `service.instance.id` values, which the script logs
+with the trace's ID. The clip is a drill-down in Grafana's Explore, played in real time, with a
+cursor drawn into the page, since headless Chromium records none. It starts at a search for the
+verifier's probes, selects the accepted trace and collapses its span tree. It then expands the
+tree down to the `receive` span of one probe member on another node and opens that span's
+details. The script reads `service.instance.id` from the details and fails the take unless it
+names the node of that probe member. The clip ends 3 s later. The poster is its frame with the
+expanded tree.
+
+The second clip is the dashboard through a partition, with a fixed range of 180 s. In the quiet
+window after a kill, the script waits for the clean point: the dashboard's own queries report five
+members Up and none unreachable on all five nodes, and no per-minute panel shows an event. The range
+starts there, aligned down to the 5 s step of Grafana's queries. The script then runs the plain
+per-minute queries at that left edge and moves on to the next clean point while any of them counts
+an event, so nothing of the kill is in view. It opens the dashboard on that range and waits until
+the gauge panels' own range queries show the healthy baseline. If Grafana's answers cannot be
+inspected, it waits 15 s instead and checks the baseline through Prometheus. The clip starts 10 s
+before the partition. It ends once the gauge queries report the healthy state again after the
+verification following the partition, and a refresh has shown it. If the partition starts less than
+10 s after the clean baseline is on screen, or the recovery falls outside the range, the script
+discards the clip and waits for the next rotation.
+
+The script follows the verifier's `/events` and counts only events stamped after its hello, so the
+replayed history never starts a clip. A lost stream or a wait past its deadline fails the take.
+`RECORD_DEADLINE_SECS` shortens every deadline, and `RECORD_FORCE_BASELINE_FAILURE=1` holds back the
+first clean point until its partition has started, which exercises the discard. ffmpeg trims each
+clip, speeds the dashboard up five times and freezes its last healthy frame where the next fault
+came too soon for 2.5 s of recovered view. It writes `observability.webm`, `observability.mp4` and
+the poster `observability.jpg` to `recording/out`.
+
 ## Configuration
 
 [`config/default.yaml`](config/default.yaml) carries everything the five nodes share, loaded with

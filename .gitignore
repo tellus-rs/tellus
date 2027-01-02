@@ -5,3 +5,5 @@
 .zed
 __pycache__
 target
+tellus-cluster-demo/recording/node_modules
+tellus-cluster-demo/recording/out
